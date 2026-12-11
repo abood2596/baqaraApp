@@ -26,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -38,8 +39,8 @@ import java.time.ZoneId
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
-class ScreenshotTest(private val name: String, private val dark: Boolean) {
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-hdpi")
+class ScreenshotTest(private val name: String, private val dark: Boolean, private val tall: Boolean) {
 
     @get:Rule
     val rule = createComposeRule()
@@ -47,7 +48,7 @@ class ScreenshotTest(private val name: String, private val dark: Boolean) {
     @Test
     fun capture() {
         val state = sampleState(blank = name == "empty")
-        rule.mainClock.autoAdvance = false
+        if (tall) RuntimeEnvironment.setQualifiers("+h1900dp")
         rule.setContent {
             WirdTheme(dark = dark) {
                 WirdContent(
@@ -67,20 +68,21 @@ class ScreenshotTest(private val name: String, private val dark: Boolean) {
                 )
             }
         }
-        rule.mainClock.advanceTimeBy(1500)
+        rule.waitForIdle()
         val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
         val dir = File("build/screenshots").apply { mkdirs() }
-        File(dir, "$name-${if (dark) "dark" else "light"}.png").outputStream().use {
+        File(dir, "$name-${if (dark) "dark" else "light"}${if (tall) "-full" else ""}.png").outputStream().use {
             bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
 
     companion object {
         @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}-tall={2}")
         fun params(): List<Array<Any>> =
             listOf("today", "empty", "session", "khatma", "ledger", "trace", "shield", "settings")
-                .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
+                .flatMap { listOf(arrayOf<Any>(it, false, false), arrayOf<Any>(it, true, false)) } +
+                listOf("today", "khatma", "ledger", "trace", "settings").map { arrayOf<Any>(it, false, true) }
     }
 }
 
