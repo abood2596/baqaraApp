@@ -134,6 +134,16 @@ fun Kicker(start: String, end: String? = null, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * الأرقام العملاقة حجمها ثابت بصريًا: لا تكبر مع تكبير خط النظام حتى لا تخرج من الشاشة،
+ * فهي مقروءة أصلًا. أما النصوص فتكبر كالمعتاد.
+ */
+@Composable
+fun TextStyle.fixedScale(): TextStyle {
+    val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    return if (fs <= 1f) this else copy(fontSize = fontSize / fs, lineHeight = lineHeight / fs)
+}
+
 /** الرقم العملاق، يتبدّل بحركة رأسية ناعمة عند تغيّره. */
 @Composable
 fun GiantNumber(value: Int, modifier: Modifier = Modifier, style: TextStyle = WirdType.giant, color: Color = Color.Unspecified) {
@@ -155,7 +165,7 @@ fun GiantNumber(value: Int, modifier: Modifier = Modifier, style: TextStyle = Wi
     ) { v ->
         Text(
             text = v.toString(),
-            style = style,
+            style = style.fixedScale(),
             color = if (color != Color.Unspecified) color else c.ink,
             maxLines = 1,
             softWrap = false,

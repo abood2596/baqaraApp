@@ -65,6 +65,7 @@ import app.wird.domain.ReadWindow
 import app.wird.ui.WirdState
 import app.wird.ui.components.CheckSquare
 import app.wird.ui.components.Gutter
+import app.wird.ui.components.fixedScale
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.glass
 import app.wird.ui.components.nightGlass
@@ -126,8 +127,11 @@ private fun SheetBody(
     val ink = c.nightInk
     val last = state.last
     var window by rememberSaveable { mutableStateOf(initialWindow) }
-    var withBaqara by rememberSaveable { mutableStateOf(true) }
-    var to by rememberSaveable { mutableIntStateOf(minOf(Mushaf.TOTAL, last + 7)) }
+    // البقرة مختارة تلقائيًا فقط إن لم تُقرأ اليوم بعد، حتى لا تُحسب مرة زائدة سهوًا
+    var withBaqara by rememberSaveable { mutableStateOf(state.day.baqara == 0) }
+    // المقدار المقترح = حجم آخر جلسة ختمة، أو 7 صفحات في البداية
+    val usual = state.sessions.lastOrNull { it.pages > 0 }?.pages?.coerceIn(1, 40) ?: 7
+    var to by rememberSaveable { mutableIntStateOf(minOf(Mushaf.TOTAL, last + usual)) }
     val n = to - last
 
     Column(
@@ -276,7 +280,7 @@ private fun PageCounter(value: Int) {
         },
         label = "to",
     ) { v ->
-        Text(v.toString(), style = WirdType.stepper, color = ink, maxLines = 1)
+        Text(v.toString(), style = WirdType.stepper.fixedScale(), color = ink, maxLines = 1)
     }
 }
 

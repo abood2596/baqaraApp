@@ -118,6 +118,7 @@ fun TodayScreen(
         )
 
         SectionHeader("وِرد اليوم", "$done / ${habits.size}", numeric = true)
+        DayProgress(done.toFloat() / habits.size)
         Habit.entries.forEachIndexed { i, h ->
             val locked = h == Habit.KAHF && !state.friday
             HabitRow(
@@ -175,6 +176,27 @@ fun TodayScreen(
             "رواه مسلم",
         )
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** خط تقدّم رفيع تحت عنوان الوِرد يمتلئ بالبرتقالي مع كل إنجاز. */
+@Composable
+private fun DayProgress(fraction: Float) {
+    val c = Wird.colors
+    val reduced = Wird.reducedMotion
+    val f by androidx.compose.animation.core.animateFloatAsState(fraction, motion(reduced, 500), label = "progress")
+    Box(
+        Modifier
+            .padding(horizontal = Gutter)
+            .fillMaxWidth()
+            .height(3.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth(f.coerceIn(0f, 1f))
+                .height(3.dp)
+                .background(c.accent),
+        )
     }
 }
 

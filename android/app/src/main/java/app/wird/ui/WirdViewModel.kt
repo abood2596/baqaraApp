@@ -80,7 +80,10 @@ interface WirdActions {
     fun importBackup(uri: Uri)
     fun setReminder(r: Reminder, on: Boolean, at: Int)
     fun toast(msg: String)
+    fun toggleHabitOn(day: LocalDate, h: Habit)
 }
+
+private const val MAX_BACKUP = 5 * 1024 * 1024
 
 class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     private val repo = WirdRepository.get(app)
@@ -204,7 +207,16 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             val result = runCatching {
                 val text = withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openInputStream(uri)!!.use {
-                        it.readBytes().toString(Charsets.UTF_8)
+                        // حدّ أعلى للحجم يمنع ملفًا ضخمًا من استهلاك الذاكرة
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        while (true) {
+                            val n = it.read(buf)
+                            if (n < 0) break
+                            if (out.size() + n > MAX_BACKUP) throw BackupException("الملف أكبر من أن يكون نسخة احتياطية")
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray().toString(Charsets.UTF_8)
                     }
                 }
                 repo.importJson(text)
@@ -220,6 +232,16 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     }
 
     override fun toast(msg: String) = say(msg)
+
+    override fun toggleHabitOn(day: LocalDate, h: Habit) {
+        val st = state.value
+        if (day > st.today) return
+        if (h == Habit.KAHF && !DayClock.isFriday(day)) return
+        viewModelScope.launch {
+            val on = repo.toggleHabitOn(Fmt.key(day), h)
+            if (day != st.today) say("${h.short} ${Fmt.date(day)}: ${if (on) "سُجّلت" else "أُلغيت"}")
+        }
+    }
 
     override fun setReminder(r: Reminder, on: Boolean, at: Int) {
         viewModelScope.launch {

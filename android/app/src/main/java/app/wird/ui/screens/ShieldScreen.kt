@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import app.wird.ui.components.Gutter
+import app.wird.ui.components.fixedScale
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.LineButton
 import app.wird.ui.components.press
@@ -116,7 +117,7 @@ fun ShieldScreen(onClose: () -> Unit) {
                 LineButton("إغلاق", color = ink, onClick = onClose)
             }
 
-            Text("قِف.", style = WirdType.shout, color = ink, modifier = Modifier.semantics { heading() })
+            Text("قِف.", style = WirdType.shout.fixedScale(), color = ink, modifier = Modifier.semantics { heading() })
 
             Breath()
 

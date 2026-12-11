@@ -59,6 +59,7 @@ import app.wird.domain.ReadWindow
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.LocalHaze
+import app.wird.ui.components.fixedScale
 import app.wird.ui.components.glass
 import app.wird.ui.components.nightGlass
 import app.wird.ui.components.paperGlass
@@ -187,7 +188,7 @@ fun WirdContent(
                         )
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
                         Tab.LEDGER -> LedgerScreen(state, insets)
-                        Tab.TRACE -> TraceScreen(state, insets)
+                        Tab.TRACE -> TraceScreen(state, insets, onToggle = vm::toggleHabitOn)
                         Tab.SETTINGS -> SettingsScreen(state, insets, vm)
                     }
                 }
@@ -350,8 +351,9 @@ private fun TabButton(tab: Tab, selected: Boolean, onSelect: (Tab) -> Unit, modi
         Spacer(Modifier.height(7.dp))
         Text(
             tab.title,
-            style = WirdType.label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+            style = WirdType.label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium).fixedScale(),
             color = ink,
+            maxLines = 1,
         )
     }
 }
@@ -374,7 +376,7 @@ private fun ShieldButton(onClick: () -> Unit, modifier: Modifier) {
                     .background(c.accent),
             )
             Spacer(Modifier.height(7.dp))
-            Text("الدرع", style = WirdType.label.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp), color = c.paper)
+            Text("الدرع", style = WirdType.label.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp).fixedScale(), color = c.paper, maxLines = 1)
         }
     }
 }

@@ -113,6 +113,7 @@ private object NoActions : WirdActions {
     override fun importBackup(uri: Uri) {}
     override fun setReminder(r: Reminder, on: Boolean, at: Int) {}
     override fun toast(msg: String) {}
+    override fun toggleHabitOn(day: java.time.LocalDate, h: Habit) {}
 }
 
 /** بيانات تجريبية: يوم جمعة بعد العصر، مع أسبوعين من السجل. */

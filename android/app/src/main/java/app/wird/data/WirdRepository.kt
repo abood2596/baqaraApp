@@ -79,12 +79,16 @@ class WirdRepository private constructor(private val db: WirdDatabase) {
         if (l.baqara) {
             dao.day(dayKey)?.let { dao.saveDay(it.copy(baqara = (it.baqara - 1).coerceAtLeast(0))) }
         }
-        if (l.pages > 0) {
-            val s = currentSettings()
+        val s = currentSettings()
+        // نعيد الختمة إلى ما قبل الجلسة فقط إن لم تُعدَّل آخر صفحة يدويًا بعدها
+        if (l.pages > 0 && s.last == l.toPage) {
             dao.saveSettings(s.copy(lastPage = (l.fromPage - 1).coerceIn(0, Mushaf.TOTAL)))
         }
         l
     }
+
+    /** تعديل عبادة في يوم سابق (من شاشة الأثر). */
+    suspend fun toggleHabitOn(dayKey: String, habit: Habit): Boolean = toggleHabit(dayKey, habit)
 
     suspend fun update(transform: (SettingsEntity) -> SettingsEntity) = db.withTransaction {
         dao.saveSettings(transform(currentSettings()))

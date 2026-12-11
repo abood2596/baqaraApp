@@ -47,6 +47,7 @@ import app.wird.ui.components.Quote
 import app.wird.ui.components.SectionHeader
 import app.wird.ui.components.Stat
 import app.wird.ui.components.StatsRow
+import app.wird.ui.components.press
 import app.wird.ui.theme.Alexandria
 import app.wird.ui.theme.Wird
 import app.wird.ui.theme.WirdEase
@@ -57,7 +58,7 @@ private const val SPAN = 14
 
 /** الأثر: قراءات البقرة يومًا بيوم، وثبات العبادات عبر الأيام. */
 @Composable
-fun TraceScreen(state: WirdState, insets: ScreenInsets) {
+fun TraceScreen(state: WirdState, insets: ScreenInsets, onToggle: (java.time.LocalDate, Habit) -> Unit = { _, _ -> }) {
     val c = Wird.colors
     val since = state.sinceStart
     val bTotal = since.sumOf { it.baqara }
@@ -100,9 +101,9 @@ fun TraceScreen(state: WirdState, insets: ScreenInsets) {
         val tracked = listOf(Habit.FAJR, Habit.DUHA, Habit.ISHA, Habit.QIYAM, Habit.MULK)
         tracked.forEach { h ->
             val marks = days.map { state.days[Fmt.key(it)]?.has(h) == true }
-            ConsistencyRow(h.short, marks)
+            ConsistencyRow(h.short, marks) { i -> onToggle(days[i], h) }
         }
-        Note("كل مربع يوم، والأحدث في أقصى اليسار. النسبة من الأيام الأربعة عشر الأخيرة.")
+        Note("كل مربع يوم، والأحدث في أقصى اليسار. اضغط على مربع لتسجيل عبادة فاتك تسجيلها في يومها أو إلغائها.")
 
         if (since.isEmpty() && state.sessions.isEmpty()) {
             Note("سيظهر أثرك هنا بعد أول يوم تسجّل فيه وِردك.")
@@ -182,7 +183,7 @@ private fun BaqaraBars(isToday: List<Boolean>, counts: List<Int>, labels: List<S
 }
 
 @Composable
-private fun ConsistencyRow(name: String, marks: List<Boolean>) {
+private fun ConsistencyRow(name: String, marks: List<Boolean>, onTap: (Int) -> Unit) {
     val c = Wird.colors
     val pct = (marks.count { it } * 100f / marks.size).roundToInt()
     Column(Modifier.padding(horizontal = Gutter)) {
@@ -202,7 +203,8 @@ private fun ConsistencyRow(name: String, marks: List<Boolean>) {
                             .weight(1f)
                             .aspectRatio(1f)
                             .background(if (on) (if (last) c.accent else c.ink) else Color.Transparent)
-                            .border(1.dp, if (on) (if (last) c.accent else c.ink) else c.faint),
+                            .border(1.dp, if (on) (if (last) c.accent else c.ink) else c.faint)
+                            .press(haptic = true, label = "$name، اليوم ${i + 1} من $SPAN") { onTap(i) },
                     )
                 }
             }
