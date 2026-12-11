@@ -8,6 +8,9 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -42,6 +45,17 @@ jobs:
           path: android/out/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APK (fixed download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp out/*.apk out/wird.apk
+          if ! gh release view apk >/dev/null 2>&1; then
+            gh release create apk --target "$GITHUB_SHA" --title "وِرد: أحدث نسخة" \
+              --notes "ملف التثبيت يُحدَّث تلقائيًا مع كل تعديل. نزّل wird.apk وثبّته على جوالك."
+          fi
+          gh release upload apk out/wird.apk --clobber
 
       - name: Screenshots
         if: always()
