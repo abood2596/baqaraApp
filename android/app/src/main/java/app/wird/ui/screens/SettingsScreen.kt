@@ -49,7 +49,6 @@ fun SettingsScreen(
     state: WirdState,
     insets: ScreenInsets,
     vm: WirdViewModel,
-    reminders: @Composable (ScreenInsets) -> Unit,
 ) {
     val c = Wird.colors
     val s = state.settings
@@ -119,7 +118,7 @@ fun SettingsScreen(
             },
         )
 
-        reminders(insets)
+        RemindersSection(s, vm)
 
         SectionHeader("البيانات", "محفوظة على هذا الجهاز فقط")
         Spacer(Modifier.height(20.dp))

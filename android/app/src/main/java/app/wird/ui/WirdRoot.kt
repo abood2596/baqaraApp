@@ -91,13 +91,8 @@ private val BottomBarHeight = 72.dp
 /** المسافات التي يحتاجها محتوى كل شاشة حتى لا يختفي خلف الشريطين الزجاجيين. */
 data class ScreenInsets(val top: androidx.compose.ui.unit.Dp, val bottom: androidx.compose.ui.unit.Dp)
 
-/** إعدادات تحتاج إليها الواجهة من خارجها (التنبيهات والأذونات). */
-class RootHooks(
-    val reminders: @Composable (ScreenInsets) -> Unit = {},
-)
-
 @Composable
-fun WirdRoot(vm: WirdViewModel, hooks: RootHooks = RootHooks()) {
+fun WirdRoot(vm: WirdViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val c = Wird.colors
     val reduced = Wird.reducedMotion
@@ -178,7 +173,7 @@ fun WirdRoot(vm: WirdViewModel, hooks: RootHooks = RootHooks()) {
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
                         Tab.LEDGER -> LedgerScreen(state, insets)
                         Tab.TRACE -> TraceScreen(state, insets)
-                        Tab.SETTINGS -> SettingsScreen(state, insets, vm, hooks.reminders)
+                        Tab.SETTINGS -> SettingsScreen(state, insets, vm)
                     }
                 }
             }

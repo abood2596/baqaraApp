@@ -20,6 +20,8 @@ import app.wird.domain.Mushaf
 import app.wird.domain.Prayer
 import app.wird.domain.ReadWindow
 import app.wird.domain.Stats
+import app.wird.notify.Reminder
+import app.wird.notify.Reminders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -202,6 +204,17 @@ class WirdViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** يُستدعى بعد الاستعادة لإعادة جدولة التنبيهات. */
-    var onRestored: () -> Unit = {}
+    fun toast(msg: String) = say(msg)
+
+    fun setReminder(r: Reminder, on: Boolean, at: Int) {
+        viewModelScope.launch {
+            repo.update { r.update(it, on, at) }
+            Reminders.schedule(getApplication(), repo.currentSettings())
+            if (on) say("سيصلك تنبيه ${r.title} ${if (r == Reminder.KAHF) "كل جمعة" else "كل يوم"} الساعة ${Fmt.time(at)}")
+        }
+    }
+
+    private suspend fun onRestored() {
+        Reminders.schedule(getApplication(), repo.currentSettings())
+    }
 }
