@@ -66,10 +66,6 @@ fun Modifier.glassChip(): Modifier {
     val edge = if (c.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.75f)
     val face = if (c.isDark) Color.White.copy(alpha = 0.06f) else c.paper.copy(alpha = 0.55f)
     return this
-        .drawBehind {
-            // ظل ناعم جدًا أسفل البطاقة
-            drawRect(Color.Black.copy(alpha = if (c.isDark) 0.25f else 0.05f), topLeft = Offset(0f, 6.dp.toPx()), size = size)
-        }
         .background(face)
         .border(1.dp, edge)
         .drawBehind {

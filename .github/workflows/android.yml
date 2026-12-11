@@ -43,16 +43,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Print screenshots (temporary, for design review)
-        if: always()
-        run: |
-          for f in app/build/screenshots/*.png; do
-            [ -f "$f" ] || continue
-            echo "SHOT-BEGIN $(basename "$f")"
-            base64 -w 0 "$f"; echo
-            echo "SHOT-END"
-          done
-
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4
