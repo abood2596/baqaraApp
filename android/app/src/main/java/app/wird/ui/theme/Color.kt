@@ -20,6 +20,8 @@ data class WirdColors(
     /** الحبر فوق البرتقالي (الدرع) */
     val onAccent: Color,
     val isDark: Boolean,
+    /** الذهبي للعناصر الروحية (البسملة والآيات والمنازل). */
+    val gold: Color = Color(0xFFE8BE6C),
 )
 
 val LightColors = WirdColors(
@@ -34,6 +36,7 @@ val LightColors = WirdColors(
     nightLine = Color(0xFF3A3936),
     onAccent = Color(0xFF0B0B0B),
     isDark = false,
+    gold = Color(0xFF946509),
 )
 
 val DarkColors = WirdColors(
@@ -48,6 +51,7 @@ val DarkColors = WirdColors(
     nightLine = Color(0xFF3A3936),
     onAccent = Color(0xFF0B0B0B),
     isDark = true,
+    gold = Color(0xFFE8BE6C),
 )
 
 val LocalWirdColors = staticCompositionLocalOf { LightColors }

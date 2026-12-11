@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.wird.domain.Faith
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.Mushaf
@@ -38,17 +39,21 @@ import app.wird.domain.ReadWindow
 import app.wird.domain.Stats
 import app.wird.ui.ScreenInsets
 import app.wird.ui.WirdState
+import app.wird.ui.components.AyahCard
+import app.wird.ui.components.BaqaraBank
+import app.wird.ui.components.BismillahBar
 import app.wird.ui.components.CallToAction
 import app.wird.ui.components.CheckSquare
 import app.wird.ui.components.GiantNumber
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
+import app.wird.ui.components.HadithBlock
 import app.wird.ui.components.Kicker
 import app.wird.ui.components.LineButton
 import app.wird.ui.components.ListRow
 import app.wird.ui.components.Note
 import app.wird.ui.components.Orb
-import app.wird.ui.components.Quote
+import app.wird.ui.components.OrnamentDivider
 import app.wird.ui.components.SectionHeader
 import app.wird.ui.components.Stat
 import app.wird.ui.components.StatsRow
@@ -72,6 +77,7 @@ fun TodayScreen(
     onUndo: () -> Unit,
     onSetup: () -> Unit,
     onPastDays: () -> Unit = {},
+    onOpenLedger: () -> Unit = {},
 ) {
     val c = Wird.colors
     val day = state.day
@@ -117,6 +123,9 @@ fun TodayScreen(
             subtitle = selectedWindow.title + if (state.finished) " · أتممتَ الختمة" else " · من الصفحة ${state.next}",
             onClick = onOpenSession,
         )
+
+        Spacer(Modifier.height(12.dp))
+        BaqaraBank(total = state.baqaraTotal, onClick = onOpenLedger)
 
         SectionHeader("وِرد اليوم", "$done / ${habits.size}", numeric = true)
         DayProgress(done.toFloat() / habits.size)
@@ -179,10 +188,11 @@ fun TodayScreen(
         }
 
         Spacer(Modifier.height(34.dp))
-        Quote(
-            "«اقرؤوا سورة البقرة، فإنّ أخذها بركة، وتركها حسرة، ولا تستطيعها البطلة»",
-            "رواه مسلم",
-        )
+        OrnamentDivider()
+        Spacer(Modifier.height(16.dp))
+        AyahCard(Faith.ayahOf(state.today))
+        Spacer(Modifier.height(20.dp))
+        HadithBlock(Faith.hadithOf(state.today))
         Spacer(Modifier.height(12.dp))
     }
 }
@@ -256,7 +266,9 @@ private fun Hero(state: WirdState) {
                 .offset(x = (-30).dp, y = (-24).dp),
         )
         Column {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
+            BismillahBar()
+            Spacer(Modifier.height(14.dp))
             Kicker(
                 if (state.finished) "أتممتَ الختمة، الحمد لله" else "الصفحة التالية في ختمتك",
                 "${state.next} / ${Mushaf.TOTAL}",

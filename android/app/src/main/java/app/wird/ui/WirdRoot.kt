@@ -16,6 +16,19 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.width
+import app.wird.ui.components.OctagramMark
+import app.wird.ui.components.DockIcon
+import app.wird.ui.components.DockGlyph
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,7 +101,8 @@ enum class Tab(val title: String) {
 }
 
 private val TopBarHeight = 56.dp
-private val BottomBarHeight = 72.dp
+private val DockHeight = 66.dp
+private val BottomBarHeight = 86.dp // الشريط العائم + هامشه السفلي
 
 /** المسافات التي يحتاجها محتوى كل شاشة حتى لا يختفي خلف الشريطين الزجاجيين. */
 data class ScreenInsets(val top: androidx.compose.ui.unit.Dp, val bottom: androidx.compose.ui.unit.Dp)
@@ -186,6 +200,7 @@ fun WirdContent(
                             onUndo = vm::undoLast,
                             onSetup = { tab = Tab.SETTINGS },
                             onPastDays = { tab = Tab.TRACE },
+                            onOpenLedger = { tab = Tab.LEDGER },
                         )
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
                         Tab.LEDGER -> LedgerScreen(state, insets)
@@ -198,6 +213,7 @@ fun WirdContent(
             TopBar(
                 title = "وِرد",
                 subtitle = Fmt.date(state.today) + " · " + state.window.short,
+                hijri = state.hijri,
                 settingsOn = tab == Tab.SETTINGS,
                 onSettings = { tab = if (tab == Tab.SETTINGS) Tab.TODAY else Tab.SETTINGS },
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -245,6 +261,7 @@ fun WirdContent(
 private fun TopBar(
     title: String,
     subtitle: String,
+    hijri: String,
     settingsOn: Boolean,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -263,9 +280,16 @@ private fun TopBar(
                 .padding(start = Gutter, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            OctagramMark(c.gold, size = 24.dp)
+            Spacer(Modifier.width(8.dp))
             Text(title, style = WirdType.logo, color = c.ink)
             Spacer(Modifier.weight(1f))
-            Text(subtitle, style = WirdType.small.copy(fontWeight = FontWeight.Medium), color = c.ink)
+            Column(horizontalAlignment = Alignment.End) {
+                Text(subtitle, style = WirdType.small.copy(fontWeight = FontWeight.Medium), color = c.ink, maxLines = 1)
+                if (hijri.isNotEmpty()) {
+                    Text(hijri, style = WirdType.small.copy(fontSize = 11.sp, lineHeight = 15.sp), color = c.gold, maxLines = 1)
+                }
+            }
             Box(
                 Modifier
                     .padding(start = 4.dp)
@@ -301,84 +325,132 @@ private fun SlidersIcon(active: Boolean) {
     }
 }
 
+/**
+ * الشريط السفلي: لوح زجاجي عائم بحواف مستديرة، أيقونات خطية، والدرع زر دائري بارز في المنتصف.
+ * الصفحة المختارة تُظلَّل بخلفية برتقالية خافتة وتتلوّن أيقونتها.
+ */
 @Composable
 private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onShield: () -> Unit, modifier: Modifier = Modifier) {
     val c = Wird.colors
     val items = listOf(Tab.TODAY, Tab.KHATMA, null, Tab.LEDGER, Tab.TRACE)
-    Column(
+    val shape = RoundedCornerShape(28.dp)
+    Box(
         modifier
             .fillMaxWidth()
-            .glass(paperGlass(c), c.paper.copy(alpha = 0.95f)),
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        Hairline(color = c.ink.copy(alpha = 0.5f))
-        Row(
+        Box(
             Modifier
+                .widthIn(max = 460.dp)
                 .fillMaxWidth()
-                .height(BottomBarHeight)
-                .widthIn(max = 600.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(DockHeight),
         ) {
-            items.forEach { t ->
-                if (t == null) {
-                    ShieldButton(onShield, Modifier.weight(1.15f))
-                } else {
-                    TabButton(t, t == current, onSelect, Modifier.weight(1f))
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(shape)
+                    .glass(paperGlass(c), c.paper.copy(alpha = 0.96f))
+                    .border(1.dp, c.line, shape),
+            )
+            Row(
+                Modifier
+                    .matchParentSize()
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEach { t ->
+                    if (t == null) {
+                        ShieldButton(onShield, Modifier.weight(1.2f).fillMaxHeight())
+                    } else {
+                        TabButton(t, t == current, onSelect, Modifier.weight(1f).fillMaxHeight())
+                    }
                 }
             }
         }
-        Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars))
     }
+}
+
+private fun Tab.glyph(): DockGlyph = when (this) {
+    Tab.TODAY -> DockGlyph.SUN
+    Tab.KHATMA -> DockGlyph.BOOK
+    Tab.LEDGER -> DockGlyph.LAYERS
+    Tab.TRACE -> DockGlyph.TREND
+    Tab.SETTINGS -> DockGlyph.SUN
 }
 
 @Composable
 private fun TabButton(tab: Tab, selected: Boolean, onSelect: (Tab) -> Unit, modifier: Modifier) {
     val c = Wird.colors
     val reduced = Wird.reducedMotion
-    val dot by animateColorAsState(if (selected) c.accent else c.accent.copy(alpha = 0f), motion(reduced, 260), label = "dot")
+    val pill by animateColorAsState(if (selected) c.accent.copy(alpha = 0.16f) else c.accent.copy(alpha = 0f), motion(reduced, 280), label = "pill")
     val ink by animateColorAsState(if (selected) c.ink else c.muted, motion(reduced, 260), label = "ink")
-    Column(
+    val icon by animateColorAsState(if (selected) c.accent else c.muted, motion(reduced, 260), label = "icon")
+    Box(
         modifier
-            .height(BottomBarHeight)
             .semantics { this.selected = selected }
-            .press(role = Role.Tab, haptic = true) { onSelect(tab) },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+            .press(role = Role.Tab, haptic = true, label = tab.title) { onSelect(tab) },
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .size(8.dp)
-                .background(dot),
+                .fillMaxHeight()
+                .padding(vertical = 8.dp, horizontal = 3.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(pill),
         )
-        Spacer(Modifier.height(7.dp))
-        Text(
-            tab.title,
-            style = WirdType.label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium).fixedScale(),
-            color = ink,
-            maxLines = 1,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            DockIcon(tab.glyph(), icon, size = 23.dp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tab.title,
+                style = WirdType.label.copy(fontSize = 11.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium).fixedScale(),
+                color = ink,
+                maxLines = 1,
+            )
+        }
     }
 }
 
-/** زر الدرع الدائم في المنتصف. */
+/** زر الدرع الدائم في المنتصف: قرص برتقالي متوهج يعلو الشريط قليلًا. */
 @Composable
 private fun ShieldButton(onClick: () -> Unit, modifier: Modifier) {
     val c = Wird.colors
     Box(
-        modifier
-            .height(BottomBarHeight)
-            .background(c.ink)
-            .press(haptic = true, label = "الدرع: للحظات الصعبة", onClick = onClick),
-        contentAlignment = Alignment.Center,
+        modifier.press(haptic = true, label = "الدرع: للحظات الصعبة", onClick = onClick),
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier
-                    .size(8.dp)
-                    .background(c.accent),
-            )
-            Spacer(Modifier.height(7.dp))
-            Text("الدرع", style = WirdType.label.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp).fixedScale(), color = c.paper, maxLines = 1)
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = (-16).dp)
+                .size(58.dp)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(c.accent.copy(alpha = 0.45f), Color.Transparent),
+                            center = center,
+                            radius = size.minDimension * 0.95f,
+                        ),
+                        radius = size.minDimension * 0.95f,
+                    )
+                }
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFFFF9A66), c.accent, Color(0xFFE8430B))))
+                .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            DockIcon(DockGlyph.SHIELD, c.onAccent, size = 28.dp, strokeUnits = 1.9f)
         }
+        Text(
+            "الدرع",
+            style = WirdType.label.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold).fixedScale(),
+            color = c.ink,
+            maxLines = 1,
+            modifier = Modifier.padding(bottom = 9.dp),
+        )
     }
 }
 

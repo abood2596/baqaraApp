@@ -16,6 +16,7 @@ import app.wird.domain.DayClock
 import app.wird.domain.DayTimes
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
+import app.wird.domain.Hijri
 import app.wird.domain.Ledger
 import app.wird.domain.Mushaf
 import app.wird.domain.Prayer
@@ -62,6 +63,13 @@ data class WirdState(
     val friday: Boolean get() = DayClock.isFriday(today)
     val ledger: Ledger get() = Stats.ledger(days[todayKey], todaySessions)
     val isBlank: Boolean get() = last == 0 && sessions.isEmpty()
+
+    /** مجموع مرات قراءة سورة البقرة منذ البداية. */
+    val baqaraTotal: Int get() = days.values.sumOf { it.baqara }
+
+    /** التاريخ الهجري: اليوم الهجري يبدأ عند المغرب. */
+    val hijri: String
+        get() = Hijri.format(if (now.hour * 60 + now.minute >= times.maghrib) now.toLocalDate().plusDays(1) else now.toLocalDate())
 
     fun ledgerOf(d: LocalDate): Ledger {
         val k = Fmt.key(d)

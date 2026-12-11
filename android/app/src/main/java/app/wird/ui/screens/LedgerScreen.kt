@@ -1,6 +1,8 @@
 package app.wird.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,12 +22,18 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.wird.domain.Faith
 import app.wird.domain.Fmt
 import app.wird.domain.Mushaf
 import app.wird.domain.Stats
 import app.wird.ui.ScreenInsets
 import app.wird.ui.WirdState
 import app.wird.ui.components.GiantNumber
+import app.wird.ui.components.HadithBlock
+import app.wird.ui.components.MilestoneBadge
+import app.wird.ui.components.OrnamentDivider
+import app.wird.ui.components.Stat
+import app.wird.ui.components.StatsRow
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.Kicker
@@ -41,6 +49,8 @@ import app.wird.ui.theme.WirdType
 fun LedgerScreen(state: WirdState, insets: ScreenInsets) {
     val c = Wird.colors
     val l = state.ledger
+    val total = state.baqaraTotal
+    val pagesAll = total * Mushaf.BAQARA + state.sessions.sumOf { it.pages }
     val rows = listOf(
         Triple("سورة البقرة", "${l.baqaraCount} × ${Mushaf.BAQARA} صفحة", l.baqaraPages),
         Triple("سورة الكهف", if (l.kahf) "الصفحات 293–304" else if (state.friday) "لم تُقرأ بعد" else "يوم الجمعة", l.kahfPages),
@@ -55,9 +65,19 @@ fun LedgerScreen(state: WirdState, insets: ScreenInsets) {
             .padding(top = insets.top, bottom = insets.bottom),
     ) {
         Spacer(Modifier.height(20.dp))
-        Kicker("صفحة قرأتها اليوم", Fmt.date(state.today))
+        Kicker("مجموع سور البقرة التي قرأتَها", Fmt.date(state.today))
         Spacer(Modifier.height(6.dp))
-        GiantNumber(l.total)
+        GiantNumber(total, color = c.gold)
+        Note("$pagesAll صفحة · تعادل نحو ${(pagesAll + 10) / 20} جزءًا")
+        NextMilestone(total)
+        Spacer(Modifier.height(18.dp))
+        StatsRow(
+            listOf(
+                Stat(Stats.baqaraIn(state.days, state.today, 7).toString(), "بقرة في آخر 7 أيام"),
+                Stat(Stats.baqaraIn(state.days, state.today, 30).toString(), "بقرة في آخر 30 يومًا"),
+                Stat(Stats.bestStreak(state.days).toString(), "أطول سلسلة أيام", accent = true),
+            ),
+        )
 
         SectionHeader("حساب اليوم", "بالصفحات، مصحف المدينة")
         rows.forEach { (name, detail, value) ->
@@ -122,6 +142,66 @@ fun LedgerScreen(state: WirdState, insets: ScreenInsets) {
                 )
             }
         }
+        val reached = Faith.MILESTONES.count { it.count <= total }
+        SectionHeader("المنازل", "$reached / ${Faith.MILESTONES.size}", numeric = true)
+        Spacer(Modifier.height(14.dp))
+        Faith.MILESTONES.chunked(4).forEach { rowItems ->
+            Row(
+                Modifier
+                    .padding(horizontal = Gutter)
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                rowItems.forEach { m -> MilestoneBadge(m, reached = m.count <= total, modifier = Modifier.weight(1f)) }
+                repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        OrnamentDivider()
+        Spacer(Modifier.height(16.dp))
+        HadithBlock(Faith.HADITH[4])
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** المنزلة القادمة من مراكمة البقرة، مع شريط تقدّم ذهبي. */
+@Composable
+private fun NextMilestone(total: Int) {
+    val c = Wird.colors
+    val next = Faith.nextMilestone(total)
+    val f = Faith.progressToNext(total)
+    Column(
+        Modifier
+            .padding(horizontal = Gutter)
+            .fillMaxWidth()
+            .border(1.dp, c.line)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (next != null) "المنزلة القادمة" else "المنازل", style = WirdType.small, color = c.muted)
+                Text(next?.title ?: "أتممتَ كل المنازل", style = WirdType.title, color = c.ink)
+            }
+            Text(
+                if (next != null) "بقي ${next.count - total}" else "تقبّل الله منك",
+                style = WirdType.label.copy(fontWeight = FontWeight.SemiBold),
+                color = c.gold,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(c.ink.copy(alpha = 0.10f)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(f)
+                    .height(4.dp)
+                    .background(c.gold),
+            )
+        }
     }
 }

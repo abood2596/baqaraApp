@@ -60,6 +60,24 @@ object Stats {
         return if (left <= 0) 0 else (left + rate.perDay - 1) / rate.perDay
     }
 
+    /** أطول سلسلة أيام متتالية قُرئت فيها البقرة في كل السجل. */
+    fun bestStreak(days: Map<String, DayEntity>): Int {
+        val read = days.values.filter { it.baqara > 0 }.mapNotNull { Fmt.parseKey(it.key) }.sorted()
+        var best = 0
+        var cur = 0
+        var prev: LocalDate? = null
+        for (d in read) {
+            cur = if (prev != null && prev.plusDays(1) == d) cur + 1 else 1
+            if (cur > best) best = cur
+            prev = d
+        }
+        return best
+    }
+
+    /** مجموع مرات قراءة البقرة في آخر n يوم تنتهي باليوم الحالي. */
+    fun baqaraIn(days: Map<String, DayEntity>, today: LocalDate, n: Int): Int =
+        lastDays(today, n).sumOf { days[Fmt.key(it)]?.baqara ?: 0 }
+
     /** آخر n يوم تنتهي باليوم الحالي، من الأقدم إلى الأحدث. */
     fun lastDays(today: LocalDate, n: Int): List<LocalDate> =
         (n - 1 downTo 0).map { today.minusDays(it.toLong()) }
