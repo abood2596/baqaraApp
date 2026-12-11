@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import app.wird.data.DayEntity
 import app.wird.data.SessionEntity
 import app.wird.data.SettingsEntity
+import app.wird.data.SnapshotInfo
+import app.wird.data.SnapshotKind
 import app.wird.domain.DayClock
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
@@ -114,6 +116,7 @@ private object NoActions : WirdActions {
     override fun setReminder(r: Reminder, on: Boolean, at: Int) {}
     override fun toast(msg: String) {}
     override fun toggleHabitOn(day: java.time.LocalDate, h: Habit) {}
+    override fun restoreSnapshot(name: String) {}
 }
 
 /** بيانات تجريبية: يوم جمعة بعد العصر، مع أسبوعين من السجل. */
@@ -122,10 +125,13 @@ private fun sampleState(blank: Boolean): WirdState {
     val times = PrayerCalc.forDate(now.toLocalDate(), ZoneId.of("Asia/Gaza"))
     val today = DayClock.appDay(now, times.fajr)
     val window = DayClock.windowAt(now.hour * 60 + now.minute, times)
+    val nextPrayer = DayClock.nextPrayer(
+        now.hour * 60 + now.minute, times, PrayerCalc.forDate(now.toLocalDate().plusDays(1), ZoneId.of("Asia/Gaza")),
+    )
     if (blank) {
         return WirdState(
             ready = true, now = now, settings = SettingsEntity(startDay = Fmt.key(today), mulkOn = true),
-            today = today, times = times, window = window,
+            today = today, times = times, window = window, nextPrayer = nextPrayer,
         )
     }
     val days = mutableListOf<DayEntity>()
@@ -151,7 +157,12 @@ private fun sampleState(blank: Boolean): WirdState {
         today = today,
         times = times,
         window = window,
+        nextPrayer = nextPrayer,
         days = days.associateBy { it.key },
         sessions = sessions,
+        snapshots = listOf(
+            SnapshotInfo("auto-20261211-051500.json", SnapshotKind.DAILY, now.withHour(5).withMinute(15), 4096),
+            SnapshotInfo("auto-20261210-213000.json", SnapshotKind.DAILY, now.minusDays(1).withHour(21).withMinute(30), 4000),
+        ),
     )
 }

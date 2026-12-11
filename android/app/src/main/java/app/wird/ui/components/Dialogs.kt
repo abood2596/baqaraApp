@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -157,28 +158,66 @@ fun RepeatButton(symbol: String, label: String, modifier: Modifier = Modifier, o
     }
 }
 
-/** محرّر وقت بأرقام غربية: ساعات ودقائق، كل منها بزرّين. */
+/** محرّر وقت بنظام 12 ساعة وأرقام غربية: ساعة ودقيقة بزرّين لكل منهما، واختيار صباحًا أو مساءً. */
 @Composable
 fun TimeDialog(title: String, initial: Int, note: String? = null, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
     val c = Wird.colors
-    var h by remember { mutableIntStateOf(initial / 60) }
-    var m by remember { mutableIntStateOf(initial % 60) }
-    EditorialDialog(title, onDismiss, { onSave(h * 60 + m) }) {
-        Text(
-            Fmt.pad(h) + ":" + Fmt.pad(m),
-            style = WirdType.stepper,
-            color = c.ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
+    // نحفظ الوقت داخليًا بصيغة 24 ساعة، ونعرضه ونحرّكه بنظام 12 ساعة
+    var minutes by remember { mutableIntStateOf(((initial % 1440) + 1440) % 1440) }
+    val pm = minutes >= 720
+    // تقرأ هذه الدوال الحالة لحظة الاستدعاء، فيبقى الضغط المطوّل السريع صحيحًا بين إعادات الرسم
+    fun stepHour(d: Int) {
+        val hh = minutes / 60
+        val h12Now = if (hh % 12 == 0) 12 else hh % 12
+        val n = ((h12Now - 1 + d) % 12 + 12) % 12 + 1
+        minutes = ((n % 12) + if (hh >= 12) 12 else 0) * 60 + minutes % 60
+    }
+    fun stepMinute(d: Int) {
+        minutes = (minutes / 60) * 60 + ((minutes % 60 + d) % 60 + 60) % 60
+    }
+    fun setPm(on: Boolean) {
+        if (on != (minutes >= 720)) minutes = (minutes + 720) % 1440
+    }
+    EditorialDialog(title, onDismiss, { onSave(minutes) }) {
+        Row(
+            Modifier
                 .fillMaxWidth()
-                .semantics { contentDescription = "الوقت ${Fmt.pad(h)}:${Fmt.pad(m)}" },
-        )
-        Spacer(Modifier.height(18.dp))
+                .semantics(mergeDescendants = true) { contentDescription = "الوقت ${Fmt.clock(minutes)}" },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            // في اتجاه RTL يأتي الرقم أولًا على اليمين ثم «مساءً» بعده: 4:58 مساءً
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(Fmt.hm12(minutes), style = WirdType.stepper, color = c.ink, maxLines = 1)
+            }
+            Spacer(Modifier.size(12.dp))
+            Text(Fmt.meridiemLong(minutes), style = WirdType.title, color = c.accent, modifier = Modifier.padding(bottom = 10.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        // صباحًا أو مساءً
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(false to "صباحًا", true to "مساءً").forEach { (isPm, label) ->
+                val on = pm == isPm
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 46.dp)
+                        .background(if (on) c.ink else androidx.compose.ui.graphics.Color.Transparent)
+                        .border(1.5.dp, c.ink)
+                        .semantics { selected = on }
+                        .press(role = Role.RadioButton, haptic = true) { setPm(isPm) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.paper else c.ink)
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         // الساعة والدقيقة بترتيبها الطبيعي من اليسار إلى اليمين
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                StepperColumn("الساعة", onMinus = { h = (h + 23) % 24 }, onPlus = { h = (h + 1) % 24 })
-                StepperColumn("الدقيقة", onMinus = { m = (m + 59) % 60 }, onPlus = { m = (m + 1) % 60 })
+                StepperColumn("الساعة", onMinus = { stepHour(-1) }, onPlus = { stepHour(1) })
+                StepperColumn("الدقيقة", onMinus = { stepMinute(-1) }, onPlus = { stepMinute(1) })
             }
         }
         if (note != null) {

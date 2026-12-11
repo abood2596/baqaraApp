@@ -90,7 +90,7 @@ fun RemindersSection(s: SettingsEntity, vm: WirdActions) {
                     color = c.muted,
                 )
             }
-            LineButton(Fmt.time(r.at(s)), minHeight = 40.dp) { editing = r }
+            LineButton(Fmt.clock(r.at(s)), minHeight = 40.dp) { editing = r }
             Spacer(Modifier.width(2.dp))
             EditorialSwitch(on)
         }

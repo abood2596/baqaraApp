@@ -72,6 +72,15 @@ object DayClock {
     }
 
     fun isFriday(day: LocalDate): Boolean = day.dayOfWeek == DayOfWeek.FRIDAY
+
+    /**
+     * الصلاة القادمة وكم دقيقة بقيت عليها. بعد العشاء تكون الفجر القادمة من مواقيت الغد،
+     * وبعد منتصف الليل من مواقيت اليوم نفسه.
+     */
+    fun nextPrayer(minutes: Int, today: DayTimes, tomorrow: DayTimes): Pair<Prayer, Int> {
+        Prayer.entries.firstOrNull { today.of(it) > minutes }?.let { return it to today.of(it) - minutes }
+        return Prayer.FAJR to (1440 - minutes + tomorrow.fajr)
+    }
 }
 
 /** تنسيق ثابت بالأرقام الغربية في كل مكان، مهما كانت لغة الجهاز. */
@@ -93,9 +102,51 @@ object Fmt {
 
     fun pad(n: Int): String = if (n < 10) "0$n" else n.toString()
 
+    /** صيغة التخزين والنسخ الاحتياطي: 24 ساعة دائمًا (04:05، 18:30) لتبقى متوافقة مع نسخة الويب. */
     fun time(minutes: Int): String {
         val m = ((minutes % 1440) + 1440) % 1440
         return pad(m / 60) + ":" + pad(m % 60)
+    }
+
+    /** الساعة بنظام 12 ساعة دون اللاحقة: 4:05، 12:30. */
+    fun hm12(minutes: Int): String {
+        val m = ((minutes % 1440) + 1440) % 1440
+        val h = (m / 60) % 12
+        return (if (h == 0) 12 else h).toString() + ":" + pad(m % 60)
+    }
+
+    /** ص قبل الظهر، وم بعده (12:00 ظهرًا م، و12:00 ليلًا ص). */
+    fun meridiem(minutes: Int): String = if (((minutes % 1440) + 1440) % 1440 < 720) "ص" else "م"
+
+    fun meridiemLong(minutes: Int): String = if (meridiem(minutes) == "ص") "صباحًا" else "مساءً"
+
+    /** صيغة العرض بنظام 12 ساعة: 4:05 ص، 6:30 م. */
+    fun clock(minutes: Int): String = hm12(minutes) + " " + meridiem(minutes)
+
+    /** يعرض وقتًا مخزّنًا بصيغة 24 ساعة بنظام 12 ساعة، ويتركه كما هو إن لم يكن وقتًا صالحًا. */
+    fun clockOf(stored: String): String = parseTime(stored)?.let(::clock) ?: stored
+
+    /** المدة الباقية بعبارة قصيرة: بعد 5 دقائق، بعد ساعة، بعد ساعتين و10 دقائق. */
+    fun inMinutes(total: Int): String {
+        val n = total.coerceAtLeast(0)
+        if (n == 0) return "الآن"
+        val h = n / 60
+        val m = n % 60
+        val hp = when (h) {
+            0 -> ""
+            1 -> "ساعة"
+            2 -> "ساعتين"
+            in 3..10 -> "$h ساعات"
+            else -> "$h ساعة"
+        }
+        val mp = when (m) {
+            0 -> ""
+            1 -> "دقيقة"
+            2 -> "دقيقتين"
+            in 3..10 -> "$m دقائق"
+            else -> "$m دقيقة"
+        }
+        return "بعد " + listOf(hp, mp).filter { it.isNotEmpty() }.joinToString(" و")
     }
 
     fun parseTime(s: String): Int? {

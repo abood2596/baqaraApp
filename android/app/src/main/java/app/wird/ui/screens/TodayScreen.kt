@@ -149,7 +149,7 @@ fun TodayScreen(
                             style = WirdType.body,
                             color = c.ink,
                         )
-                        Text(s.at, style = WirdType.small.copy(fontFamily = Alexandria), color = c.muted)
+                        Text(Fmt.clockOf(s.at), style = WirdType.small, color = c.muted)
                     }
                     Text(
                         if (s.pages > 0) "${s.fromPage}–${s.toPage}" else "—",
@@ -257,7 +257,12 @@ private fun PrayerRibbon(state: WirdState, selected: ReadWindow, onSelect: (Read
     Column(Modifier.padding(horizontal = Gutter)) {
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("مواقيت اليوم", style = WirdType.small, color = c.muted)
+            val (np, left) = state.nextPrayer
+            Text(
+                "${np.title} ${Fmt.inMinutes(left)}",
+                style = WirdType.small.copy(fontWeight = FontWeight.Medium),
+                color = c.ink,
+            )
             Text(
                 if (state.settings.autoTimes) "خان يونس · تلقائي" else "يدوي",
                 style = WirdType.small,
@@ -306,11 +311,22 @@ private fun PrayerRibbon(state: WirdState, selected: ReadWindow, onSelect: (Read
                             Box(Modifier.size(5.dp).background(c.accent))
                         }
                     }
-                    Text(
-                        Fmt.time(starts[w.ordinal]),
-                        style = WirdType.small.copy(fontFamily = Alexandria, fontSize = WirdType.small.fontSize * 0.92f),
-                        color = c.muted,
-                    )
+                    // بنظام 12 ساعة: الرقم بخط الأرقام، وص/م بعده
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            Fmt.hm12(starts[w.ordinal]),
+                            style = WirdType.small.copy(fontFamily = Alexandria, fontSize = WirdType.small.fontSize * 0.92f),
+                            color = c.muted,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            Fmt.meridiem(starts[w.ordinal]),
+                            style = WirdType.small.copy(fontSize = WirdType.small.fontSize * 0.85f),
+                            color = c.muted,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

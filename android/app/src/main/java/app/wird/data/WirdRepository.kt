@@ -8,8 +8,10 @@ import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.Mushaf
 import app.wird.domain.PrayerCalc
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -21,7 +23,7 @@ fun SettingsEntity.timesFor(date: LocalDate): DayTimes =
 fun SettingsEntity.appDay(now: LocalDateTime = LocalDateTime.now()): LocalDate =
     DayClock.appDay(now, timesFor(now.toLocalDate()).fajr)
 
-class WirdRepository private constructor(private val db: WirdDatabase) {
+class WirdRepository private constructor(private val db: WirdDatabase, val snapshots: Snapshots) {
     private val dao = db.dao()
 
     val settings: Flow<SettingsEntity> = dao.settingsFlow().map { it ?: SettingsEntity() }
@@ -94,18 +96,42 @@ class WirdRepository private constructor(private val db: WirdDatabase) {
         dao.saveSettings(transform(currentSettings()))
     }
 
-    suspend fun exportJson(): String = Backup.export(currentSettings(), dao.days(), dao.sessions())
+    /** قراءة الإعدادات والأيام والجلسات في معاملة واحدة، فتكون النسخة متسقة حتى لو حُفظت جلسة في اللحظة نفسها. */
+    suspend fun exportJson(): String = db.withTransaction { Backup.export(currentSettings(), dao.days(), dao.sessions()) }
 
+    /** يستبدل كل البيانات بنسخة احتياطية، بعد حفظ نسخة أمان من البيانات الحالية يمكن الرجوع إليها. */
     suspend fun importJson(text: String) {
+        // نتحقق من الملف أولًا، فلا نكتب نسخة أمان ولا نمسّ البيانات إن كان الملف غير صالح
         val r = Backup.parse(text, currentSettings())
+        safetySnapshot()
         dao.replaceAll(r.settings, r.days, r.sessions)
     }
+
+    /** يستعيد نسخة تلقائية محفوظة على الجهاز. */
+    suspend fun restoreSnapshot(name: String) = importJson(withContext(Dispatchers.IO) { snapshots.read(name) })
+
+    suspend fun listSnapshots(): List<SnapshotInfo> = withContext(Dispatchers.IO) { snapshots.list() }
+
+    /** نسخة يومية واحدة على الأكثر، وتُتجاهل إن لم يكن في التطبيق أي بيانات بعد. */
+    suspend fun dailySnapshot() {
+        if (withContext(Dispatchers.IO) { snapshots.hasDaily() } || isEmpty()) return
+        val json = exportJson()
+        withContext(Dispatchers.IO) { snapshots.write(SnapshotKind.DAILY, json) }
+    }
+
+    private suspend fun safetySnapshot() {
+        if (isEmpty()) return
+        val json = exportJson()
+        withContext(Dispatchers.IO) { snapshots.write(SnapshotKind.SAFETY, json) }
+    }
+
+    private suspend fun isEmpty(): Boolean = currentSettings().last == 0 && dao.days().isEmpty() && dao.sessions().isEmpty()
 
     companion object {
         @Volatile private var instance: WirdRepository? = null
 
         fun get(context: Context): WirdRepository = instance ?: synchronized(this) {
-            instance ?: WirdRepository(WirdDatabase.get(context)).also { instance = it }
+            instance ?: WirdRepository(WirdDatabase.get(context), Snapshots(context.applicationContext.filesDir)).also { instance = it }
         }
     }
 }

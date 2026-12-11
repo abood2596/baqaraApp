@@ -5,10 +5,13 @@ import app.wird.data.BackupException
 import app.wird.data.DayEntity
 import app.wird.data.SessionEntity
 import app.wird.data.SettingsEntity
+import app.wird.data.SnapshotKind
+import app.wird.data.Snapshots
 import app.wird.domain.DayClock
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.Mushaf
+import app.wird.domain.Prayer
 import app.wird.domain.PrayerCalc
 import app.wird.domain.ReadWindow
 import app.wird.domain.Stats
@@ -132,6 +135,61 @@ class LogicTest {
         assertTrue(t.fajr < t.sunrise && t.sunrise < t.dhuhr && t.dhuhr < t.asr && t.asr < t.maghrib && t.maghrib < t.isha)
         // الظهر في خان يونس قرابة 12:45 صيفًا (أو 11:45 دون توقيت صيفي)
         assertTrue(t.dhuhr in (11 * 60 + 30)..(13 * 60))
+    }
+
+    @Test
+    fun twelveHourClock() {
+        assertEquals("12:00 ص", Fmt.clock(0))
+        assertEquals("12:05 ص", Fmt.clock(5))
+        assertEquals("4:58 ص", Fmt.clock(4 * 60 + 58))
+        assertEquals("11:59 ص", Fmt.clock(11 * 60 + 59))
+        assertEquals("12:00 م", Fmt.clock(12 * 60))
+        assertEquals("1:37 م", Fmt.clock(13 * 60 + 37))
+        assertEquals("6:05 م", Fmt.clock(18 * 60 + 5))
+        assertEquals("11:59 م", Fmt.clock(23 * 60 + 59))
+        assertEquals("مساءً", Fmt.meridiemLong(16 * 60 + 40))
+        // الأوقات المخزّنة بصيغة 24 ساعة تُعرض بنظام 12 ساعة، وغير الصالح يبقى كما هو
+        assertEquals("11:10 م", Fmt.clockOf("23:10"))
+        assertEquals("", Fmt.clockOf(""))
+        // التخزين والنسخ الاحتياطي يبقيان بصيغة 24 ساعة
+        assertEquals("18:05", Fmt.time(18 * 60 + 5))
+        for (m in 0 until 1440) assertEquals(m, Fmt.parseTime(Fmt.time(m)))
+    }
+
+    @Test
+    fun countdownWording() {
+        assertEquals("بعد 5 دقائق", Fmt.inMinutes(5))
+        assertEquals("بعد ساعة", Fmt.inMinutes(60))
+        assertEquals("بعد ساعتين و10 دقائق", Fmt.inMinutes(130))
+        assertEquals("بعد 11 ساعة ودقيقة", Fmt.inMinutes(661))
+    }
+
+    @Test
+    fun nextPrayerWrapsToTomorrowsFajr() {
+        val t = SettingsEntity().manualTimes()
+        val tomorrow = t.copy(fajr = t.fajr + 1)
+        assertEquals(Prayer.ASR to 10, DayClock.nextPrayer(t.asr - 10, t, tomorrow))
+        // بعد العشاء: الفجر من مواقيت الغد
+        assertEquals(Prayer.FAJR to (1440 - t.isha + tomorrow.fajr), DayClock.nextPrayer(t.isha, t, tomorrow))
+        // بعد منتصف الليل وقبل الفجر: فجر اليوم نفسه
+        assertEquals(Prayer.FAJR to t.fajr - 60, DayClock.nextPrayer(60, t, tomorrow))
+    }
+
+    @Test
+    fun snapshotsAreWrittenPrunedAndRead() {
+        val root = java.nio.file.Files.createTempDirectory("wird").toFile()
+        val snaps = Snapshots(root)
+        val start = LocalDateTime.of(2026, 12, 1, 6, 0)
+        for (i in 0 until 9) snaps.write(SnapshotKind.DAILY, "{\"v\":1,\"i\":$i}", start.plusDays(i.toLong()))
+        val daily = snaps.list().filter { it.kind == SnapshotKind.DAILY }
+        assertEquals(7, daily.size)
+        assertEquals(start.plusDays(8), daily.first().at)
+        assertTrue(snaps.read(daily.first().name).contains("\"i\":8"))
+        assertTrue(snaps.hasDaily(start.plusDays(8).withHour(20)))
+        assertFalse(snaps.hasDaily(start.plusDays(9)))
+        // أسماء المسارات مرفوضة
+        assertTrue(runCatching { snaps.read("../wird.db") }.isFailure)
+        root.deleteRecursively()
     }
 
     @Test

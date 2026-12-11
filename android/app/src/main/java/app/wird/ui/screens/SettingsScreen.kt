@@ -4,10 +4,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.selected
+import app.wird.data.SnapshotInfo
+import app.wird.ui.components.CheckSquare
+import app.wird.ui.components.EditorialDialog
+import app.wird.ui.components.Hairline
+import app.wird.ui.components.press
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,7 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -40,7 +52,6 @@ import app.wird.ui.components.Note
 import app.wird.ui.components.PageDialog
 import app.wird.ui.components.SectionHeader
 import app.wird.ui.components.TimeDialog
-import app.wird.ui.theme.Alexandria
 import app.wird.ui.theme.Wird
 import app.wird.ui.theme.WirdType
 
@@ -55,6 +66,7 @@ fun SettingsScreen(
     var editPage by remember { mutableStateOf(false) }
     var editPrayer by remember { mutableStateOf<Prayer?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
+    var pickSnapshot by remember { mutableStateOf(false) }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.exportBackup(uri)
@@ -105,9 +117,10 @@ fun SettingsScreen(
             ListRow(onClick = { editPrayer = p }, minHeight = 56.dp) {
                 Text(p.title, style = WirdType.body, color = c.ink, modifier = Modifier.weight(1f))
                 if (p == Prayer.FAJR && s.autoTimes) {
-                    Text("الشروق ${Fmt.time(state.times.sunrise)}", style = WirdType.small.copy(fontFamily = Alexandria), color = c.muted)
+                    Text("الشروق ${Fmt.clock(state.times.sunrise)}", style = WirdType.small, color = c.muted)
+                    Spacer(Modifier.width(14.dp))
                 }
-                Text(Fmt.time(state.times.of(p)), style = WirdType.value, color = c.ink)
+                ClockValue(state.times.of(p), highlight = state.nextPrayer.first == p)
             }
         }
         Note(
@@ -126,8 +139,26 @@ fun SettingsScreen(
             InkButton("تصدير نسخة احتياطية") { exporter.launch("wird-${state.todayKey}.json") }
             LineButton("استيراد من نسخة احتياطية", Modifier.fillMaxWidth(), minHeight = 54.dp) { confirmImport = true }
         }
+        Spacer(Modifier.height(10.dp))
+        val latest = state.snapshots.firstOrNull()
+        ListRow(onClick = if (state.snapshots.isEmpty()) null else ({ pickSnapshot = true })) {
+            Column(Modifier.weight(1f)) {
+                Text("النسخ التلقائية", style = WirdType.body, color = c.ink)
+                Text(
+                    if (latest == null) {
+                        "تُحفظ نسخة كل يوم على هذا الجهاز بعد أول تسجيل"
+                    } else {
+                        "آخرها ${Fmt.date(latest.at.toLocalDate())}، ${Fmt.clock(latest.at.hour * 60 + latest.at.minute)} · ${state.snapshots.size} ${if (state.snapshots.size in 3..10) "نسخ" else "نسخة"}"
+                    },
+                    style = WirdType.small,
+                    color = c.muted,
+                )
+            }
+            if (latest != null) LineButton("استعادة") { pickSnapshot = true }
+        }
         Note(
-            "التطبيق لا يتصل بالإنترنت ولا يرسل بياناتك إلى أي مكان. صدّر نسخة احتياطية كل فترة واحفظها حيث تشاء. " +
+            "التطبيق لا يتصل بالإنترنت ولا يرسل بياناتك إلى أي مكان. يحفظ نسخة يومية تلقائيًا (آخر سبعة أيام)، ونسخة أمان قبل كل استيراد أو استعادة. " +
+                "لكن هذه النسخ تُحذف إن حذفت التطبيق، فصدّر نسخة احتياطية كل فترة واحفظها حيث تشاء. " +
                 "الملف متوافق مع نسخة الويب من التطبيق.",
         )
 
@@ -164,6 +195,16 @@ fun SettingsScreen(
             },
         )
     }
+    if (pickSnapshot && state.snapshots.isNotEmpty()) {
+        SnapshotDialog(
+            snapshots = state.snapshots,
+            onDismiss = { pickSnapshot = false },
+            onRestore = {
+                pickSnapshot = false
+                vm.restoreSnapshot(it.name)
+            },
+        )
+    }
     if (confirmImport) {
         ConfirmDialog(
             title = "استيراد نسخة احتياطية",
@@ -174,6 +215,73 @@ fun SettingsScreen(
                 confirmImport = false
                 importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
             },
+        )
+    }
+}
+
+/** وقت بنظام 12 ساعة: الرقم كبيرًا بخط الأرقام، وص/م صغيرة بعده. */
+@Composable
+fun ClockValue(minutes: Int, highlight: Boolean = false) {
+    val c = Wird.colors
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = Fmt.clock(minutes) },
+    ) {
+        Text(Fmt.hm12(minutes), style = WirdType.value, color = if (highlight) c.accent else c.ink, maxLines = 1)
+        Spacer(Modifier.width(5.dp))
+        Text(
+            Fmt.meridiem(minutes),
+            style = WirdType.label.copy(fontWeight = FontWeight.SemiBold),
+            color = if (highlight) c.accent else c.muted,
+            modifier = Modifier.padding(bottom = 1.dp),
+        )
+    }
+}
+
+/** اختيار نسخة تلقائية لاستعادتها. */
+@Composable
+private fun SnapshotDialog(snapshots: List<SnapshotInfo>, onDismiss: () -> Unit, onRestore: (SnapshotInfo) -> Unit) {
+    val c = Wird.colors
+    var chosen by remember { mutableStateOf(snapshots.first().name) }
+    EditorialDialog(
+        title = "استعادة نسخة تلقائية",
+        onDismiss = onDismiss,
+        onConfirm = { snapshots.firstOrNull { it.name == chosen }?.let(onRestore) },
+        confirmText = "استعادة",
+    ) {
+        Column(
+            Modifier
+                .heightIn(max = 320.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            snapshots.forEach { snap ->
+                val on = snap.name == chosen
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .semantics { selected = on }
+                        .press(role = Role.RadioButton, haptic = true) { chosen = snap.name },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${Fmt.date(snap.at.toLocalDate())} · ${Fmt.clock(snap.at.hour * 60 + snap.at.minute)}",
+                            style = WirdType.body,
+                            color = c.ink,
+                        )
+                        Text(snap.kind.title, style = WirdType.small, color = c.muted)
+                    }
+                    CheckSquare(on)
+                }
+                Hairline()
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "ستحلّ النسخة المختارة محلّ بياناتك الحالية، وتُحفظ الحالية نسخةَ أمان أولًا فيمكنك الرجوع إليها.",
+            style = WirdType.note,
+            color = c.muted,
         )
     }
 }

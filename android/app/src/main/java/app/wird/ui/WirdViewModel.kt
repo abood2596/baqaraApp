@@ -8,6 +8,7 @@ import app.wird.data.BackupException
 import app.wird.data.DayEntity
 import app.wird.data.SessionEntity
 import app.wird.data.SettingsEntity
+import app.wird.data.SnapshotInfo
 import app.wird.data.WirdRepository
 import app.wird.data.appDay
 import app.wird.data.timesFor
@@ -25,6 +26,7 @@ import app.wird.notify.Reminders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,8 +46,12 @@ data class WirdState(
     val today: LocalDate = LocalDate.now(),
     val times: DayTimes = SettingsEntity().manualTimes(),
     val window: ReadWindow = ReadWindow.FAJR,
+    /** الصلاة القادمة وعدد الدقائق الباقية عليها. */
+    val nextPrayer: Pair<Prayer, Int> = Prayer.FAJR to 0,
     val days: Map<String, DayEntity> = emptyMap(),
     val sessions: List<SessionEntity> = emptyList(),
+    /** النسخ التلقائية المحفوظة على الجهاز، الأحدث أولًا. */
+    val snapshots: List<SnapshotInfo> = emptyList(),
 ) {
     val todayKey: String get() = Fmt.key(today)
     val last: Int get() = settings.last
@@ -81,6 +87,7 @@ interface WirdActions {
     fun setReminder(r: Reminder, on: Boolean, at: Int)
     fun toast(msg: String)
     fun toggleHabitOn(day: LocalDate, h: Habit)
+    fun restoreSnapshot(name: String)
 }
 
 private const val MAX_BACKUP = 5 * 1024 * 1024
@@ -91,30 +98,48 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages
 
-    /** نبضة كل عشرين ثانية لتحديث الساعة والوقت الحالي وبداية اليوم عند الفجر. */
+    /**
+     * نبضة عند بداية كل دقيقة بالضبط، فيتبدل وقت القراءة ويبدأ اليوم عند الفجر في دقيقته،
+     * ويبقى العدّ التنازلي للصلاة القادمة دقيقًا.
+     */
     private val clock = flow {
         while (true) {
-            emit(LocalDateTime.now())
-            delay(20_000)
+            val now = LocalDateTime.now()
+            emit(now)
+            val intoMinute = now.second * 1000L + now.nano / 1_000_000L
+            delay((60_000L - intoMinute).coerceIn(250L, 60_000L))
         }
     }
 
-    val state: StateFlow<WirdState> = combine(repo.settings, repo.days, repo.sessions, clock) { s, days, sessions, now ->
+    private val snapshots = MutableStateFlow<List<SnapshotInfo>>(emptyList())
+
+    val state: StateFlow<WirdState> = combine(repo.settings, repo.days, repo.sessions, clock, snapshots) { s, days, sessions, now, snaps ->
         val times = s.timesFor(now.toLocalDate())
+        val minute = now.hour * 60 + now.minute
         WirdState(
             ready = true,
             now = now,
             settings = s,
             today = DayClock.appDay(now, times.fajr),
             times = times,
-            window = DayClock.windowAt(now.hour * 60 + now.minute, times),
+            window = DayClock.windowAt(minute, times),
+            nextPrayer = DayClock.nextPrayer(minute, times, s.timesFor(now.toLocalDate().plusDays(1))),
             days = days.associateBy { it.key },
             sessions = sessions,
+            snapshots = snaps,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WirdState())
 
     init {
-        viewModelScope.launch { repo.ensureStarted() }
+        viewModelScope.launch {
+            repo.ensureStarted()
+            runCatching { repo.dailySnapshot() }
+            refreshSnapshots()
+        }
+    }
+
+    private suspend fun refreshSnapshots() {
+        snapshots.value = runCatching { repo.listSnapshots() }.getOrDefault(emptyList())
     }
 
     private fun say(msg: String) {
@@ -141,6 +166,8 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
                 saved.toPage >= Mushaf.TOTAL && saved.pages > 0 -> say("أتممتَ الختمة، تقبّل الله منك")
                 else -> say("حُفظت الجلسة. التالية من الصفحة ${Mushaf.nextPage(saved.toPage)}")
             }
+            // يضمن وجود نسخة تلقائية لكل يوم سُجّلت فيه قراءة، حتى لو بقي التطبيق مفتوحًا أيامًا
+            if (saved != null && runCatching { repo.dailySnapshot() }.isSuccess) refreshSnapshots()
         }
     }
 
@@ -223,11 +250,26 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             }
             say(
                 result.fold(
-                    onSuccess = { "استُعيدت بياناتك" },
+                    onSuccess = { "استُعيدت بياناتك، وحُفظت السابقة نسخةَ أمان على الجهاز" },
                     onFailure = { (it as? BackupException)?.message ?: "تعذّرت قراءة الملف" },
                 ),
             )
             if (result.isSuccess) onRestored()
+            refreshSnapshots()
+        }
+    }
+
+    override fun restoreSnapshot(name: String) {
+        viewModelScope.launch {
+            val result = runCatching { repo.restoreSnapshot(name) }
+            say(
+                result.fold(
+                    onSuccess = { "استُعيدت النسخة. حُفظت بياناتك السابقة نسخةَ أمان يمكنك الرجوع إليها" },
+                    onFailure = { (it as? BackupException)?.message ?: "تعذّرت استعادة النسخة" },
+                ),
+            )
+            if (result.isSuccess) onRestored()
+            refreshSnapshots()
         }
     }
 
@@ -247,7 +289,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         viewModelScope.launch {
             repo.update { r.update(it, on, at) }
             Reminders.schedule(getApplication(), repo.currentSettings())
-            if (on) say("سيصلك تنبيه ${r.title} ${if (r == Reminder.KAHF) "كل جمعة" else "كل يوم"} الساعة ${Fmt.time(at)}")
+            if (on) say("سيصلك تنبيه ${r.title} ${if (r == Reminder.KAHF) "كل جمعة" else "كل يوم"} الساعة ${Fmt.clock(at)}")
         }
     }
 

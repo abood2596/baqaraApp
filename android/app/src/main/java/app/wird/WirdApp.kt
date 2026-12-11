@@ -15,6 +15,8 @@ class WirdApp : Application() {
         super.onCreate()
         Reminders.createChannel(this)
         rescheduleReminders()
+        // نسخة احتياطية يومية تلقائية على الجهاز (آخر سبعة أيام)
+        scope.launch { runCatching { WirdRepository.get(this@WirdApp).dailySnapshot() } }
     }
 
     fun rescheduleReminders() {
