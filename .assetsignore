@@ -1,0 +1,8 @@
+# ملفات لا تُنشر على الاستضافة (الموقع هو ملفات الويب فقط)
+.git
+.github
+android
+node_modules
+wrangler.jsonc
+.assetsignore
+README.md
