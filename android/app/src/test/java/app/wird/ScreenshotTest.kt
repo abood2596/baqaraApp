@@ -2,10 +2,9 @@ package app.wird
 
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import app.wird.data.DayEntity
 import app.wird.data.SessionEntity
 import app.wird.data.SettingsEntity
@@ -26,7 +25,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -37,18 +35,14 @@ import java.time.ZoneId
  * لقطات شاشة لكل الشاشات في الوضعين الفاتح والداكن، تُحفظ في build/screenshots
  * لمراجعة التصميم دون جهاز.
  */
-@RunWith(ParameterizedRobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-hdpi")
-class ScreenshotTest(private val name: String, private val dark: Boolean, private val tall: Boolean) {
+abstract class ScreenshotBase(private val name: String, private val dark: Boolean, private val suffix: String) {
 
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun capture() {
         val state = sampleState(blank = name == "empty")
-        if (tall) RuntimeEnvironment.setQualifiers("+h1900dp")
         rule.setContent {
             WirdTheme(dark = dark) {
                 WirdContent(
@@ -69,20 +63,41 @@ class ScreenshotTest(private val name: String, private val dark: Boolean, privat
             }
         }
         rule.waitForIdle()
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        // captureToImage ينتظر رسمًا بالعتاد لا يحدث في Robolectric، فنرسم العرض مباشرة
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
         val dir = File("build/screenshots").apply { mkdirs() }
-        File(dir, "$name-${if (dark) "dark" else "light"}${if (tall) "-full" else ""}.png").outputStream().use {
+        File(dir, "$name-${if (dark) "dark" else "light"}$suffix.png").outputStream().use {
             bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }
+}
 
+/** لقطات بحجم هاتف عادي، في الوضعين. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-hdpi")
+class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "") {
     companion object {
         @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}-tall={2}")
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
             listOf("today", "empty", "session", "khatma", "ledger", "trace", "shield", "settings")
-                .flatMap { listOf(arrayOf<Any>(it, false, false), arrayOf<Any>(it, true, false)) } +
-                listOf("today", "khatma", "ledger", "trace", "settings").map { arrayOf<Any>(it, false, true) }
+                .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
+    }
+}
+
+/** لقطات بطول كبير لرؤية الشاشة كاملة دون تمرير. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h1900dp-hdpi")
+class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> =
+            listOf("today", "khatma", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
     }
 }
 
