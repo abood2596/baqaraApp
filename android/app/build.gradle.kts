@@ -18,9 +18,20 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        // مفتاح تطوير ثابت (غير سري) حتى تُثبَّت كل نسخة من GitHub Actions فوق السابقة دون فقد البيانات
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
         }
         release {
             isMinifyEnabled = true

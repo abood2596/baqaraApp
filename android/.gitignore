@@ -7,5 +7,5 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
-*.keystore
+release.keystore
 *.jks
