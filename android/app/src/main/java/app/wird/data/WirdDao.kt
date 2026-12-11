@@ -1,0 +1,65 @@
+package app.wird.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+abstract class WirdDao {
+    @Query("SELECT * FROM settings WHERE id = 1")
+    abstract fun settingsFlow(): Flow<SettingsEntity?>
+
+    @Query("SELECT * FROM settings WHERE id = 1")
+    abstract suspend fun settings(): SettingsEntity?
+
+    @Upsert
+    abstract suspend fun saveSettings(s: SettingsEntity)
+
+    @Query("SELECT * FROM day ORDER BY `key`")
+    abstract fun daysFlow(): Flow<List<DayEntity>>
+
+    @Query("SELECT * FROM day ORDER BY `key`")
+    abstract suspend fun days(): List<DayEntity>
+
+    @Query("SELECT * FROM day WHERE `key` = :key")
+    abstract suspend fun day(key: String): DayEntity?
+
+    @Upsert
+    abstract suspend fun saveDay(d: DayEntity)
+
+    @Upsert
+    abstract suspend fun saveDays(d: List<DayEntity>)
+
+    @Query("SELECT * FROM session ORDER BY id")
+    abstract fun sessionsFlow(): Flow<List<SessionEntity>>
+
+    @Query("SELECT * FROM session ORDER BY id")
+    abstract suspend fun sessions(): List<SessionEntity>
+
+    @Query("SELECT * FROM session WHERE day = :day ORDER BY id DESC LIMIT 1")
+    abstract suspend fun lastSession(day: String): SessionEntity?
+
+    @Insert
+    abstract suspend fun insertSession(s: SessionEntity): Long
+
+    @Query("DELETE FROM session WHERE id = :id")
+    abstract suspend fun deleteSession(id: Long)
+
+    @Query("DELETE FROM session")
+    abstract suspend fun clearSessions()
+
+    @Query("DELETE FROM day")
+    abstract suspend fun clearDays()
+
+    @Transaction
+    open suspend fun replaceAll(settings: SettingsEntity, days: List<DayEntity>, sessions: List<SessionEntity>) {
+        clearSessions()
+        clearDays()
+        saveSettings(settings)
+        saveDays(days)
+        sessions.forEach { insertSession(it.copy(id = 0)) }
+    }
+}

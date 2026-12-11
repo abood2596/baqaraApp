@@ -16,3 +16,7 @@
 ## التشغيل
 
 ملفات ثابتة بلا أي بناء. افتح `index.html` من أي خادم ملفات، أو انشره على GitHub Pages.
+
+## تطبيق أندرويد
+
+في مجلد [`android/`](android/README.md) نسخة أندرويد أصلية (Kotlin وJetpack Compose)، ويُبنى ملف APK الخاص بها تلقائيًا في GitHub Actions مع كل push.

@@ -1,0 +1,315 @@
+package app.wird.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.wird.data.BackupException
+import app.wird.data.DayEntity
+import app.wird.data.SessionEntity
+import app.wird.data.SettingsEntity
+import app.wird.data.SnapshotInfo
+import app.wird.data.WirdRepository
+import app.wird.data.appDay
+import app.wird.data.timesFor
+import app.wird.domain.DayClock
+import app.wird.domain.DayTimes
+import app.wird.domain.Fmt
+import app.wird.domain.Habit
+import app.wird.domain.Ledger
+import app.wird.domain.Mushaf
+import app.wird.domain.Prayer
+import app.wird.domain.ReadWindow
+import app.wird.domain.Stats
+import app.wird.notify.Reminder
+import app.wird.notify.Reminders
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** لقطة كاملة لحالة التطبيق في لحظة ما. */
+data class WirdState(
+    val ready: Boolean = false,
+    val now: LocalDateTime = LocalDateTime.now(),
+    val settings: SettingsEntity = SettingsEntity(),
+    val today: LocalDate = LocalDate.now(),
+    val times: DayTimes = SettingsEntity().manualTimes(),
+    val window: ReadWindow = ReadWindow.FAJR,
+    /** الصلاة القادمة وعدد الدقائق الباقية عليها. */
+    val nextPrayer: Pair<Prayer, Int> = Prayer.FAJR to 0,
+    val days: Map<String, DayEntity> = emptyMap(),
+    val sessions: List<SessionEntity> = emptyList(),
+    /** النسخ التلقائية المحفوظة على الجهاز، الأحدث أولًا. */
+    val snapshots: List<SnapshotInfo> = emptyList(),
+) {
+    val todayKey: String get() = Fmt.key(today)
+    val last: Int get() = settings.last
+    val next: Int get() = Mushaf.nextPage(last)
+    val finished: Boolean get() = last >= Mushaf.TOTAL
+    val day: DayEntity get() = days[todayKey] ?: DayEntity(todayKey)
+    val todaySessions: List<SessionEntity> get() = sessions.filter { it.day == todayKey }
+    val friday: Boolean get() = DayClock.isFriday(today)
+    val ledger: Ledger get() = Stats.ledger(days[todayKey], todaySessions)
+    val isBlank: Boolean get() = last == 0 && sessions.isEmpty()
+
+    fun ledgerOf(d: LocalDate): Ledger {
+        val k = Fmt.key(d)
+        return Stats.ledger(days[k], sessions.filter { it.day == k })
+    }
+
+    /** الأيام منذ بداية استخدام التطبيق. */
+    val sinceStart: List<DayEntity>
+        get() = days.values.filter { settings.startDay == null || it.key >= settings.startDay }
+}
+
+/** كل ما تطلبه الواجهة من منطق التطبيق. */
+interface WirdActions {
+    fun toggleHabit(h: Habit)
+    fun saveSession(slot: ReadWindow, withBaqara: Boolean, toPage: Int)
+    fun undoLast()
+    fun setLastPage(p: Int)
+    fun newKhatma()
+    fun setAutoTimes(auto: Boolean)
+    fun setPrayerTime(p: Prayer, minutes: Int)
+    fun exportBackup(uri: Uri)
+    fun importBackup(uri: Uri)
+    fun setReminder(r: Reminder, on: Boolean, at: Int)
+    fun toast(msg: String)
+    fun toggleHabitOn(day: LocalDate, h: Habit)
+    fun restoreSnapshot(name: String)
+    fun editDay(day: LocalDate, baqara: Int, habits: Set<Habit>)
+}
+
+private const val MAX_BACKUP = 5 * 1024 * 1024
+
+class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
+    private val repo = WirdRepository.get(app)
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages
+
+    /**
+     * نبضة عند بداية كل دقيقة بالضبط، فيتبدل وقت القراءة ويبدأ اليوم عند الفجر في دقيقته،
+     * ويبقى العدّ التنازلي للصلاة القادمة دقيقًا.
+     */
+    private val clock = flow {
+        while (true) {
+            val now = LocalDateTime.now()
+            emit(now)
+            val intoMinute = now.second * 1000L + now.nano / 1_000_000L
+            delay((60_000L - intoMinute).coerceIn(250L, 60_000L))
+        }
+    }
+
+    private val snapshots = MutableStateFlow<List<SnapshotInfo>>(emptyList())
+
+    val state: StateFlow<WirdState> = combine(repo.settings, repo.days, repo.sessions, clock, snapshots) { s, days, sessions, now, snaps ->
+        val times = s.timesFor(now.toLocalDate())
+        val minute = now.hour * 60 + now.minute
+        WirdState(
+            ready = true,
+            now = now,
+            settings = s,
+            today = DayClock.appDay(now, times.fajr),
+            times = times,
+            window = DayClock.windowAt(minute, times),
+            nextPrayer = DayClock.nextPrayer(minute, times, s.timesFor(now.toLocalDate().plusDays(1))),
+            days = days.associateBy { it.key },
+            sessions = sessions,
+            snapshots = snaps,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WirdState())
+
+    init {
+        viewModelScope.launch {
+            repo.ensureStarted()
+            runCatching { repo.dailySnapshot() }
+            refreshSnapshots()
+        }
+    }
+
+    private suspend fun refreshSnapshots() {
+        snapshots.value = runCatching { repo.listSnapshots() }.getOrDefault(emptyList())
+    }
+
+    private fun say(msg: String) {
+        _messages.tryEmit(msg)
+    }
+
+    private fun todayKey(): String = state.value.let { if (it.ready) it.todayKey else Fmt.key(it.settings.appDay()) }
+
+    override fun toggleHabit(h: Habit) {
+        val st = state.value
+        if (h == Habit.KAHF && !st.friday) {
+            say("سورة الكهف تُفتح يوم الجمعة")
+            return
+        }
+        viewModelScope.launch { repo.toggleHabit(st.todayKey, h) }
+    }
+
+    override fun saveSession(slot: ReadWindow, withBaqara: Boolean, toPage: Int) {
+        viewModelScope.launch {
+            val now = LocalDateTime.now()
+            val saved = repo.saveSession(todayKey(), slot.ordinal, withBaqara, toPage, Fmt.time(now.hour * 60 + now.minute))
+            when {
+                saved == null -> say("لم تسجّل شيئًا في هذه الجلسة")
+                saved.toPage >= Mushaf.TOTAL && saved.pages > 0 -> say("أتممتَ الختمة، تقبّل الله منك")
+                else -> say("حُفظت الجلسة. التالية من الصفحة ${Mushaf.nextPage(saved.toPage)}")
+            }
+            // يضمن وجود نسخة تلقائية لكل يوم سُجّلت فيه قراءة، حتى لو بقي التطبيق مفتوحًا أيامًا
+            if (saved != null && runCatching { repo.dailySnapshot() }.isSuccess) refreshSnapshots()
+        }
+    }
+
+    override fun undoLast() {
+        viewModelScope.launch {
+            val l = repo.undoLast(todayKey())
+            say(if (l == null) "لا توجد جلسة للتراجع عنها" else "تراجعتَ عن آخر جلسة")
+        }
+    }
+
+    override fun setLastPage(p: Int) {
+        val v = p.coerceIn(0, Mushaf.TOTAL)
+        viewModelScope.launch {
+            repo.update { it.copy(lastPage = v) }
+            say(if (v == 0) "ستبدأ الختمة من الصفحة الأولى" else "آخر صفحة الآن $v")
+        }
+    }
+
+    override fun newKhatma() {
+        viewModelScope.launch {
+            repo.update { it.copy(lastPage = 0) }
+            say("بدأتَ ختمة جديدة، بارك الله فيك")
+        }
+    }
+
+    override fun setAutoTimes(auto: Boolean) {
+        viewModelScope.launch {
+            val today = LocalDate.now()
+            repo.update { s ->
+                // عند التحويل إلى اليدوي نبدأ من مواقيت اليوم المحسوبة
+                if (!auto && s.autoTimes) s.withTimes(s.timesFor(today)).copy(autoTimes = false) else s.copy(autoTimes = auto)
+            }
+            say(if (auto) "المواقيت تُحسب تلقائيًا" else "المواقيت يدوية الآن")
+        }
+    }
+
+    override fun setPrayerTime(p: Prayer, minutes: Int) {
+        viewModelScope.launch {
+            val today = LocalDate.now()
+            repo.update { s ->
+                val base = if (s.autoTimes) s.withTimes(s.timesFor(today)) else s
+                base.withTime(p, minutes).copy(autoTimes = false)
+            }
+            say("حُفظ وقت ${p.title}")
+        }
+    }
+
+    override fun exportBackup(uri: Uri) {
+        viewModelScope.launch {
+            val ok = runCatching {
+                val text = repo.exportJson()
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use {
+                        it.write(text.toByteArray(Charsets.UTF_8))
+                    }
+                }
+            }.isSuccess
+            say(if (ok) "حُفظت النسخة الاحتياطية" else "تعذّر حفظ الملف")
+        }
+    }
+
+    override fun importBackup(uri: Uri) {
+        viewModelScope.launch {
+            val result = runCatching {
+                val text = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)!!.use {
+                        // حدّ أعلى للحجم يمنع ملفًا ضخمًا من استهلاك الذاكرة
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        while (true) {
+                            val n = it.read(buf)
+                            if (n < 0) break
+                            if (out.size() + n > MAX_BACKUP) throw BackupException("الملف أكبر من أن يكون نسخة احتياطية")
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray().toString(Charsets.UTF_8)
+                    }
+                }
+                repo.importJson(text)
+            }
+            say(
+                result.fold(
+                    onSuccess = { "استُعيدت بياناتك، وحُفظت السابقة نسخةَ أمان على الجهاز" },
+                    onFailure = { (it as? BackupException)?.message ?: "تعذّرت قراءة الملف" },
+                ),
+            )
+            if (result.isSuccess) onRestored()
+            refreshSnapshots()
+        }
+    }
+
+    override fun editDay(day: LocalDate, baqara: Int, habits: Set<Habit>) {
+        val st = state.value
+        if (day > st.today) {
+            say("لا يمكن تسجيل يوم لم يأتِ بعد")
+            return
+        }
+        // الكهف لا تُسجَّل إلا يوم الجمعة
+        val clean = if (DayClock.isFriday(day)) habits else habits - Habit.KAHF
+        viewModelScope.launch {
+            val ok = runCatching { repo.editDay(Fmt.key(day), baqara, clean) }.isSuccess
+            say(if (ok) "حُفظ يوم ${Fmt.date(day)}" else "تعذّر الحفظ")
+            if (ok && runCatching { repo.dailySnapshot() }.isSuccess) refreshSnapshots()
+        }
+    }
+
+    override fun restoreSnapshot(name: String) {
+        viewModelScope.launch {
+            val result = runCatching { repo.restoreSnapshot(name) }
+            say(
+                result.fold(
+                    onSuccess = { "استُعيدت النسخة. حُفظت بياناتك السابقة نسخةَ أمان يمكنك الرجوع إليها" },
+                    onFailure = { (it as? BackupException)?.message ?: "تعذّرت استعادة النسخة" },
+                ),
+            )
+            if (result.isSuccess) onRestored()
+            refreshSnapshots()
+        }
+    }
+
+    override fun toast(msg: String) = say(msg)
+
+    override fun toggleHabitOn(day: LocalDate, h: Habit) {
+        val st = state.value
+        if (day > st.today) return
+        if (h == Habit.KAHF && !DayClock.isFriday(day)) return
+        viewModelScope.launch {
+            val on = repo.toggleHabitOn(Fmt.key(day), h)
+            if (day != st.today) say("${h.short} ${Fmt.date(day)}: ${if (on) "سُجّلت" else "أُلغيت"}")
+        }
+    }
+
+    override fun setReminder(r: Reminder, on: Boolean, at: Int) {
+        viewModelScope.launch {
+            repo.update { r.update(it, on, at) }
+            Reminders.schedule(getApplication(), repo.currentSettings())
+            if (on) say("سيصلك تنبيه ${r.title} ${if (r == Reminder.KAHF) "كل جمعة" else "كل يوم"} الساعة ${Fmt.clock(at)}")
+        }
+    }
+
+    private suspend fun onRestored() {
+        Reminders.schedule(getApplication(), repo.currentSettings())
+    }
+}

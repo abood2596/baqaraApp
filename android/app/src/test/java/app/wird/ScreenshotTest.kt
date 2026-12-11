@@ -1,0 +1,169 @@
+package app.wird
+
+import android.graphics.Bitmap
+import android.net.Uri
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import app.wird.data.DayEntity
+import app.wird.data.SessionEntity
+import app.wird.data.SettingsEntity
+import app.wird.data.SnapshotInfo
+import app.wird.data.SnapshotKind
+import app.wird.domain.DayClock
+import app.wird.domain.Fmt
+import app.wird.domain.Habit
+import app.wird.domain.Prayer
+import app.wird.domain.PrayerCalc
+import app.wird.domain.ReadWindow
+import app.wird.notify.Reminder
+import app.wird.ui.Tab
+import app.wird.ui.WirdActions
+import app.wird.ui.WirdContent
+import app.wird.ui.WirdState
+import app.wird.ui.theme.WirdTheme
+import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/**
+ * لقطات شاشة لكل الشاشات في الوضعين الفاتح والداكن، تُحفظ في build/screenshots
+ * لمراجعة التصميم دون جهاز.
+ */
+abstract class ScreenshotBase(private val name: String, private val dark: Boolean, private val suffix: String) {
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun capture() {
+        val state = sampleState(blank = name == "empty")
+        rule.setContent {
+            WirdTheme(dark = dark) {
+                WirdContent(
+                    state = state,
+                    messages = emptyFlow(),
+                    vm = NoActions,
+                    startTab = when (name) {
+                        "khatma" -> Tab.KHATMA
+                        "ledger" -> Tab.LEDGER
+                        "trace" -> Tab.TRACE
+                        "settings" -> Tab.SETTINGS
+                        else -> Tab.TODAY
+                    },
+                    startShield = name == "shield",
+                    startSheet = name == "session",
+                    glass = false,
+                )
+            }
+        }
+        rule.waitForIdle()
+        // captureToImage ينتظر رسمًا بالعتاد لا يحدث في Robolectric، فنرسم العرض مباشرة
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        val dir = File("build/screenshots").apply { mkdirs() }
+        File(dir, "$name-${if (dark) "dark" else "light"}$suffix.png").outputStream().use {
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+}
+
+/** لقطات بحجم هاتف عادي، في الوضعين. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-hdpi")
+class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "") {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
+        fun params(): List<Array<Any>> =
+            listOf("today", "empty", "session", "khatma", "ledger", "trace", "shield", "settings")
+                .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
+    }
+}
+
+/** لقطات بطول كبير لرؤية الشاشة كاملة دون تمرير. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h1900dp-hdpi")
+class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun params(): List<Array<Any>> =
+            listOf("today", "khatma", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
+    }
+}
+
+private object NoActions : WirdActions {
+    override fun toggleHabit(h: Habit) {}
+    override fun saveSession(slot: ReadWindow, withBaqara: Boolean, toPage: Int) {}
+    override fun undoLast() {}
+    override fun setLastPage(p: Int) {}
+    override fun newKhatma() {}
+    override fun setAutoTimes(auto: Boolean) {}
+    override fun setPrayerTime(p: Prayer, minutes: Int) {}
+    override fun exportBackup(uri: Uri) {}
+    override fun importBackup(uri: Uri) {}
+    override fun setReminder(r: Reminder, on: Boolean, at: Int) {}
+    override fun toast(msg: String) {}
+    override fun toggleHabitOn(day: java.time.LocalDate, h: Habit) {}
+    override fun restoreSnapshot(name: String) {}
+    override fun editDay(day: java.time.LocalDate, baqara: Int, habits: Set<Habit>) {}
+}
+
+/** بيانات تجريبية: يوم جمعة بعد العصر، مع أسبوعين من السجل. */
+private fun sampleState(blank: Boolean): WirdState {
+    val now = LocalDateTime.of(2026, 12, 11, 15, 10)
+    val times = PrayerCalc.forDate(now.toLocalDate(), ZoneId.of("Asia/Gaza"))
+    val today = DayClock.appDay(now, times.fajr)
+    val window = DayClock.windowAt(now.hour * 60 + now.minute, times)
+    val nextPrayer = DayClock.nextPrayer(
+        now.hour * 60 + now.minute, times, PrayerCalc.forDate(now.toLocalDate().plusDays(1), ZoneId.of("Asia/Gaza")),
+    )
+    if (blank) {
+        return WirdState(
+            ready = true, now = now, settings = SettingsEntity(startDay = Fmt.key(today), mulkOn = true),
+            today = today, times = times, window = window, nextPrayer = nextPrayer,
+        )
+    }
+    val days = mutableListOf<DayEntity>()
+    val sessions = mutableListOf<SessionEntity>()
+    var page = 0
+    for (i in 13 downTo 0) {
+        val d = today.minusDays(i.toLong())
+        val k = Fmt.key(d)
+        val b = listOf(1, 2, 1, 0, 1, 3, 2, 1, 1, 2, 0, 1, 2, 2)[13 - i]
+        days += DayEntity(
+            k, baqara = b, fajr = i % 4 != 2, duha = i % 3 != 0, isha = i % 5 != 1,
+            qiyam = i % 2 == 0 && i != 0, mulk = i != 3, kahf = d.dayOfWeek.value == 5 && i != 0,
+        )
+        val n = if (i == 0) 9 else 14 + (i % 4) * 3
+        sessions += SessionEntity(day = k, slot = 0, baqara = b > 0, fromPage = page + 1, toPage = page + n, at = "05:20")
+        page += n
+    }
+    val settings = SettingsEntity(lastPage = page, startDay = Fmt.key(today.minusDays(13)), duhaOn = true, mulkOn = true, kahfOn = true)
+    return WirdState(
+        ready = true,
+        now = now,
+        settings = settings,
+        today = today,
+        times = times,
+        window = window,
+        nextPrayer = nextPrayer,
+        days = days.associateBy { it.key },
+        sessions = sessions,
+        snapshots = listOf(
+            SnapshotInfo("auto-20261211-051500.json", SnapshotKind.DAILY, now.withHour(5).withMinute(15), 4096),
+            SnapshotInfo("auto-20261210-213000.json", SnapshotKind.DAILY, now.minusDays(1).withHour(21).withMinute(30), 4000),
+        ),
+    )
+}
