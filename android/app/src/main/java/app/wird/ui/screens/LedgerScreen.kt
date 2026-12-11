@@ -1,0 +1,127 @@
+package app.wird.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.wird.domain.Fmt
+import app.wird.domain.Mushaf
+import app.wird.domain.Stats
+import app.wird.ui.ScreenInsets
+import app.wird.ui.WirdState
+import app.wird.ui.components.GiantNumber
+import app.wird.ui.components.Gutter
+import app.wird.ui.components.Hairline
+import app.wird.ui.components.Kicker
+import app.wird.ui.components.ListRow
+import app.wird.ui.components.Note
+import app.wird.ui.components.SectionHeader
+import app.wird.ui.theme.Alexandria
+import app.wird.ui.theme.Wird
+import app.wird.ui.theme.WirdType
+
+/** الحساب اليومي: جدول يجمع صفحات اليوم من البقرة والكهف والملك والختمة. */
+@Composable
+fun LedgerScreen(state: WirdState, insets: ScreenInsets) {
+    val c = Wird.colors
+    val l = state.ledger
+    val rows = listOf(
+        Triple("سورة البقرة", "${l.baqaraCount} × ${Mushaf.BAQARA} صفحة", l.baqaraPages),
+        Triple("سورة الكهف", if (l.kahf) "الصفحات 293–304" else if (state.friday) "لم تُقرأ بعد" else "يوم الجمعة", l.kahfPages),
+        Triple("سورة الملك", if (l.mulk) "الصفحات 562–564" else "لم تُقرأ بعد", l.mulkPages),
+        Triple("الختمة", if (l.sessions == 0) "لا جلسات بعد" else "${l.sessions} ${if (l.sessions in 3..10) "جلسات" else "جلسة"}", l.khatmaPages),
+    )
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(top = insets.top, bottom = insets.bottom),
+    ) {
+        Spacer(Modifier.height(20.dp))
+        Kicker("صفحة قرأتها اليوم", Fmt.date(state.today))
+        Spacer(Modifier.height(6.dp))
+        GiantNumber(l.total)
+
+        SectionHeader("حساب اليوم", "بالصفحات، مصحف المدينة")
+        rows.forEach { (name, detail, value) ->
+            ListRow(Modifier.alpha(if (value == 0) 0.5f else 1f), minHeight = 58.dp) {
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = WirdType.body, color = c.ink)
+                    Text(detail, style = WirdType.small, color = c.muted)
+                }
+                Text("$value ص", style = WirdType.value, color = c.ink)
+            }
+        }
+        Column(Modifier.padding(horizontal = Gutter)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("المجموع", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = c.ink, modifier = Modifier.weight(1f))
+                Text("${l.total} ص", style = WirdType.statSmall.copy(fontSize = 26.sp, fontWeight = FontWeight.Black), color = c.accent)
+            }
+            Hairline(thick = true)
+        }
+        Note(
+            if (l.total > 0) {
+                "كل قراءة كاملة للبقرة تساوي 48 صفحة، أي جزءين وثلثي جزء تقريبًا."
+            } else {
+                "لم تسجّل قراءة اليوم بعد. أول جلسة تبدأ من الصفحة ${state.next}."
+            },
+        )
+
+        SectionHeader("آخر سبعة أيام", "المجموع بالصفحات")
+        val week = Stats.lastDays(state.today, 7).reversed()
+        val max = week.maxOf { state.ledgerOf(it).total }.coerceAtLeast(1)
+        week.forEach { d ->
+            val t = state.ledgerOf(d)
+            val isToday = d == state.today
+            ListRow(minHeight = 52.dp) {
+                Text(
+                    if (isToday) "اليوم" else Fmt.dayName(d),
+                    style = WirdType.body.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium),
+                    color = c.ink,
+                    modifier = Modifier.weight(0.9f),
+                )
+                // شريط نسبي بسيط
+                Row(Modifier.weight(1.4f)) {
+                    val frac = t.total.toFloat() / max
+                    if (frac > 0f) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(frac)
+                                .height(6.dp)
+                                .background(if (isToday) c.accent else c.ink),
+                        )
+                    }
+                }
+                Text(
+                    t.total.toString(),
+                    style = WirdType.value.copy(fontFamily = Alexandria),
+                    color = if (t.total == 0) c.muted else c.ink,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}

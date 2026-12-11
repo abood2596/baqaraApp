@@ -1,0 +1,219 @@
+package app.wird.ui.screens
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.wird.domain.Fmt
+import app.wird.domain.Habit
+import app.wird.domain.Mushaf
+import app.wird.domain.Stats
+import app.wird.ui.ScreenInsets
+import app.wird.ui.WirdState
+import app.wird.ui.components.GiantNumber
+import app.wird.ui.components.Gutter
+import app.wird.ui.components.Hairline
+import app.wird.ui.components.Kicker
+import app.wird.ui.components.Note
+import app.wird.ui.components.Quote
+import app.wird.ui.components.SectionHeader
+import app.wird.ui.components.Stat
+import app.wird.ui.components.StatsRow
+import app.wird.ui.theme.Alexandria
+import app.wird.ui.theme.Wird
+import app.wird.ui.theme.WirdEase
+import app.wird.ui.theme.WirdType
+import kotlin.math.roundToInt
+
+private const val SPAN = 14
+
+/** الأثر: قراءات البقرة يومًا بيوم، وثبات العبادات عبر الأيام. */
+@Composable
+fun TraceScreen(state: WirdState, insets: ScreenInsets) {
+    val c = Wird.colors
+    val since = state.sinceStart
+    val bTotal = since.sumOf { it.baqara }
+    val kTotal = state.sessions.filter { s -> state.settings.startDay == null || s.day >= state.settings.startDay }.sumOf { it.pages }
+    val days = Stats.lastDays(state.today, SPAN)
+    val counts = days.map { state.days[Fmt.key(it)]?.baqara ?: 0 }
+    val best = (since.maxOfOrNull { it.baqara } ?: 0)
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(top = insets.top, bottom = insets.bottom),
+    ) {
+        Spacer(Modifier.height(20.dp))
+        Kicker("مرة قرأت فيها سورة البقرة منذ البداية", "${bTotal * Mushaf.BAQARA} ص")
+        Spacer(Modifier.height(6.dp))
+        GiantNumber(bTotal)
+
+        SectionHeader("البقرة يومًا بيوم", "آخر $SPAN يومًا")
+        Spacer(Modifier.height(14.dp))
+        BaqaraBars(days.map { it == state.today }, counts, days.map { Fmt.shortDay(it) })
+
+        Spacer(Modifier.height(18.dp))
+        StatsRow(
+            listOf(
+                Stat(Stats.streak(state.days, state.today).toString(), "أيام متتالية مع البقرة"),
+                Stat(best.toString(), "أكثر قراءات في يوم واحد"),
+            ),
+        )
+        StatsRow(
+            listOf(
+                Stat(kTotal.toString(), "صفحة في الختمة منذ البداية"),
+                Stat((bTotal * Mushaf.BAQARA + kTotal).toString(), "صفحة قرأتها إجمالًا", accent = true),
+            ),
+            topRule = false,
+        )
+
+        SectionHeader("ثبات العبادات", "آخر $SPAN يومًا")
+        val tracked = listOf(Habit.FAJR, Habit.DUHA, Habit.ISHA, Habit.QIYAM, Habit.MULK)
+        tracked.forEach { h ->
+            val marks = days.map { state.days[Fmt.key(it)]?.has(h) == true }
+            ConsistencyRow(h.short, marks)
+        }
+        Note("كل مربع يوم، والأحدث في أقصى اليسار. النسبة من الأيام الأربعة عشر الأخيرة.")
+
+        if (since.isEmpty() && state.sessions.isEmpty()) {
+            Note("سيظهر أثرك هنا بعد أول يوم تسجّل فيه وِردك.")
+        }
+
+        Spacer(Modifier.height(26.dp))
+        Quote("«يأتي القرآن يوم القيامة شفيعًا لأصحابه»", "رواه مسلم")
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** أعمدة بسيطة: عدد قراءات البقرة لكل يوم. */
+@Composable
+private fun BaqaraBars(isToday: List<Boolean>, counts: List<Int>, labels: List<String>) {
+    val c = Wird.colors
+    val reduced = Wird.reducedMotion
+    val max = counts.maxOrNull()?.coerceAtLeast(1) ?: 1
+    val grow = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { if (!reduced) grow.animateTo(1f, tween(700, easing = WirdEase)) }
+
+    Column(Modifier.padding(horizontal = Gutter)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(132.dp)
+                .semantics { contentDescription = "قراءات البقرة في آخر $SPAN يومًا: ${counts.sum()}" },
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            counts.forEachIndexed { i, n ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.Bottom,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (n > 0) {
+                        Text(
+                            n.toString(),
+                            style = WirdType.small.copy(fontFamily = Alexandria, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp),
+                            color = if (isToday[i]) c.accent else c.ink,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    val frac = (n.toFloat() / max) * grow.value
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height((100 * frac).dp.coerceAtLeast(if (n > 0) 4.dp else 1.dp))
+                            .background(
+                                when {
+                                    n == 0 -> c.line
+                                    isToday[i] -> c.accent
+                                    else -> c.ink
+                                },
+                            ),
+                    )
+                }
+            }
+        }
+        Hairline(thick = true)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            labels.forEachIndexed { i, l ->
+                Text(
+                    if (isToday[i]) "اليوم" else l,
+                    style = WirdType.small.copy(fontSize = 9.sp, lineHeight = 12.sp),
+                    color = if (isToday[i]) c.ink else c.muted,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConsistencyRow(name: String, marks: List<Boolean>) {
+    val c = Wird.colors
+    val pct = (marks.count { it } * 100f / marks.size).roundToInt()
+    Column(Modifier.padding(horizontal = Gutter)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 50.dp)
+                .semantics { contentDescription = "$name: $pct٪ من آخر $SPAN يومًا".replace('٪', '%') },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(name, style = WirdType.label, color = c.ink, modifier = Modifier.width(54.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                marks.forEachIndexed { i, on ->
+                    val last = i == marks.lastIndex
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .background(if (on) (if (last) c.accent else c.ink) else Color.Transparent)
+                            .border(1.dp, if (on) (if (last) c.accent else c.ink) else c.faint),
+                    )
+                }
+            }
+            Text(
+                "$pct%",
+                style = WirdType.label.copy(fontFamily = Alexandria, fontWeight = FontWeight.SemiBold),
+                color = c.ink,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(48.dp),
+            )
+        }
+        Hairline()
+    }
+}
