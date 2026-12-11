@@ -57,6 +57,17 @@ jobs:
           fi
           gh release upload apk out/wird.apk --clobber
 
+      - name: Publish screenshots (for design review)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -d app/build/screenshots ]; then
+            mkdir -p out
+            (cd app/build/screenshots && zip -qr ../../../out/screenshots.zip .)
+            gh release upload apk out/screenshots.zip --clobber || true
+          fi
+
       - name: Screenshots
         if: always()
         uses: actions/upload-artifact@v4
