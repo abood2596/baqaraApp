@@ -15,9 +15,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: android
     steps:
       - uses: actions/checkout@v5
 
@@ -42,7 +39,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: wird-debug-apk
-          path: android/out/*.apk
+          path: out/*.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -73,7 +70,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
-          path: android/app/build/screenshots/
+          path: app/build/screenshots/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -82,5 +79,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-report
-          path: android/app/build/reports/tests/
+          path: app/build/reports/tests/
           if-no-files-found: ignore
