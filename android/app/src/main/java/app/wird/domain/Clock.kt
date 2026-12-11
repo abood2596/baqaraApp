@@ -1,0 +1,138 @@
+package app.wird.domain
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** مواقيت يوم واحد بالدقائق منذ منتصف الليل. */
+data class DayTimes(
+    val fajr: Int,
+    val sunrise: Int,
+    val dhuhr: Int,
+    val asr: Int,
+    val maghrib: Int,
+    val isha: Int,
+) {
+    fun of(prayer: Prayer): Int = when (prayer) {
+        Prayer.FAJR -> fajr
+        Prayer.DHUHR -> dhuhr
+        Prayer.ASR -> asr
+        Prayer.MAGHRIB -> maghrib
+        Prayer.ISHA -> isha
+    }
+
+    fun with(prayer: Prayer, minutes: Int): DayTimes = when (prayer) {
+        Prayer.FAJR -> copy(fajr = minutes)
+        Prayer.DHUHR -> copy(dhuhr = minutes)
+        Prayer.ASR -> copy(asr = minutes)
+        Prayer.MAGHRIB -> copy(maghrib = minutes)
+        Prayer.ISHA -> copy(isha = minutes)
+    }
+}
+
+enum class Prayer(val key: String, val title: String) {
+    FAJR("fajr", "الفجر"),
+    DHUHR("dhuhr", "الظهر"),
+    ASR("asr", "العصر"),
+    MAGHRIB("maghrib", "المغرب"),
+    ISHA("isha", "العشاء"),
+}
+
+/** أوقات القراءة في اليوم: من كل صلاة إلى التي بعدها، ثم الليل. */
+enum class ReadWindow(val title: String, val short: String) {
+    FAJR("من الفجر إلى الظهر", "فجر"),
+    DHUHR("من الظهر إلى العصر", "ظهر"),
+    ASR("من العصر إلى المغرب", "عصر"),
+    MAGHRIB("من المغرب إلى العشاء", "مغرب"),
+    NIGHT("الليل", "ليل");
+
+    companion object {
+        fun at(index: Int): ReadWindow = entries.getOrElse(index) { NIGHT }
+    }
+}
+
+object DayClock {
+    /**
+     * يبدأ اليوم في التطبيق عند الفجر: ما قبل الفجر من الليل يتبع اليوم السابق،
+     * فقيام الليل بعد منتصف الليل يُحسب لليوم الذي قبله.
+     */
+    fun appDay(now: LocalDateTime, fajrMinutes: Int): LocalDate {
+        val m = now.hour * 60 + now.minute
+        val d = now.toLocalDate()
+        return if (m < fajrMinutes) d.minusDays(1) else d
+    }
+
+    fun windowAt(minutes: Int, t: DayTimes): ReadWindow = when {
+        minutes < t.fajr -> ReadWindow.NIGHT
+        minutes < t.dhuhr -> ReadWindow.FAJR
+        minutes < t.asr -> ReadWindow.DHUHR
+        minutes < t.maghrib -> ReadWindow.ASR
+        minutes < t.isha -> ReadWindow.MAGHRIB
+        else -> ReadWindow.NIGHT
+    }
+
+    fun isFriday(day: LocalDate): Boolean = day.dayOfWeek == DayOfWeek.FRIDAY
+}
+
+/** تنسيق ثابت بالأرقام الغربية في كل مكان، مهما كانت لغة الجهاز. */
+object Fmt {
+    private val DAYS = mapOf(
+        DayOfWeek.SUNDAY to "الأحد", DayOfWeek.MONDAY to "الاثنين", DayOfWeek.TUESDAY to "الثلاثاء",
+        DayOfWeek.WEDNESDAY to "الأربعاء", DayOfWeek.THURSDAY to "الخميس", DayOfWeek.FRIDAY to "الجمعة",
+        DayOfWeek.SATURDAY to "السبت",
+    )
+    private val SHORT_DAYS = mapOf(
+        DayOfWeek.SUNDAY to "أحد", DayOfWeek.MONDAY to "اثنين", DayOfWeek.TUESDAY to "ثلاثاء",
+        DayOfWeek.WEDNESDAY to "أربعاء", DayOfWeek.THURSDAY to "خميس", DayOfWeek.FRIDAY to "جمعة",
+        DayOfWeek.SATURDAY to "سبت",
+    )
+    private val MONTHS = listOf(
+        "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+        "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر",
+    )
+
+    fun pad(n: Int): String = if (n < 10) "0$n" else n.toString()
+
+    fun time(minutes: Int): String {
+        val m = ((minutes % 1440) + 1440) % 1440
+        return pad(m / 60) + ":" + pad(m % 60)
+    }
+
+    fun parseTime(s: String): Int? {
+        val p = s.split(":")
+        if (p.size != 2) return null
+        val h = p[0].toIntOrNull() ?: return null
+        val m = p[1].toIntOrNull() ?: return null
+        if (h !in 0..23 || m !in 0..59) return null
+        return h * 60 + m
+    }
+
+    fun dayName(d: LocalDate): String = DAYS.getValue(d.dayOfWeek)
+    fun shortDay(d: LocalDate): String = SHORT_DAYS.getValue(d.dayOfWeek)
+    fun date(d: LocalDate): String = "${dayName(d)} ${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
+    fun key(d: LocalDate): String = "${d.year}-${pad(d.monthValue)}-${pad(d.dayOfMonth)}"
+
+    fun parseKey(k: String): LocalDate? = runCatching { LocalDate.parse(k) }.getOrNull()
+
+    /** صيغة العدد مع المعدود: صفحة واحدة، صفحتان، 3 صفحات، 11 صفحة. */
+    fun pages(n: Int): String = when {
+        n == 1 -> "صفحة واحدة"
+        n == 2 -> "صفحتان"
+        n in 3..10 -> "$n صفحات"
+        else -> "$n صفحة"
+    }
+
+    fun days(n: Int): String = when {
+        n == 1 -> "يوم"
+        n == 2 -> "يومان"
+        n in 3..10 -> "أيام"
+        else -> "يومًا"
+    }
+
+    fun times(n: Int): String = when {
+        n == 1 -> "مرة"
+        n == 2 -> "مرتان"
+        n in 3..10 -> "مرات"
+        else -> "مرة"
+    }
+}
