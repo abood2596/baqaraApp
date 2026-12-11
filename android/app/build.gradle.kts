@@ -25,6 +25,9 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+            // التوقيع بالصيغتين القديمة والجديدة: بعض أدوات التثبيت (مثل MIUI) تتعثر بالجديدة وحدها
+            enableV1Signing = true
+            enableV2Signing = true
         }
     }
 
