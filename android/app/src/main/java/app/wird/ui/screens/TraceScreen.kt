@@ -16,13 +16,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,6 +46,7 @@ import app.wird.ui.components.GiantNumber
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.Kicker
+import app.wird.ui.components.ListRow
 import app.wird.ui.components.Note
 import app.wird.ui.components.Quote
 import app.wird.ui.components.SectionHeader
@@ -58,7 +63,12 @@ private const val SPAN = 14
 
 /** الأثر: قراءات البقرة يومًا بيوم، وثبات العبادات عبر الأيام. */
 @Composable
-fun TraceScreen(state: WirdState, insets: ScreenInsets, onToggle: (java.time.LocalDate, Habit) -> Unit = { _, _ -> }) {
+fun TraceScreen(
+    state: WirdState,
+    insets: ScreenInsets,
+    onToggle: (java.time.LocalDate, Habit) -> Unit = { _, _ -> },
+    onEditDay: (java.time.LocalDate, Int, Set<Habit>) -> Unit = { _, _, _ -> },
+) {
     val c = Wird.colors
     val since = state.sinceStart
     val bTotal = since.sumOf { it.baqara }
@@ -66,6 +76,8 @@ fun TraceScreen(state: WirdState, insets: ScreenInsets, onToggle: (java.time.Loc
     val days = Stats.lastDays(state.today, SPAN)
     val counts = days.map { state.days[Fmt.key(it)]?.baqara ?: 0 }
     val best = (since.maxOfOrNull { it.baqara } ?: 0)
+    var editing by remember { mutableStateOf<java.time.LocalDate?>(null) }
+    var showAll by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -80,7 +92,7 @@ fun TraceScreen(state: WirdState, insets: ScreenInsets, onToggle: (java.time.Loc
 
         SectionHeader("البقرة يومًا بيوم", "آخر $SPAN يومًا")
         Spacer(Modifier.height(14.dp))
-        BaqaraBars(days.map { it == state.today }, counts, days.map { Fmt.shortDay(it) })
+        BaqaraBars(days.map { it == state.today }, counts, days.map { Fmt.shortDay(it) }) { i -> editing = days[i] }
 
         Spacer(Modifier.height(18.dp))
         StatsRow(
@@ -97,6 +109,17 @@ fun TraceScreen(state: WirdState, insets: ScreenInsets, onToggle: (java.time.Loc
             topRule = false,
         )
 
+        SectionHeader("سجلّ الأيام", "اضغط على يوم لتعديله")
+        val log = days.reversed().let { if (showAll) it else it.take(8) }
+        log.forEach { d -> DayLogRow(d, d == state.today, state.days[Fmt.key(d)]) { editing = d } }
+        if (!showAll) {
+            ListRow(onClick = { showAll = true }, minHeight = 48.dp) {
+                Text("أيام أقدم", style = WirdType.label, color = c.muted, modifier = Modifier.weight(1f))
+                Text("↓", style = WirdType.label, color = c.muted)
+            }
+        }
+        Note("نسيت أن تسجّل أيامًا سابقة، أو كانت مكتوبة في دفتر؟ اضغط على اليوم وأدخل عدد قراءات البقرة وما أدّيته من العبادات.")
+
         SectionHeader("ثبات العبادات", "آخر $SPAN يومًا")
         val tracked = listOf(Habit.FAJR, Habit.DUHA, Habit.ISHA, Habit.QIYAM, Habit.MULK)
         tracked.forEach { h ->
@@ -109,6 +132,19 @@ fun TraceScreen(state: WirdState, insets: ScreenInsets, onToggle: (java.time.Loc
             Note("سيظهر أثرك هنا بعد أول يوم تسجّل فيه وِردك.")
         }
 
+        editing?.let { d ->
+            DayEditor(
+                date = d,
+                isToday = d == state.today,
+                day = state.days[Fmt.key(d)],
+                onDismiss = { editing = null },
+                onSave = { b, h ->
+                    onEditDay(d, b, h)
+                    editing = null
+                },
+            )
+        }
+
         Spacer(Modifier.height(26.dp))
         Quote("«يأتي القرآن يوم القيامة شفيعًا لأصحابه»", "رواه مسلم")
         Spacer(Modifier.height(12.dp))
@@ -117,7 +153,7 @@ fun TraceScreen(state: WirdState, insets: ScreenInsets, onToggle: (java.time.Loc
 
 /** أعمدة بسيطة: عدد قراءات البقرة لكل يوم. */
 @Composable
-private fun BaqaraBars(isToday: List<Boolean>, counts: List<Int>, labels: List<String>) {
+private fun BaqaraBars(isToday: List<Boolean>, counts: List<Int>, labels: List<String>, onTap: (Int) -> Unit = {}) {
     val c = Wird.colors
     val reduced = Wird.reducedMotion
     val max = counts.maxOrNull()?.coerceAtLeast(1) ?: 1
@@ -137,7 +173,8 @@ private fun BaqaraBars(isToday: List<Boolean>, counts: List<Int>, labels: List<S
                 Column(
                     Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        .press(label = "${labels[i]}: $n") { onTap(i) },
                     verticalArrangement = Arrangement.Bottom,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -217,5 +254,52 @@ private fun ConsistencyRow(name: String, marks: List<Boolean>, onTap: (Int) -> U
             )
         }
         Hairline()
+    }
+}
+
+/** صف يوم في السجل: اسم اليوم وتاريخه، ومربعات العبادات، وعدد قراءات البقرة. */
+@Composable
+private fun DayLogRow(date: java.time.LocalDate, isToday: Boolean, day: app.wird.data.DayEntity?, onClick: () -> Unit) {
+    val c = Wird.colors
+    val tracked = Habit.entries.filter { it != Habit.KAHF || app.wird.domain.DayClock.isFriday(date) }
+    val done = tracked.count { day?.has(it) == true }
+    val b = day?.baqara ?: 0
+    ListRow(onClick = onClick, minHeight = 62.dp) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (isToday) "اليوم" else Fmt.dayName(date),
+                style = WirdType.body.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium),
+                color = c.ink,
+            )
+            Text(
+                Fmt.dayMonth(date) + if (day == null || day.isEmpty) " · لم يُسجَّل" else " · $done من ${tracked.size} عبادات",
+                style = WirdType.small,
+                color = c.muted,
+            )
+        }
+        // مربع صغير لكل عبادة
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            tracked.forEach { h ->
+                val on = day?.has(h) == true
+                Box(
+                    Modifier
+                        .size(9.dp)
+                        .background(if (on) (if (isToday) c.accent else c.ink) else Color.Transparent)
+                        .border(1.dp, if (on) (if (isToday) c.accent else c.ink) else c.faint),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
+            Text(
+                b.toString(),
+                style = WirdType.statSmall,
+                color = when {
+                    b == 0 -> c.muted
+                    isToday -> c.accent
+                    else -> c.ink
+                },
+            )
+            Text("البقرة", style = WirdType.small.copy(fontSize = 10.sp), color = c.muted)
+        }
     }
 }

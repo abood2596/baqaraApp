@@ -88,6 +88,7 @@ interface WirdActions {
     fun toast(msg: String)
     fun toggleHabitOn(day: LocalDate, h: Habit)
     fun restoreSnapshot(name: String)
+    fun editDay(day: LocalDate, baqara: Int, habits: Set<Habit>)
 }
 
 private const val MAX_BACKUP = 5 * 1024 * 1024
@@ -256,6 +257,21 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             )
             if (result.isSuccess) onRestored()
             refreshSnapshots()
+        }
+    }
+
+    override fun editDay(day: LocalDate, baqara: Int, habits: Set<Habit>) {
+        val st = state.value
+        if (day > st.today) {
+            say("لا يمكن تسجيل يوم لم يأتِ بعد")
+            return
+        }
+        // الكهف لا تُسجَّل إلا يوم الجمعة
+        val clean = if (DayClock.isFriday(day)) habits else habits - Habit.KAHF
+        viewModelScope.launch {
+            val ok = runCatching { repo.editDay(Fmt.key(day), baqara, clean) }.isSuccess
+            say(if (ok) "حُفظ يوم ${Fmt.date(day)}" else "تعذّر الحفظ")
+            if (ok && runCatching { repo.dailySnapshot() }.isSuccess) refreshSnapshots()
         }
     }
 

@@ -23,6 +23,9 @@ fun SettingsEntity.timesFor(date: LocalDate): DayTimes =
 fun SettingsEntity.appDay(now: LocalDateTime = LocalDateTime.now()): LocalDate =
     DayClock.appDay(now, timesFor(now.toLocalDate()).fajr)
 
+/** حد معقول لعدد قراءات البقرة في يوم واحد، يمنع رقمًا خاطئًا من إفساد الإحصاءات. */
+const val MAX_BAQARA_PER_DAY = 30
+
 class WirdRepository private constructor(private val db: WirdDatabase, val snapshots: Snapshots) {
     private val dao = db.dao()
 
@@ -87,6 +90,13 @@ class WirdRepository private constructor(private val db: WirdDatabase, val snaps
             dao.saveSettings(s.copy(lastPage = (l.fromPage - 1).coerceIn(0, Mushaf.TOTAL)))
         }
         l
+    }
+
+    /** تعديل يوم كامل (عدد قراءات البقرة والعبادات)، لتسجيل أيام سابقة لم تُسجَّل في يومها. */
+    suspend fun editDay(dayKey: String, baqara: Int, habits: Set<Habit>) = db.withTransaction {
+        var d = (dao.day(dayKey) ?: DayEntity(dayKey)).copy(baqara = baqara.coerceIn(0, MAX_BAQARA_PER_DAY))
+        Habit.entries.forEach { h -> d = d.with(h, h in habits) }
+        dao.saveDay(d)
     }
 
     /** تعديل عبادة في يوم سابق (من شاشة الأثر). */

@@ -185,10 +185,11 @@ fun WirdContent(
                             onToggle = vm::toggleHabit,
                             onUndo = vm::undoLast,
                             onSetup = { tab = Tab.SETTINGS },
+                            onPastDays = { tab = Tab.TRACE },
                         )
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
                         Tab.LEDGER -> LedgerScreen(state, insets)
-                        Tab.TRACE -> TraceScreen(state, insets, onToggle = vm::toggleHabitOn)
+                        Tab.TRACE -> TraceScreen(state, insets, onToggle = vm::toggleHabitOn, onEditDay = vm::editDay)
                         Tab.SETTINGS -> SettingsScreen(state, insets, vm)
                     }
                 }

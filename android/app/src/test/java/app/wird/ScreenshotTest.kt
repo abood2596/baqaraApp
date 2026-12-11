@@ -117,6 +117,7 @@ private object NoActions : WirdActions {
     override fun toast(msg: String) {}
     override fun toggleHabitOn(day: java.time.LocalDate, h: Habit) {}
     override fun restoreSnapshot(name: String) {}
+    override fun editDay(day: java.time.LocalDate, baqara: Int, habits: Set<Habit>) {}
 }
 
 /** بيانات تجريبية: يوم جمعة بعد العصر، مع أسبوعين من السجل. */

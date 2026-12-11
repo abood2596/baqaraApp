@@ -71,6 +71,7 @@ fun TodayScreen(
     onToggle: (Habit) -> Unit,
     onUndo: () -> Unit,
     onSetup: () -> Unit,
+    onPastDays: () -> Unit = {},
 ) {
     val c = Wird.colors
     val day = state.day
@@ -131,6 +132,13 @@ fun TodayScreen(
         }
         if (done == habits.size) {
             Note("أتممتَ وِرد اليوم كاملًا، تقبّل الله منك.")
+        }
+        ListRow(onClick = onPastDays, minHeight = 52.dp) {
+            Column(Modifier.weight(1f)) {
+                Text("سجّل أيامًا سابقة", style = WirdType.label.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
+                Text("قراءات البقرة والعبادات لأيام فاتك تسجيلها", style = WirdType.small, color = c.muted)
+            }
+            Text("←", style = WirdType.value.copy(fontFamily = Alexandria), color = c.accent)
         }
 
         if (state.todaySessions.isNotEmpty()) {
@@ -200,6 +208,43 @@ private fun DayProgress(fraction: Float) {
     }
 }
 
+/** خط تقدّم الختمة أسفل البطاقة الزجاجية: الجزء المقروء بالبرتقالي، مع النسبة. */
+@Composable
+private fun KhatmaLine(last: Int) {
+    val c = Wird.colors
+    val reduced = Wird.reducedMotion
+    val target = last.toFloat() / Mushaf.TOTAL
+    val f by androidx.compose.animation.core.animateFloatAsState(target, motion(reduced, 700), label = "khatma")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+            .semantics { stateDescription = "الختمة ${(target * 100).toInt()}%" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .weight(1f)
+                .height(4.dp)
+                .background(c.ink.copy(alpha = 0.10f)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(f.coerceIn(0f, 1f))
+                    .height(4.dp)
+                    .background(c.accent),
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            if (last in 1..6) "أقل من 1% من الختمة" else "${(target * 100).toInt()}% من الختمة",
+            style = WirdType.small.copy(fontSize = WirdType.small.fontSize * 0.92f),
+            color = c.muted,
+            maxLines = 1,
+        )
+    }
+}
+
 /** الرقم العملاق للصفحة التالية، والضوء خلفه، والبطاقة الزجاجية تحته. */
 @Composable
 private fun Hero(state: WirdState) {
@@ -219,19 +264,25 @@ private fun Hero(state: WirdState) {
             Spacer(Modifier.height(6.dp))
             GiantNumber(state.next)
             Spacer(Modifier.height(10.dp))
-            Row(
+            Column(
                 Modifier
                     .padding(horizontal = Gutter)
                     .fillMaxWidth()
-                    .glassChip()
-                    .height(IntrinsicSize.Min)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .glassChip(),
             ) {
-                ChipCell(juz.toString(), "الجزء", Modifier.weight(1f))
-                VRule(color = Wird.colors.ink.copy(alpha = 0.14f))
-                ChipCell(Mushaf.hizbOf(state.next).toString(), "الحزب", Modifier.weight(1f).padding(start = 12.dp))
-                VRule(color = Wird.colors.ink.copy(alpha = 0.14f))
-                ChipCell(Mushaf.pagesToJuzEnd(state.last).toString(), "صفحة لنهاية الجزء", Modifier.weight(1.3f).padding(start = 12.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    ChipCell(juz.toString(), "الجزء", Modifier.weight(1f))
+                    VRule(color = Wird.colors.ink.copy(alpha = 0.14f))
+                    ChipCell(Mushaf.hizbOf(state.next).toString(), "الحزب", Modifier.weight(1f).padding(start = 12.dp))
+                    VRule(color = Wird.colors.ink.copy(alpha = 0.14f))
+                    ChipCell(Mushaf.pagesToJuzEnd(state.last).toString(), "صفحة لنهاية الجزء", Modifier.weight(1.3f).padding(start = 12.dp))
+                }
+                KhatmaLine(state.last)
             }
         }
     }
