@@ -76,6 +76,7 @@ import app.wird.ui.theme.motion
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 
 enum class Tab(val title: String) {
     TODAY("اليوم"),
@@ -94,19 +95,33 @@ data class ScreenInsets(val top: androidx.compose.ui.unit.Dp, val bottom: androi
 @Composable
 fun WirdRoot(vm: WirdViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
+    WirdContent(state, vm.messages, vm)
+}
+
+/** الواجهة كاملة لحالة معينة؛ منفصلة عن ViewModel لتسهيل المعاينة والاختبار. */
+@Composable
+fun WirdContent(
+    state: WirdState,
+    messages: Flow<String>,
+    vm: WirdActions,
+    startTab: Tab = Tab.TODAY,
+    startShield: Boolean = false,
+    startSheet: Boolean = false,
+    glass: Boolean = true,
+) {
     val c = Wird.colors
     val reduced = Wird.reducedMotion
     val haze = remember { HazeState() }
 
-    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
-    var shield by rememberSaveable { mutableStateOf(false) }
-    var sheet by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(startTab) }
+    var shield by rememberSaveable { mutableStateOf(startShield) }
+    var sheet by rememberSaveable { mutableStateOf(startSheet) }
     var selectedWindow by rememberSaveable { mutableStateOf<Int?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastId by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
-        vm.messages.collect {
+        messages.collect {
             toast = it
             toastId++
         }
@@ -131,7 +146,7 @@ fun WirdRoot(vm: WirdViewModel) {
     val insets = ScreenInsets(top = statusTop + TopBarHeight, bottom = navBottom + BottomBarHeight + 24.dp)
     val activeWindow = ReadWindow.at(selectedWindow ?: state.window.ordinal)
 
-    CompositionLocalProvider(LocalHaze provides haze) {
+    CompositionLocalProvider(LocalHaze provides if (glass) haze else null) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -141,7 +156,7 @@ fun WirdRoot(vm: WirdViewModel) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .haze(haze)
+                    .then(if (glass) Modifier.haze(haze) else Modifier)
                     .background(c.paper),
             ) {
                 AnimatedContent(

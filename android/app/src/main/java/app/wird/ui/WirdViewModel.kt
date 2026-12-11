@@ -67,7 +67,22 @@ data class WirdState(
         get() = days.values.filter { settings.startDay == null || it.key >= settings.startDay }
 }
 
-class WirdViewModel(app: Application) : AndroidViewModel(app) {
+/** كل ما تطلبه الواجهة من منطق التطبيق. */
+interface WirdActions {
+    fun toggleHabit(h: Habit)
+    fun saveSession(slot: ReadWindow, withBaqara: Boolean, toPage: Int)
+    fun undoLast()
+    fun setLastPage(p: Int)
+    fun newKhatma()
+    fun setAutoTimes(auto: Boolean)
+    fun setPrayerTime(p: Prayer, minutes: Int)
+    fun exportBackup(uri: Uri)
+    fun importBackup(uri: Uri)
+    fun setReminder(r: Reminder, on: Boolean, at: Int)
+    fun toast(msg: String)
+}
+
+class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     private val repo = WirdRepository.get(app)
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -105,7 +120,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun todayKey(): String = state.value.let { if (it.ready) it.todayKey else Fmt.key(it.settings.appDay()) }
 
-    fun toggleHabit(h: Habit) {
+    override fun toggleHabit(h: Habit) {
         val st = state.value
         if (h == Habit.KAHF && !st.friday) {
             say("سورة الكهف تُفتح يوم الجمعة")
@@ -114,7 +129,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.toggleHabit(st.todayKey, h) }
     }
 
-    fun saveSession(slot: ReadWindow, withBaqara: Boolean, toPage: Int) {
+    override fun saveSession(slot: ReadWindow, withBaqara: Boolean, toPage: Int) {
         viewModelScope.launch {
             val now = LocalDateTime.now()
             val saved = repo.saveSession(todayKey(), slot.ordinal, withBaqara, toPage, Fmt.time(now.hour * 60 + now.minute))
@@ -126,14 +141,14 @@ class WirdViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun undoLast() {
+    override fun undoLast() {
         viewModelScope.launch {
             val l = repo.undoLast(todayKey())
             say(if (l == null) "لا توجد جلسة للتراجع عنها" else "تراجعتَ عن آخر جلسة")
         }
     }
 
-    fun setLastPage(p: Int) {
+    override fun setLastPage(p: Int) {
         val v = p.coerceIn(0, Mushaf.TOTAL)
         viewModelScope.launch {
             repo.update { it.copy(lastPage = v) }
@@ -141,14 +156,14 @@ class WirdViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun newKhatma() {
+    override fun newKhatma() {
         viewModelScope.launch {
             repo.update { it.copy(lastPage = 0) }
             say("بدأتَ ختمة جديدة، بارك الله فيك")
         }
     }
 
-    fun setAutoTimes(auto: Boolean) {
+    override fun setAutoTimes(auto: Boolean) {
         viewModelScope.launch {
             val today = LocalDate.now()
             repo.update { s ->
@@ -159,7 +174,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setPrayerTime(p: Prayer, minutes: Int) {
+    override fun setPrayerTime(p: Prayer, minutes: Int) {
         viewModelScope.launch {
             val today = LocalDate.now()
             repo.update { s ->
@@ -170,7 +185,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun export(uri: Uri) {
+    override fun exportBackup(uri: Uri) {
         viewModelScope.launch {
             val ok = runCatching {
                 val text = repo.exportJson()
@@ -184,7 +199,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun import(uri: Uri) {
+    override fun importBackup(uri: Uri) {
         viewModelScope.launch {
             val result = runCatching {
                 val text = withContext(Dispatchers.IO) {
@@ -204,9 +219,9 @@ class WirdViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun toast(msg: String) = say(msg)
+    override fun toast(msg: String) = say(msg)
 
-    fun setReminder(r: Reminder, on: Boolean, at: Int) {
+    override fun setReminder(r: Reminder, on: Boolean, at: Int) {
         viewModelScope.launch {
             repo.update { r.update(it, on, at) }
             Reminders.schedule(getApplication(), repo.currentSettings())

@@ -129,6 +129,13 @@ object Fmt {
         else -> "يومًا"
     }
 
+    fun sessions(n: Int): String = when {
+        n == 1 -> "جلسة واحدة"
+        n == 2 -> "جلستان"
+        n in 3..10 -> "$n جلسات"
+        else -> "$n جلسة"
+    }
+
     fun times(n: Int): String = when {
         n == 1 -> "مرة"
         n == 2 -> "مرتان"

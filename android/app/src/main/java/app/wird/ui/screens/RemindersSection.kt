@@ -31,7 +31,7 @@ import app.wird.data.SettingsEntity
 import app.wird.domain.Fmt
 import app.wird.notify.Reminder
 import app.wird.notify.Reminders
-import app.wird.ui.WirdViewModel
+import app.wird.ui.WirdActions
 import app.wird.ui.components.EditorialSwitch
 import app.wird.ui.components.LineButton
 import app.wird.ui.components.ListRow
@@ -43,7 +43,7 @@ import app.wird.ui.theme.WirdType
 
 /** إعدادات التنبيهات: الضحى، والملك قبل النوم، والكهف يوم الجمعة. */
 @Composable
-fun RemindersSection(s: SettingsEntity, vm: WirdViewModel) {
+fun RemindersSection(s: SettingsEntity, vm: WirdActions) {
     val c = Wird.colors
     val context = LocalContext.current
     // يُعاد فحص الأذونات كلما عاد المستخدم إلى التطبيق

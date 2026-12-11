@@ -29,7 +29,7 @@ import app.wird.domain.Prayer
 import app.wird.domain.PrayerCalc
 import app.wird.ui.ScreenInsets
 import app.wird.ui.WirdState
-import app.wird.ui.WirdViewModel
+import app.wird.ui.WirdActions
 import app.wird.ui.components.ConfirmDialog
 import app.wird.ui.components.EditorialSwitch
 import app.wird.ui.components.Gutter
@@ -48,7 +48,7 @@ import app.wird.ui.theme.WirdType
 fun SettingsScreen(
     state: WirdState,
     insets: ScreenInsets,
-    vm: WirdViewModel,
+    vm: WirdActions,
 ) {
     val c = Wird.colors
     val s = state.settings
@@ -57,10 +57,10 @@ fun SettingsScreen(
     var confirmImport by remember { mutableStateOf(false) }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) vm.export(uri)
+        if (uri != null) vm.exportBackup(uri)
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.import(uri)
+        if (uri != null) vm.importBackup(uri)
     }
 
     Column(

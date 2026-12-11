@@ -45,7 +45,7 @@ fun LedgerScreen(state: WirdState, insets: ScreenInsets) {
         Triple("سورة البقرة", "${l.baqaraCount} × ${Mushaf.BAQARA} صفحة", l.baqaraPages),
         Triple("سورة الكهف", if (l.kahf) "الصفحات 293–304" else if (state.friday) "لم تُقرأ بعد" else "يوم الجمعة", l.kahfPages),
         Triple("سورة الملك", if (l.mulk) "الصفحات 562–564" else "لم تُقرأ بعد", l.mulkPages),
-        Triple("الختمة", if (l.sessions == 0) "لا جلسات بعد" else "${l.sessions} ${if (l.sessions in 3..10) "جلسات" else "جلسة"}", l.khatmaPages),
+        Triple("الختمة", if (l.sessions == 0) "لا جلسات بعد" else Fmt.sessions(l.sessions), l.khatmaPages),
     )
 
     Column(
