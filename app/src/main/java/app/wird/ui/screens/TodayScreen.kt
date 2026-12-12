@@ -47,6 +47,9 @@ import app.wird.ui.components.CheckSquare
 import app.wird.ui.components.GiantNumber
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
+import app.wird.ui.components.DuaBlock
+import app.wird.ui.components.IslamicPattern
+import app.wird.ui.components.NudgeLine
 import app.wird.ui.components.HadithBlock
 import app.wird.ui.components.Kicker
 import app.wird.ui.components.LineButton
@@ -78,6 +81,7 @@ fun TodayScreen(
     onSetup: () -> Unit,
     onPastDays: () -> Unit = {},
     onOpenLedger: () -> Unit = {},
+    onQuickBaqara: () -> Unit = {},
 ) {
     val c = Wird.colors
     val day = state.day
@@ -117,7 +121,10 @@ fun TodayScreen(
             ),
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
+        NudgeLine(Faith.nudge(day.baqara, streak, state.window))
+
+        Spacer(Modifier.height(14.dp))
         CallToAction(
             title = if (state.finished) "سجّل قراءة البقرة" else "سجّل جلسة قراءة",
             subtitle = selectedWindow.title + if (state.finished) " · أتممتَ الختمة" else " · من الصفحة ${state.next}",
@@ -125,7 +132,7 @@ fun TodayScreen(
         )
 
         Spacer(Modifier.height(12.dp))
-        BaqaraBank(total = state.baqaraTotal, onClick = onOpenLedger)
+        BaqaraBank(total = state.baqaraTotal, today = day.baqara, onClick = onOpenLedger, onQuickAdd = onQuickBaqara)
 
         SectionHeader("وِرد اليوم", "$done / ${habits.size}", numeric = true)
         DayProgress(done.toFloat() / habits.size)
@@ -190,6 +197,10 @@ fun TodayScreen(
         Spacer(Modifier.height(34.dp))
         OrnamentDivider()
         Spacer(Modifier.height(16.dp))
+        if (day.baqara > 0) {
+            DuaBlock(Faith.DUA_AFTER_READING)
+            Spacer(Modifier.height(16.dp))
+        }
         AyahCard(Faith.ayahOf(state.today))
         Spacer(Modifier.height(20.dp))
         HadithBlock(Faith.hadithOf(state.today))
@@ -260,6 +271,7 @@ private fun KhatmaLine(last: Int) {
 private fun Hero(state: WirdState) {
     val juz = Mushaf.currentJuz(state.last)
     Box(Modifier.fillMaxWidth()) {
+        IslamicPattern(Modifier.matchParentSize())
         Orb(
             Modifier
                 .align(Alignment.TopEnd)

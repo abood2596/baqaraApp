@@ -2,7 +2,12 @@ package app.wird.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
+import app.wird.ui.theme.ThemeMode
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +65,8 @@ fun SettingsScreen(
     state: WirdState,
     insets: ScreenInsets,
     vm: WirdActions,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeMode: (ThemeMode) -> Unit = {},
 ) {
     val c = Wird.colors
     val s = state.settings
@@ -87,6 +94,36 @@ fun SettingsScreen(
             color = c.ink,
             modifier = Modifier.padding(horizontal = Gutter).padding(top = 24.dp),
         )
+
+        SectionHeader("المظهر", "فاتح أو داكن")
+        Spacer(Modifier.height(16.dp))
+        Row(
+            Modifier
+                .padding(horizontal = Gutter)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ThemeMode.entries.forEach { m ->
+                val on = m == themeMode
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 52.dp)
+                        .background(if (on) c.ink else Color.Transparent)
+                        .border(1.5.dp, c.ink)
+                        .semantics { selected = on }
+                        .press(role = Role.RadioButton, haptic = true, label = "المظهر ${m.title}") { onThemeMode(m) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        m.title,
+                        style = WirdType.label.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium),
+                        color = if (on) c.paper else c.ink,
+                    )
+                }
+            }
+        }
+        Note("التلقائي يتبع مظهر جهازك. اختر الفاتح للقراءة نهارًا، والداكن للقيام وقراءة الليل.")
 
         SectionHeader("الختمة", "نقطة البداية")
         ListRow(onClick = { editPage = true }) {
