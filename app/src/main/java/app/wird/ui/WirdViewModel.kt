@@ -14,6 +14,7 @@ import app.wird.data.appDay
 import app.wird.data.timesFor
 import app.wird.domain.DayClock
 import app.wird.domain.DayTimes
+import app.wird.domain.Faith
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.Hijri
@@ -24,6 +25,8 @@ import app.wird.domain.ReadWindow
 import app.wird.domain.Stats
 import app.wird.notify.Reminder
 import app.wird.notify.Reminders
+import app.wird.ui.theme.ThemeMode
+import app.wird.ui.theme.ThemePrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -122,6 +125,16 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
 
     private val snapshots = MutableStateFlow<List<SnapshotInfo>>(emptyList())
 
+    private val _themeMode = MutableStateFlow(ThemePrefs.load(app))
+
+    /** مظهر التطبيق المختار (تلقائي، فاتح، داكن). */
+    val themeMode: StateFlow<ThemeMode> = _themeMode
+
+    fun setThemeMode(mode: ThemeMode) {
+        ThemePrefs.save(getApplication(), mode)
+        _themeMode.value = mode
+    }
+
     val state: StateFlow<WirdState> = combine(repo.settings, repo.days, repo.sessions, clock, snapshots) { s, days, sessions, now, snaps ->
         val times = s.timesFor(now.toLocalDate())
         val minute = now.hour * 60 + now.minute
@@ -169,10 +182,15 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     override fun saveSession(slot: ReadWindow, withBaqara: Boolean, toPage: Int) {
         viewModelScope.launch {
             val now = LocalDateTime.now()
+            val before = state.value.baqaraTotal
             val saved = repo.saveSession(todayKey(), slot.ordinal, withBaqara, toPage, Fmt.time(now.hour * 60 + now.minute))
+            // قراءة البقرة تزيد المجموع واحدًا، فإن عبر منزلة نهنّئه بها
+            val reached = if (saved != null && withBaqara) Faith.milestoneCrossed(before, before + 1) else null
             when {
                 saved == null -> say("لم تسجّل شيئًا في هذه الجلسة")
                 saved.toPage >= Mushaf.TOTAL && saved.pages > 0 -> say("أتممتَ الختمة، تقبّل الله منك")
+                reached != null -> say("بلغتَ منزلة «${reached.title}»، تقبّل الله منك")
+                withBaqara && saved.pages == 0 -> say("حُسبت بقرة جديدة، تقبّل الله منك")
                 else -> say("حُفظت الجلسة. التالية من الصفحة ${Mushaf.nextPage(saved.toPage)}")
             }
             // يضمن وجود نسخة تلقائية لكل يوم سُجّلت فيه قراءة، حتى لو بقي التطبيق مفتوحًا أيامًا

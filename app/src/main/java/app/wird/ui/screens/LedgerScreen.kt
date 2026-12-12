@@ -70,6 +70,8 @@ fun LedgerScreen(state: WirdState, insets: ScreenInsets) {
         GiantNumber(total, color = c.gold)
         Note("$pagesAll صفحة · تعادل نحو ${(pagesAll + 10) / 20} جزءًا")
         NextMilestone(total)
+        Spacer(Modifier.height(10.dp))
+        StreakCard(Stats.streak(state.days, state.today), Stats.bestStreak(state.days))
         Spacer(Modifier.height(18.dp))
         StatsRow(
             listOf(
@@ -203,5 +205,60 @@ private fun NextMilestone(total: Int) {
                     .background(c.gold),
             )
         }
+    }
+}
+
+/** سلسلة الأيام المتتالية مع البقرة، وتقدّمك نحو المحطة القادمة (أسبوع، أربعون يومًا، سنة). */
+@Composable
+private fun StreakCard(streak: Int, best: Int) {
+    val c = Wird.colors
+    val next = Faith.nextStreakGoal(streak)
+    val f = Faith.streakProgress(streak)
+    Column(
+        Modifier
+            .padding(horizontal = Gutter)
+            .fillMaxWidth()
+            .border(1.dp, c.line)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("سلسلة الاستمرار", style = WirdType.small, color = c.muted)
+                Text(
+                    if (streak == 0) "ابدأ سلسلتك اليوم" else Fmt.dayCount(streak) + " متتالية",
+                    style = WirdType.title,
+                    color = c.ink,
+                )
+            }
+            Text(
+                if (next != null) "الهدف ${next.days}" else "أتممتَ السنة",
+                style = WirdType.label.copy(fontWeight = FontWeight.SemiBold),
+                color = c.emerald,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(c.ink.copy(alpha = 0.10f)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(f)
+                    .height(4.dp)
+                    .background(c.emerald),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (next != null) {
+                "بقي ${Fmt.dayCount(next.days - streak)} لمحطة «${next.title}». أطول سلسلة لك $best."
+            } else {
+                "بلغتَ كل المحطات، أطول سلسلة لك $best."
+            },
+            style = WirdType.small,
+            color = c.muted,
+        )
     }
 }

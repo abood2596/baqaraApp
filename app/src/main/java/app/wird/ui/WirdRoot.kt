@@ -17,6 +17,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
 import app.wird.ui.components.OctagramMark
 import app.wird.ui.components.DockIcon
 import app.wird.ui.components.DockGlyph
@@ -84,6 +90,7 @@ import app.wird.ui.screens.SettingsScreen
 import app.wird.ui.screens.ShieldScreen
 import app.wird.ui.screens.TodayScreen
 import app.wird.ui.screens.TraceScreen
+import app.wird.ui.theme.ThemeMode
 import app.wird.ui.theme.Wird
 import app.wird.ui.theme.WirdType
 import app.wird.ui.theme.motion
@@ -101,8 +108,12 @@ enum class Tab(val title: String) {
 }
 
 private val TopBarHeight = 56.dp
-private val DockHeight = 66.dp
-private val BottomBarHeight = 86.dp // الشريط العائم + هامشه السفلي
+private val DockHeight = 70.dp
+private val ShieldBump = 24.dp // ارتفاع الميدالية فوق الشريط
+private val ShieldMedal = 64.dp
+private val DockPad = 6.dp
+private const val ShieldWeight = 1.3f
+private val BottomBarHeight = 90.dp // الشريط العائم + هامشه السفلي
 
 /** المسافات التي يحتاجها محتوى كل شاشة حتى لا يختفي خلف الشريطين الزجاجيين. */
 data class ScreenInsets(val top: androidx.compose.ui.unit.Dp, val bottom: androidx.compose.ui.unit.Dp)
@@ -110,7 +121,8 @@ data class ScreenInsets(val top: androidx.compose.ui.unit.Dp, val bottom: androi
 @Composable
 fun WirdRoot(vm: WirdViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
-    WirdContent(state, vm.messages, vm)
+    val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+    WirdContent(state, vm.messages, vm, themeMode = themeMode, onThemeMode = vm::setThemeMode)
 }
 
 /** الواجهة كاملة لحالة معينة؛ منفصلة عن ViewModel لتسهيل المعاينة والاختبار. */
@@ -123,6 +135,8 @@ fun WirdContent(
     startShield: Boolean = false,
     startSheet: Boolean = false,
     glass: Boolean = true,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    onThemeMode: (ThemeMode) -> Unit = {},
 ) {
     val c = Wird.colors
     val reduced = Wird.reducedMotion
@@ -201,11 +215,12 @@ fun WirdContent(
                             onSetup = { tab = Tab.SETTINGS },
                             onPastDays = { tab = Tab.TRACE },
                             onOpenLedger = { tab = Tab.LEDGER },
+                            onQuickBaqara = { vm.saveSession(activeWindow, true, state.last) },
                         )
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
                         Tab.LEDGER -> LedgerScreen(state, insets)
                         Tab.TRACE -> TraceScreen(state, insets, onToggle = vm::toggleHabitOn, onEditDay = vm::editDay)
-                        Tab.SETTINGS -> SettingsScreen(state, insets, vm)
+                        Tab.SETTINGS -> SettingsScreen(state, insets, vm, themeMode, onThemeMode)
                     }
                 }
             }
@@ -326,48 +341,96 @@ private fun SlidersIcon(active: Boolean) {
 }
 
 /**
- * الشريط السفلي: لوح زجاجي عائم بحواف مستديرة، أيقونات خطية، والدرع زر دائري بارز في المنتصف.
- * الصفحة المختارة تُظلَّل بخلفية برتقالية خافتة وتتلوّن أيقونتها.
+ * الشريط السفلي: لوح زجاجي عائم بحافة ذهبية خفيفة. مؤشر برتقالي ناعم ينزلق خلف التبويب المختار،
+ * والدرع ميدالية دائمة في المنتصف، مرسية في الشريط وقابلة للّمس بكاملها.
  */
 @Composable
 private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onShield: () -> Unit, modifier: Modifier = Modifier) {
     val c = Wird.colors
+    val reduced = Wird.reducedMotion
+    // null = موضع الدرع في المنتصف
     val items = listOf(Tab.TODAY, Tab.KHATMA, null, Tab.LEDGER, Tab.TRACE)
-    val shape = RoundedCornerShape(28.dp)
+    val weights = items.map { if (it == null) ShieldWeight else 1f }
+    val total = weights.sum()
+    val shape = RoundedCornerShape(30.dp)
+    val rim = Brush.verticalGradient(listOf(c.gold.copy(alpha = if (c.isDark) 0.6f else 0.75f), c.line))
     Box(
         modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+            .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        Box(
+        BoxWithConstraints(
             Modifier
                 .widthIn(max = 460.dp)
                 .fillMaxWidth()
-                .height(DockHeight),
+                .height(DockHeight + ShieldBump),
         ) {
+            val inner = maxWidth - DockPad * 2
+            val index = items.indexOf(current)
+            val before = if (index > 0) weights.take(index).sum() else 0f
+            val pillWidth = if (index >= 0) inner * (weights[index] / total) else 0.dp
+            val pillStart = DockPad + inner * (before / total)
+            val x by animateDpAsState(
+                pillStart,
+                if (reduced) snap() else spring(dampingRatio = 0.78f, stiffness = 380f),
+                label = "pillX",
+            )
+            val w by animateDpAsState(
+                pillWidth,
+                if (reduced) snap() else spring(dampingRatio = 0.85f, stiffness = 420f),
+                label = "pillW",
+            )
+            val pillAlpha by animateFloatAsState(if (index >= 0) 1f else 0f, motion(reduced, 220), label = "pillAlpha")
+
             Box(
                 Modifier
-                    .matchParentSize()
-                    .clip(shape)
-                    .glass(paperGlass(c), c.paper.copy(alpha = 0.96f))
-                    .border(1.dp, c.line, shape),
-            )
-            Row(
-                Modifier
-                    .matchParentSize()
-                    .padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(DockHeight),
             ) {
-                items.forEach { t ->
-                    if (t == null) {
-                        ShieldButton(onShield, Modifier.weight(1.2f).fillMaxHeight())
-                    } else {
-                        TabButton(t, t == current, onSelect, Modifier.weight(1f).fillMaxHeight())
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .clip(shape)
+                        .glass(paperGlass(c), c.paper.copy(alpha = 0.96f))
+                        .border(1.dp, rim, shape),
+                )
+                // المؤشر المنزلق خلف التبويب المختار
+                Box(
+                    Modifier
+                        .offset(x = x)
+                        .width(w)
+                        .fillMaxHeight()
+                        .padding(vertical = 8.dp, horizontal = 3.dp)
+                        .graphicsLayer { alpha = pillAlpha }
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Brush.verticalGradient(listOf(c.accent.copy(alpha = 0.22f), c.accent.copy(alpha = 0.08f))))
+                        .border(1.dp, c.accent.copy(alpha = 0.35f), RoundedCornerShape(22.dp)),
+                )
+                Row(
+                    Modifier
+                        .matchParentSize()
+                        .padding(horizontal = DockPad),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEachIndexed { i, t ->
+                        if (t == null) {
+                            Spacer(Modifier.weight(weights[i]))
+                        } else {
+                            TabButton(t, t == current, onSelect, Modifier.weight(weights[i]).fillMaxHeight())
+                        }
                     }
                 }
             }
+            ShieldButton(
+                onShield,
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .width(inner * (ShieldWeight / total))
+                    .fillMaxHeight(),
+            )
         }
     }
 }
@@ -384,25 +447,20 @@ private fun Tab.glyph(): DockGlyph = when (this) {
 private fun TabButton(tab: Tab, selected: Boolean, onSelect: (Tab) -> Unit, modifier: Modifier) {
     val c = Wird.colors
     val reduced = Wird.reducedMotion
-    val pill by animateColorAsState(if (selected) c.accent.copy(alpha = 0.16f) else c.accent.copy(alpha = 0f), motion(reduced, 280), label = "pill")
     val ink by animateColorAsState(if (selected) c.ink else c.muted, motion(reduced, 260), label = "ink")
     val icon by animateColorAsState(if (selected) c.accent else c.muted, motion(reduced, 260), label = "icon")
+    val lift by animateFloatAsState(if (selected) 1f else 0f, motion(reduced, 300), label = "lift")
     Box(
         modifier
             .semantics { this.selected = selected }
             .press(role = Role.Tab, haptic = true, label = tab.title) { onSelect(tab) },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .padding(vertical = 8.dp, horizontal = 3.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(pill),
-        )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            DockIcon(tab.glyph(), icon, size = 23.dp)
+        Column(
+            Modifier.graphicsLayer { translationY = -2.dp.toPx() * lift },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            DockIcon(tab.glyph(), icon, size = 24.dp, strokeUnits = if (selected) 1.9f else 1.6f)
             Spacer(Modifier.height(4.dp))
             Text(
                 tab.title,
@@ -414,32 +472,38 @@ private fun TabButton(tab: Tab, selected: Boolean, onSelect: (Tab) -> Unit, modi
     }
 }
 
-/** زر الدرع الدائم في المنتصف: قرص برتقالي متوهج يعلو الشريط قليلًا. */
+/**
+ * زر الدرع الدائم في المنتصف: ميدالية بلون الورق بحافة ذهبية، فيها قرص برتقالي متوهج،
+ * ويعلو الشريط قليلًا. الزر كله داخل حدود الشريط فيستجيب للمس في كل مساحته.
+ */
 @Composable
 private fun ShieldButton(onClick: () -> Unit, modifier: Modifier) {
     val c = Wird.colors
+    val rim = Brush.verticalGradient(listOf(c.gold.copy(alpha = 0.85f), c.line))
     Box(
         modifier.press(haptic = true, label = "الدرع: للحظات الصعبة", onClick = onClick),
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = Alignment.TopCenter,
     ) {
         Box(
             Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = (-16).dp)
-                .size(58.dp)
+                .size(ShieldMedal)
                 .drawBehind {
                     drawCircle(
                         brush = Brush.radialGradient(
-                            listOf(c.accent.copy(alpha = 0.45f), Color.Transparent),
+                            listOf(c.accent.copy(alpha = 0.32f), Color.Transparent),
                             center = center,
-                            radius = size.minDimension * 0.95f,
+                            radius = size.minDimension * 0.85f,
                         ),
-                        radius = size.minDimension * 0.95f,
+                        radius = size.minDimension * 0.85f,
                     )
                 }
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFFFF9A66), c.accent, Color(0xFFE8430B))))
-                .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                .background(c.paper)
+                .border(1.dp, rim, CircleShape)
+                .padding(5.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFFFF9A66), c.accent, Color(0xFFE0420A))))
+                .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             DockIcon(DockGlyph.SHIELD, c.onAccent, size = 28.dp, strokeUnits = 1.9f)
@@ -449,7 +513,9 @@ private fun ShieldButton(onClick: () -> Unit, modifier: Modifier) {
             style = WirdType.label.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold).fixedScale(),
             color = c.ink,
             maxLines = 1,
-            modifier = Modifier.padding(bottom = 9.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 13.dp),
         )
     }
 }

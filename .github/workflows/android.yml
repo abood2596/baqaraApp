@@ -28,6 +28,20 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
+      - name: Summarize test failures
+        if: failure()
+        run: |
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do
+            [ -f "$f" ] || continue
+            python3 - "$f" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          for tc in ET.parse(sys.argv[1]).getroot().iter("testcase"):
+              for bad in list(tc.findall("failure")) + list(tc.findall("error")):
+                  msg = (bad.get("message") or bad.text or "")[:300].replace("\n", " ").replace("\r", " ")
+                  print("::error title=%s.%s::%s" % (tc.get("classname"), tc.get("name"), msg))
+          PY
+          done
+
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
