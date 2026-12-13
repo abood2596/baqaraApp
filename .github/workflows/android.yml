@@ -106,15 +106,16 @@ jobs:
           KEYSTORE_B64: ${{ secrets.WIRD_KEYSTORE_B64 }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
-            echo "::error title=مفتاح النشر غير موجود::أضف السرّين WIRD_KEYSTORE_B64 وWIRD_KEYSTORE_PASSWORD (الطريقة في README). لم يُنشر شيء، والرابط القديم باقٍ كما هو."
+            echo "::error title=مفتاح النشر غير موجود::أضف السرّ WIRD_KEYSTORE_B64 (الطريقة في README). لم يُنشر شيء، والرابط القديم باقٍ كما هو."
             exit 1
           fi
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/wird-release.jks"
+          printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/wird-release.jks"
 
       - name: Build signed release APK
         env:
           WIRD_KEYSTORE_FILE: ${{ runner.temp }}/wird-release.jks
-          WIRD_KEYSTORE_PASSWORD: ${{ secrets.WIRD_KEYSTORE_PASSWORD }}
+          # A key made without a password secret uses this store password; the key file itself is the secret.
+          WIRD_KEYSTORE_PASSWORD: ${{ secrets.WIRD_KEYSTORE_PASSWORD || 'wird-release-store' }}
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Collect APK
