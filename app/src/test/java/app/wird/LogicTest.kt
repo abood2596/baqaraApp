@@ -133,7 +133,7 @@ class LogicTest {
     fun prayerTimesAreOrdered() {
         val t = PrayerCalc.forDate(LocalDate.of(2026, 6, 21), ZoneId.of("Asia/Gaza"))
         assertTrue(t.fajr < t.sunrise && t.sunrise < t.dhuhr && t.dhuhr < t.asr && t.asr < t.maghrib && t.maghrib < t.isha)
-        // الظهر في خان يونس قرابة 12:45 صيفًا (أو 11:45 دون توقيت صيفي)
+        // الظهر في الموقع المضبوط قرابة 12:45 صيفًا (أو 11:45 دون توقيت صيفي)
         assertTrue(t.dhuhr in (11 * 60 + 30)..(13 * 60))
     }
 

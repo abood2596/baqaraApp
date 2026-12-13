@@ -146,7 +146,7 @@ fun SettingsScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("حساب تلقائي", style = WirdType.body, color = c.ink)
-                Text("${PrayerCalc.CITY_NAME} · الهيئة المصرية العامة للمساحة", style = WirdType.small, color = c.muted)
+                Text("حساب تلقائي · الهيئة المصرية العامة للمساحة", style = WirdType.small, color = c.muted)
             }
             EditorialSwitch(s.autoTimes)
         }

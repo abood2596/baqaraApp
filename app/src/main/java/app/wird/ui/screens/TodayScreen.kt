@@ -339,7 +339,7 @@ private fun PrayerRibbon(state: WirdState, selected: ReadWindow, onSelect: (Read
                 color = c.ink,
             )
             Text(
-                if (state.settings.autoTimes) "خان يونس · تلقائي" else "يدوي",
+                if (state.settings.autoTimes) "تلقائي" else "يدوي",
                 style = WirdType.small,
                 color = c.muted,
             )
