@@ -22,11 +22,28 @@
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-يحتاج البناء إلى JDK 17 وAndroid SDK. يُبنى ملف APK تلقائيًا في GitHub Actions مع كل push (ملف `.github/workflows/android.yml`)، ويُرفع باسم `wird-debug-apk`.
+يحتاج البناء إلى JDK 17 وAndroid SDK. يُبنى ملف APK تلقائيًا في GitHub Actions مع كل push (ملف `.github/workflows/android.yml`). التفاصيل في «النشر ورابط التحميل» تحت.
 
-## مفتاح التوقيع
+## النشر ورابط التحميل
 
-`app/debug.keystore` مفتاح تطوير عام وغير سري (كلمة مروره `android`). وُضع في المستودع حتى تحمل كل نسخة من GitHub Actions التوقيع نفسه، فتُثبَّت فوق السابقة دون حذف البيانات. لا تستخدمه لنسخة تُنشر في متجر.
+- **رابط التحميل الثابت:** `https://github.com/abood2596/baqaraApp/releases/latest/download/wird.apk`
+- **صفحة التحميل:** `https://abood2596.github.io/baqaraApp/` من المجلد `site/`، وتُنشر على GitHub Pages.
+- **مع كل تعديل على أي فرع:** اختبارات، ونسخة تطوير (`wird-debug-apk`) للتجربة، وفحص أن نسخة النشر تُبنى. لا يتغيّر الرابط العام.
+- **مع كل تعديل على `main` فقط:** تُبنى نسخة release موقّعة بمفتاح النشر السري، وتُرفع إلى الرابط الثابت، وتُحدَّث صفحة التحميل بالإصدار والحجم والبصمة.
+
+### مفتاح النشر (مرة واحدة)
+
+1. افتح المستودع على GitHub، ثم **Code** ثم **Codespaces** ثم **Create codespace on main**.
+2. في الطرفية: `bash tools/make-release-key.sh` واتبع التعليمات. يصنع المفتاح خارج المستودع ويضيف السرّين `WIRD_KEYSTORE_B64` و`WIRD_KEYSTORE_PASSWORD`.
+3. نزّل `~/wird-key/wird-release.jks` واحفظه مع كلمة المرور خارج GitHub. **إن ضاع المفتاح فلا يمكن تحديث التطبيق عند الناس.**
+
+بلا كمبيوتر: يكفي سرّ واحد `WIRD_KEYSTORE_B64` فيه نص base64 لملف مفتاح كلمة مروره `wird-release-store` (يُضاف من الجوال: Settings ← Secrets and variables ← Actions ← New repository secret). هنا الملف نفسه هو السر، فلا تشاركه.
+4. فعّل الصفحة: **Settings** ثم **Pages** ثم **Source: GitHub Actions**.
+5. من **Actions** أعد تشغيل آخر بناء على `main`.
+
+### مفتاح التطوير
+
+`app/debug.keystore` مفتاح تطوير عام وغير سري (كلمة مروره `android`)، لنسخ التجربة فقط (`app.wird.debug`). نسخة النشر (`app.wird`) لا تستعمله أبدًا.
 
 ## الخطوط
 
