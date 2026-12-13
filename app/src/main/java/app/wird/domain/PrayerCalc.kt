@@ -10,12 +10,11 @@ import java.time.ZoneId
 import java.util.Date
 
 /**
- * حساب المواقيت تلقائيًا لمدينة خان يونس بمكتبة adhan،
+ * حساب المواقيت تلقائيًا لموقع ثابت بمكتبة adhan،
  * بطريقة الهيئة المصرية العامة للمساحة والمذهب الشافعي في العصر.
  */
 object PrayerCalc {
     private val CITY = Coordinates(31.3462, 34.3061)
-    const val CITY_NAME = "خان يونس"
 
     // ذاكرة صغيرة: الحساب نفسه يتكرر مع كل نبضة ساعة، والنتيجة لا تتغير إلا بتغير اليوم أو المنطقة الزمنية
     private val cache = object : LinkedHashMap<Pair<LocalDate, ZoneId>, DayTimes>(8, 0.75f, true) {
