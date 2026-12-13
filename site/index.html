@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>وِرد · سورة البقرة كل يوم، ووردك على أوقات الصلاة</title>
+<meta name="description" content="تطبيق أندرويد مجاني يعينك على قراءة سورة البقرة كل يوم ومتابعة ختمتك على أوقات الصلاة. بلا إنترنت، بلا حسابات، بلا إعلانات.">
+<meta name="theme-color" content="#F7F1E3">
+<meta property="og:type" content="website">
+<meta property="og:title" content="وِرد · سورة البقرة كل يوم">
+<meta property="og:description" content="تابع ختمتك وسلسلتك مع سورة البقرة على أوقات الصلاة. مجاني، بلا إنترنت، بلا حسابات.">
+<meta property="og:image" content="__PAGE_URL__img/og.png">
+<meta property="og:url" content="__PAGE_URL__">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face{font-family:Alexandria;src:url(fonts/alexandria_800.ttf);font-weight:800;font-display:swap}
+@font-face{font-family:Alexandria;src:url(fonts/alexandria_900.ttf);font-weight:900;font-display:swap}
+@font-face{font-family:Plex;src:url(fonts/plex_arabic_400.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Plex;src:url(fonts/plex_arabic_600.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:Amiri;src:url(fonts/amiri_400.ttf);font-display:swap}
+:root{--paper:#F7F1E3;--ink:#13201B;--accent:#E9531A;--gold:#8A5E06;--muted:#6A685A;--line:rgba(19,32,27,.2);--night:#10211B;--nightInk:#F3EBD8;--emerald:#0E6B52}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Plex,"Noto Sans Arabic",Tahoma,sans-serif;font-size:17px;line-height:1.75;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:620px;margin:0 auto;padding:0 20px}
+.pattern{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%238A5E06' stroke-opacity='.13' stroke-width='1.2'%3E%3Crect x='28' y='28' width='40' height='40'/%3E%3Crect x='28' y='28' width='40' height='40' transform='rotate(45 48 48)'/%3E%3C/g%3E%3C/svg%3E");background-size:96px}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0;border-bottom:2px solid var(--ink)}
+.brand{display:flex;align-items:center;gap:12px;font-family:Alexandria,sans-serif;font-weight:900;font-size:30px;text-decoration:none}
+.brand svg{width:40px;height:40px}
+.top small{color:var(--muted);font-size:14px}
+.hero{position:relative;overflow:hidden;padding:26px 0 8px}
+.glow{position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(233,83,26,.55),rgba(233,83,26,0) 68%);top:40px;left:-120px;pointer-events:none}
+.basmala{position:relative;display:flex;align-items:center;gap:14px;color:var(--gold);font-family:Amiri,serif;font-size:28px;margin:8px 0 18px}
+.basmala:before,.basmala:after{content:"";flex:1;height:1px;background:var(--gold);opacity:.55}
+.meta{position:relative;display:flex;justify-content:space-between;color:var(--muted);font-size:15px}
+.big{position:relative;font-family:Alexandria,sans-serif;font-weight:900;font-size:clamp(150px,44vw,230px);line-height:.9;letter-spacing:-4px;text-align:left;margin:6px 0 4px}
+h1{position:relative;font-family:Alexandria,sans-serif;font-weight:800;font-size:clamp(30px,8vw,40px);line-height:1.35;margin:10px 0 12px}
+.lead{position:relative;color:var(--muted);font-size:18px;margin:0 0 22px}
+.dl{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:var(--paper);text-decoration:none;padding:20px 22px;border-radius:4px;font-family:Alexandria,sans-serif;font-weight:800;font-size:22px;box-shadow:0 10px 30px rgba(19,32,27,.18);transition:transform .15s}
+.dl:active{transform:scale(.98)}
+.dl .arrow{color:var(--accent);font-size:30px;line-height:1}
+.dl.orange{background:var(--accent);color:var(--ink)}
+.dl.orange .arrow{color:var(--ink)}
+.fine{color:var(--muted);font-size:14px;margin:10px 0 0;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0 6px}
+.chip{border:1px solid var(--line);padding:4px 12px;border-radius:999px;font-size:14px;background:rgba(255,255,255,.35)}
+section{padding:34px 0;border-top:1px solid var(--line)}
+h2{font-family:Alexandria,sans-serif;font-weight:800;font-size:26px;line-height:1.4;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 20px}
+.hadith{background:var(--night);color:var(--nightInk);padding:26px 22px;border-radius:4px;text-align:center}
+.hadith p{font-family:Amiri,serif;font-size:25px;line-height:1.9;margin:0 0 8px;color:#E9C47A}
+.hadith span{font-size:14px;opacity:.75}
+.shots{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;margin:0 -20px;padding-inline:20px}
+.shot{flex:0 0 62%;max-width:250px;scroll-snap-align:center}
+.phone{border:7px solid var(--ink);border-radius:26px;overflow:hidden;background:var(--ink);box-shadow:0 14px 30px rgba(19,32,27,.2)}
+.phone img{display:block;width:100%;height:auto}
+.shot p{margin:10px 2px 0;font-size:15px;font-weight:600}
+.feat{list-style:none;padding:0;margin:0}
+.feat li{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.feat b{font-family:Alexandria,sans-serif;font-weight:900;font-size:24px;color:var(--accent);min-width:36px}
+.feat strong{display:block;font-weight:600}
+.feat span{color:var(--muted);font-size:15px}
+.trust{background:var(--night);color:var(--nightInk);padding:24px 22px;border-radius:4px}
+.trust h2{color:var(--nightInk)}
+.trust ul{margin:8px 0 0;padding-inline-start:20px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.step{display:grid;grid-template-columns:1fr 132px;gap:16px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
+.step h3{margin:0 0 4px;font-size:18px;font-family:Alexandria,sans-serif;font-weight:800}
+.step h3:before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:30px;height:30px;margin-inline-end:8px;background:var(--accent);color:var(--ink);border-radius:50%;font-size:16px}
+.step p{margin:0;color:var(--muted);font-size:15px}
+.mini{width:132px;height:232px;border:5px solid var(--ink);border-radius:18px;background:#fff;position:relative;overflow:hidden;font-size:10px;line-height:1.5;color:#222}
+.mini .bar{height:12px;background:#eee}
+.mini .sheet{position:absolute;left:6px;right:6px;bottom:8px;background:#fff;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:9px}
+.mini .dim{position:absolute;inset:12px 0 0;background:rgba(0,0,0,.35)}
+.mini .btns{display:flex;justify-content:flex-start;gap:10px;margin-top:6px;font-weight:600;color:#1a73e8}
+.mini .hl{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px;padding:0 3px}
+.mini .row{display:flex;justify-content:space-between;align-items:center;padding:8px 9px;border-bottom:1px solid #eee}
+.tog{width:26px;height:14px;border-radius:9px;background:#1a73e8;position:relative}
+.tog:after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;top:2px;left:2px}
+.icon{width:26px;height:26px;border-radius:7px;background:var(--paper);border:1px solid #ddd;display:inline-grid;place-items:center;font-weight:900;font-family:Alexandria,sans-serif;color:var(--ink)}
+.note{background:rgba(233,83,26,.08);border-inline-start:4px solid var(--accent);padding:14px 16px;margin-top:18px;font-size:15px}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:600;list-style:none}
+summary:after{content:"+";float:left;color:var(--accent);font-weight:900}
+details[open] summary:after{content:"−"}
+details p{color:var(--muted);margin:8px 0 0;font-size:15px}
+.share{display:flex;gap:10px;flex-wrap:wrap}
+.share a,.share button{flex:1;min-width:140px;text-align:center;padding:14px;border:1.5px solid var(--ink);background:transparent;border-radius:4px;font:600 16px Plex,sans-serif;color:var(--ink);text-decoration:none;cursor:pointer}
+.qr{display:none;text-align:center;margin-top:20px}
+.qr img{width:150px;height:150px;background:#fff;padding:8px}
+@media (min-width:760px){.qr{display:block}}
+footer{padding:26px 0 120px;color:var(--muted);font-size:13px;text-align:center}
+footer code{font-size:11px;word-break:break-all}
+.sticky{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(247,241,227,.94);backdrop-filter:blur(8px);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .25s}
+.sticky.show{transform:none}
+.sticky .dl{max-width:620px;margin:0 auto;padding:14px 18px;font-size:18px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="pattern">
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#8A5E06" stroke-width="2"><rect x="9" y="9" width="22" height="22"/><rect x="9" y="9" width="22" height="22" transform="rotate(45 20 20)"/></g><circle cx="20" cy="20" r="3" fill="#E9531A"/></svg>
+      وِرد
+    </a>
+    <small>تطبيق أندرويد مجاني</small>
+  </header>
+
+  <div class="hero">
+    <div class="glow"></div>
+    <div class="basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+    <div class="meta"><span>سورة البقرة في مصحف المدينة</span><span>صفحة</span></div>
+    <div class="big">48</div>
+    <h1>سورة البقرة كل يوم،<br>ووِردك على أوقات الصلاة</h1>
+    <p class="lead">اقرأها على دفعات بين الصلوات، ووِرد يحفظ مكانك في الختمة، ويعدّ لك ما قرأت، ويذكّرك بلطف حتى لا تنقطع.</p>
+
+    <a class="dl orange" id="dl" href="https://github.com/abood2596/baqaraApp/releases/latest/download/wird.apk">
+      <span>حمّل وِرد مجانًا</span><span class="arrow">↓</span>
+    </a>
+    <p class="fine">أندرويد 8 أو أحدث · __SIZE__ ميغابايت · الإصدار __VERSION__</p>
+    <div class="chips"><span class="chip">بلا إنترنت</span><span class="chip">بلا حسابات</span><span class="chip">بلا إعلانات</span><span class="chip">مفتوح المصدر</span></div>
+    <p class="fine"><a href="#install">أول مرة تثبّت تطبيقًا من خارج جوجل بلاي؟ الخطوات هنا</a></p>
+  </div>
+</div>
+</div>
+
+<div class="wrap">
+  <section>
+    <div class="hadith">
+      <p>«اقرؤوا سورة البقرة، فإنّ أخذها بركة، وتركها حسرة، ولا تستطيعها البطلة»</p>
+      <span>رواه مسلم</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>من داخل التطبيق</h2>
+    <p class="sub">لقطات حقيقية من وِرد، بالوضع الفاتح والداكن.</p>
+    <div class="shots">
+      <div class="shot"><div class="phone"><img src="img/today-light.webp" alt="شاشة اليوم: الصفحة التالية في الختمة ومواقيت الصلاة" loading="lazy"></div><p>الصفحة التالية في ختمتك، بنظرة واحدة</p></div>
+      <div class="shot"><div class="phone"><img src="img/session-light.webp" alt="تسجيل جلسة قراءة بين صلاتين" loading="lazy"></div><p>سجّل جلستك بين صلاتين في ثوانٍ</p></div>
+      <div class="shot"><div class="phone"><img src="img/ledger-light.webp" alt="مجموع سور البقرة وسلسلة الاستمرار" loading="lazy"></div><p>رصيدك من البقرة وسلسلة أيامك</p></div>
+      <div class="shot"><div class="phone"><img src="img/khatma-light.webp" alt="شبكة صفحات الختمة" loading="lazy"></div><p>ختمتك كاملة: كل مربع صفحة</p></div>
+      <div class="shot"><div class="phone"><img src="img/today-dark.webp" alt="الوضع الداكن" loading="lazy"></div><p>وضع داكن هادئ لقراءة الليل</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>ماذا يقدّم لك</h2>
+    <ul class="feat">
+      <li><b>01</b><div><strong>مكانك في الختمة محفوظ</strong><span>الصفحة التالية، والجزء والحزب، ونسبة ما أنجزت.</span></div></li>
+      <li><b>02</b><div><strong>وِرد على أوقات الصلاة</strong><span>مواقيت تُحسب على جوالك، وتسجيل الجلسة «من الفجر إلى الظهر».</span></div></li>
+      <li><b>03</b><div><strong>عدّاد البقرة وسلسلة الأيام</strong><span>زر «قرأتُها الآن» بلمسة، ومنازل تكبر معك يومًا بعد يوم.</span></div></li>
+      <li><b>04</b><div><strong>تذكير لطيف</strong><span>الضحى، والملك قبل النوم، والكهف يوم الجمعة.</span></div></li>
+      <li><b>05</b><div><strong>الدرع للحظة الضعف</strong><span>«قِف.» ثم خطوات هادئة تعيدك: قم من مكانك، توضّأ، اقرأ صفحة.</span></div></li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="trust">
+      <h2>بياناتك على جوالك فقط</h2>
+      <ul>
+        <li>التطبيق لا يطلب إذن الإنترنت أصلًا، فلا يرسل شيئًا لأحد.</li>
+        <li>لا حساب ولا تسجيل ولا إعلانات.</li>
+        <li>يعمل كاملًا والنت مقطوع.</li>
+        <li>نسخة احتياطية على جهازك تستعيدها متى شئت.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>التثبيت في دقيقة</h2>
+    <p class="sub">وِرد ليس على جوجل بلاي بعد، فيُثبَّت من ملف مباشرة. هكذا تبدو الخطوات، وقد تختلف الكلمات قليلًا حسب جوالك.</p>
+    <ol class="steps">
+      <li class="step">
+        <div><h3>اضغط «حمّل»</h3><p>قد يسألك المتصفح عن هذا النوع من الملفات. اضغط «تنزيل» أو «تنزيل على أي حال».</p></div>
+        <div class="mini" aria-hidden="true"><div class="bar"></div><div class="dim"></div><div class="sheet">هل تريد تنزيل wird.apk؟<div class="btns"><span class="hl">تنزيل</span><span>إلغاء</span></div></div></div>
+      </li>
+      <li class="step">
+        <div><h3>افتح الملف</h3><p>من إشعار التنزيل، أو من «الملفات» ثم «التنزيلات».</p></div>
+        <div class="mini" aria-hidden="true"><div class="bar"></div><div class="row"><span><span class="icon">و</span> wird.apk</span><span class="hl">فتح</span></div><div class="row" style="opacity:.4"><span>ملفات أخرى</span></div></div>
+      </li>
+      <li class="step">
+        <div><h3>اسمح لهذا المصدر</h3><p>أول مرة فقط: اضغط «الإعدادات»، وفعّل «السماح من هذا المصدر»، ثم ارجع.</p></div>
+        <div class="mini" aria-hidden="true"><div class="bar"></div><div class="row"><b>تثبيت تطبيقات غير معروفة</b></div><div class="row"><span class="hl">السماح من هذا المصدر</span><span class="tog"></span></div></div>
+      </li>
+      <li class="step">
+        <div><h3>اضغط «تثبيت» ثم «فتح»</h3><p>وإن ظهرت رسالة من Play Protect فاقرأ الملاحظة تحت.</p></div>
+        <div class="mini" aria-hidden="true"><div class="bar"></div><div class="dim"></div><div class="sheet"><span class="icon">و</span> وِرد<br>هل تريد تثبيت هذا التطبيق؟<div class="btns"><span class="hl">تثبيت</span><span>إلغاء</span></div></div></div>
+      </li>
+    </ol>
+    <div class="note"><b>عن رسالة Play Protect:</b> قد يقول جوالك إن التطبيق «غير معروف» أو يقترح فحصه، لأنه لم يأتِ من المتجر، لا لأنه وجد فيه ضررًا. وافق على الفحص إن عُرض عليك، أو اضغط «مزيد من التفاصيل» ثم «التثبيت على أي حال». وِرد لا يطلب الإنترنت ولا يقرأ ملفاتك، وكوده كله منشور للعامة.</div>
+  </section>
+
+  <section>
+    <h2>أسئلة قصيرة</h2>
+    <details><summary>لماذا ليس على جوجل بلاي؟</summary><p>النشر على المتجر يحتاج اشتراكًا ودفعًا لا يتيسّر من غزة الآن. الملف نفسه، ومصدره مستودع التطبيق على GitHub.</p></details>
+    <details><summary>هل هو آمن؟</summary><p>التطبيق لا يطلب إذن الإنترنت، ولا يصل إلى صورك أو ملفاتك. يطلب فقط الإشعارات والمنبّه للتذكير. والكود مفتوح لمن أراد مراجعته.</p></details>
+    <details><summary>كيف أحدّثه؟</summary><p>حمّله من الرابط نفسه وثبّته فوق القديم. بياناتك تبقى كما هي.</p></details>
+    <details><summary>هل يعمل على الآيفون؟</summary><p>لا، هو لأندرويد فقط حاليًا.</p></details>
+    <details><summary>هل المواقيت لمدينتي؟</summary><p>تُحسب تلقائيًا لخان يونس، ويمكنك تعديلها يدويًا من الإعدادات لتناسب مدينتك.</p></details>
+  </section>
+
+  <section>
+    <h2>أرسله لمن تحب</h2>
+    <p class="sub">والدال على الخير كفاعله.</p>
+    <div class="share">
+      <button type="button" id="copy">نسخ الرابط</button>
+      <a id="wa" href="https://wa.me/?text=">إرسال عبر واتساب</a>
+    </div>
+    <div class="qr"><img src="img/qr.svg" alt="رمز QR لصفحة التحميل"><p class="fine">من الكمبيوتر؟ وجّه كاميرا جوالك هنا.</p></div>
+  </section>
+
+  <footer>
+    وِرد مفتوح المصدر على <a href="https://github.com/abood2596/baqaraApp">GitHub</a>. الخطوط Alexandria وIBM Plex Sans Arabic وAmiri برخصة SIL OFL.<br>
+    بصمة الملف SHA-256: <code>__SHA256__</code>
+  </footer>
+</div>
+
+<div class="sticky" id="sticky"><a class="dl orange" href="https://github.com/abood2596/baqaraApp/releases/latest/download/wird.apk"><span>حمّل وِرد · __SIZE__ ميغا</span><span class="arrow">↓</span></a></div>
+
+<script>
+(function(){
+  var url = location.href.split('#')[0];
+  var msg = 'تطبيق وِرد: سورة البقرة كل يوم ووردك على أوقات الصلاة. مجاني وبلا إنترنت:\n' + url;
+  document.getElementById('wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+  var c = document.getElementById('copy');
+  c.addEventListener('click', function(){
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function(){ c.textContent = 'نُسخ الرابط'; }, function(){ prompt('انسخ الرابط:', url); });
+  });
+  var dl = document.getElementById('dl'), st = document.getElementById('sticky');
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function(e){ st.classList.toggle('show', !e[0].isIntersecting && e[0].boundingClientRect.top < 0); }).observe(dl);
+  }
+})();
+</script>
+</body>
+</html>

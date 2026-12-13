@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val releaseKeystore: String? = System.getenv("WIRD_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "app.wird"
     compileSdk = 35
@@ -14,8 +16,8 @@ android {
         applicationId = "app.wird"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     signingConfigs {
@@ -29,6 +31,18 @@ android {
             enableV1Signing = true
             enableV2Signing = true
         }
+        // مفتاح النشر الحقيقي: لا يوجد في المستودع أبدًا. يصل من أسرار GitHub عبر متغيرات البيئة
+        // (WIRD_KEYSTORE_FILE وWIRD_KEYSTORE_PASSWORD). من دونها تُبنى نسخة release غير موقّعة للفحص فقط.
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("WIRD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("WIRD_KEY_ALIAS") ?: "wird"
+                keyPassword = System.getenv("WIRD_KEY_PASSWORD") ?: System.getenv("WIRD_KEYSTORE_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
     }
 
     buildTypes {
@@ -40,6 +54,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 

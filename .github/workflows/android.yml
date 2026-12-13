@@ -9,9 +9,11 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # يعمل مع كل تعديل على أي فرع: اختبارات، ونسخة تطوير للتجربة، وفحص أن نسخة النشر تُبنى.
+  # لا يلمس رابط التحميل العام.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -45,6 +47,9 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
+      - name: Check release build (unsigned)
+        run: ./gradlew --no-daemon assembleRelease
+
       - name: Rename APK
         run: |
           mkdir -p out
@@ -56,28 +61,6 @@ jobs:
           path: out/*.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish APK (fixed download link)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp out/*.apk out/wird.apk
-          if ! gh release view apk >/dev/null 2>&1; then
-            gh release create apk --target "$GITHUB_SHA" --title "وِرد: أحدث نسخة" \
-              --notes "ملف التثبيت يُحدَّث تلقائيًا مع كل تعديل. نزّل wird.apk وثبّته على جوالك."
-          fi
-          gh release upload apk out/wird.apk --clobber
-
-      - name: Publish screenshots (for design review)
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ -d app/build/screenshots ]; then
-            mkdir -p out
-            (cd app/build/screenshots && zip -qr ../../../out/screenshots.zip .)
-            gh release upload apk out/screenshots.zip --clobber || true
-          fi
 
       - name: Screenshots
         if: always()
@@ -95,3 +78,110 @@ jobs:
           name: test-report
           path: app/build/reports/tests/
           if-no-files-found: ignore
+
+  # النشر العام: من الفرع الرئيسي فقط، وبمفتاح النشر السري فقط.
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      size: ${{ steps.meta.outputs.size }}
+      sha: ${{ steps.meta.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Load release key
+        env:
+          KEYSTORE_B64: ${{ secrets.WIRD_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error title=مفتاح النشر غير موجود::أضف السرّين WIRD_KEYSTORE_B64 وWIRD_KEYSTORE_PASSWORD (الطريقة في README). لم يُنشر شيء، والرابط القديم باقٍ كما هو."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/wird-release.jks"
+
+      - name: Build signed release APK
+        env:
+          WIRD_KEYSTORE_FILE: ${{ runner.temp }}/wird-release.jks
+          WIRD_KEYSTORE_PASSWORD: ${{ secrets.WIRD_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Collect APK
+        id: meta
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/wird.apk
+          rm -f "$RUNNER_TEMP/wird-release.jks"
+          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          size=$(python3 -c "import os;print(round(os.path.getsize('out/wird.apk')/1048576,1))")
+          sha=$(sha256sum out/wird.apk | cut -d' ' -f1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "size=$size" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Publish APK (fixed download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          notes="وِرد ${VERSION}. نزّل wird.apk وثبّته على جوالك. البصمة SHA-256: ${SHA}"
+          if ! gh release view apk >/dev/null 2>&1; then
+            gh release create apk --target "$GITHUB_SHA" --title "وِرد ${VERSION}" --notes "$notes"
+          else
+            gh release edit apk --title "وِرد ${VERSION}" --notes "$notes"
+          fi
+          gh release upload apk out/wird.apk --clobber
+
+  # صفحة التحميل على GitHub Pages (تحتاج تفعيل Pages مرة واحدة: Settings ثم Pages ثم Source: GitHub Actions).
+  site:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build site
+        env:
+          VERSION: ${{ needs.publish.outputs.version }}
+          SIZE: ${{ needs.publish.outputs.size }}
+          SHA: ${{ needs.publish.outputs.sha }}
+          PAGE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: |
+          mkdir -p _site/fonts
+          cp -r site/. _site/
+          cp app/src/main/res/font/alexandria_800.ttf app/src/main/res/font/alexandria_900.ttf \
+             app/src/main/res/font/plex_arabic_400.ttf app/src/main/res/font/plex_arabic_600.ttf \
+             app/src/main/res/font/amiri_400.ttf _site/fonts/
+          cp app/src/main/assets/licenses/*.txt _site/fonts/
+          sed -i "s|__VERSION__|${VERSION}|g; s|__SIZE__|${SIZE}|g; s|__SHA256__|${SHA}|g; s|__PAGE_URL__|${PAGE_URL}|g" _site/index.html
+          pip install --quiet qrcode
+          python3 -c "import qrcode,qrcode.image.svg,sys; qrcode.make(sys.argv[1], image_factory=qrcode.image.svg.SvgPathImage, border=1).save('_site/img/qr.svg')" "$PAGE_URL"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy-site:
+    needs: site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

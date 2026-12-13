@@ -9,3 +9,9 @@ captures/
 .cxx/
 release.keystore
 *.jks
+# مفاتيح النشر لا تدخل المستودع أبدًا
+*.jks
+*.keystore
+!app/debug.keystore
+*.b64.txt
+_site/
