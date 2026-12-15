@@ -51,6 +51,18 @@ abstract class WirdDao {
     @Query("DELETE FROM session WHERE id = :id")
     abstract suspend fun deleteSession(id: Long)
 
+    @Query("SELECT * FROM dhikr ORDER BY day")
+    abstract fun dhikrFlow(): Flow<List<DhikrEntity>>
+
+    @Query("SELECT * FROM dhikr WHERE day = :day AND item = :item")
+    abstract suspend fun dhikr(day: String, item: String): DhikrEntity?
+
+    @Upsert
+    abstract suspend fun saveDhikr(d: DhikrEntity)
+
+    @Query("DELETE FROM dhikr WHERE day = :day AND item = :item")
+    abstract suspend fun deleteDhikr(day: String, item: String)
+
     @Query("DELETE FROM session")
     abstract suspend fun clearSessions()
 

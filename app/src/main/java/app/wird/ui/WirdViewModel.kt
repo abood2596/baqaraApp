@@ -6,6 +6,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.wird.data.BackupException
 import app.wird.data.DayEntity
+import app.wird.data.DhikrPrefs
+import app.wird.data.DhikrSettings
 import app.wird.data.SessionEntity
 import app.wird.data.SettingsEntity
 import app.wird.data.SnapshotInfo
@@ -17,6 +19,7 @@ import app.wird.domain.DayTimes
 import app.wird.domain.Faith
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
+import app.wird.domain.Dhikr
 import app.wird.domain.Hijri
 import app.wird.domain.Ledger
 import app.wird.domain.Mushaf
@@ -56,7 +59,18 @@ data class WirdState(
     val sessions: List<SessionEntity> = emptyList(),
     /** النسخ التلقائية المحفوظة على الجهاز، الأحدث أولًا. */
     val snapshots: List<SnapshotInfo> = emptyList(),
+    /** أعداد الذكر: مفتاح اليوم ثم البند ثم العدد. */
+    val dhikr: Map<String, Map<String, Int>> = emptyMap(),
+    val dhikrSettings: DhikrSettings = DhikrSettings(),
 ) {
+    /** أعداد ذكر اليوم. */
+    val dhikrToday: Map<String, Int> get() = dhikr[todayKey] ?: emptyMap()
+    val istighfarToday: Int get() = dhikrToday[Dhikr.ISTIGHFAR] ?: 0
+
+    /** مجموع الاستغفار في آخر 30 يومًا من أيام التطبيق. */
+    val istighfarMonth: Int
+        get() = (0 until 30).sumOf { dhikr[Fmt.key(today.minusDays(it.toLong()))]?.get(Dhikr.ISTIGHFAR) ?: 0 }
+
     val todayKey: String get() = Fmt.key(today)
     val last: Int get() = settings.last
     val next: Int get() = Mushaf.nextPage(last)
@@ -107,6 +121,11 @@ interface WirdActions {
     fun toggleHabitOn(day: LocalDate, h: Habit)
     fun restoreSnapshot(name: String)
     fun editDay(day: LocalDate, baqara: Int, habits: Set<Habit>)
+    /** يزيد عدد ذكر اليوم (أو ينقصه بقيمة سالبة). */
+    fun addDhikr(item: String, delta: Int)
+    /** يضبط عدد ذكر اليوم؛ الصفر يلغي «تمّ». */
+    fun setDhikr(item: String, count: Int)
+    fun setDhikrSettings(s: DhikrSettings)
 }
 
 private const val MAX_BACKUP = 5 * 1024 * 1024
@@ -142,7 +161,15 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         _themeMode.value = mode
     }
 
-    val state: StateFlow<WirdState> = combine(repo.settings, repo.days, repo.sessions, clock, snapshots) { s, days, sessions, now, snaps ->
+    private val _dhikrSettings = MutableStateFlow(DhikrPrefs.load(app))
+
+    /** الذكر وتفضيلاته ولقطات النسخ معًا، لأن combine يقبل خمسة تدفقات. */
+    private val extras = combine(snapshots, repo.dhikr, _dhikrSettings) { snaps, rows, ds ->
+        Triple(snaps, rows.groupBy { it.day }.mapValues { (_, l) -> l.associate { it.item to it.count } }, ds)
+    }
+
+    val state: StateFlow<WirdState> = combine(repo.settings, repo.days, repo.sessions, clock, extras) { s, days, sessions, now, ex ->
+        val (snaps, dhikr, ds) = ex
         val times = s.timesFor(now.toLocalDate())
         val minute = now.hour * 60 + now.minute
         WirdState(
@@ -156,6 +183,8 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             days = days.associateBy { it.key },
             sessions = sessions,
             snapshots = snaps,
+            dhikr = dhikr,
+            dhikrSettings = ds,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WirdState())
 
@@ -312,6 +341,31 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             say(if (ok) "حُفظ يوم ${Fmt.date(day)}" else "تعذّر الحفظ")
             if (ok && runCatching { repo.dailySnapshot() }.isSuccess) refreshSnapshots()
         }
+    }
+
+    override fun addDhikr(item: String, delta: Int) {
+        val key = todayKey()
+        val goal = _dhikrSettings.value.goal
+        viewModelScope.launch {
+            val before = state.value.dhikr[key]?.get(item) ?: 0
+            val after = repo.addDhikr(key, item, delta)
+            if (item == Dhikr.ISTIGHFAR && before < goal && after >= goal) say(Dhikr.GOAL_DONE)
+        }
+    }
+
+    override fun setDhikr(item: String, count: Int) {
+        val key = todayKey()
+        val goal = _dhikrSettings.value.goal
+        viewModelScope.launch {
+            val before = state.value.dhikr[key]?.get(item) ?: 0
+            repo.setDhikr(key, item, count)
+            if (item == Dhikr.ISTIGHFAR && before < goal && count >= goal) say(Dhikr.GOAL_DONE)
+        }
+    }
+
+    override fun setDhikrSettings(s: DhikrSettings) {
+        DhikrPrefs.save(getApplication(), s)
+        _dhikrSettings.value = s
     }
 
     override fun restoreSnapshot(name: String) {
