@@ -42,6 +42,9 @@ abstract class WirdDao {
     @Query("SELECT * FROM session WHERE day = :day ORDER BY id DESC LIMIT 1")
     abstract suspend fun lastSession(day: String): SessionEntity?
 
+    @Query("SELECT * FROM session ORDER BY id DESC LIMIT 1")
+    abstract suspend fun latestSession(): SessionEntity?
+
     @Insert
     abstract suspend fun insertSession(s: SessionEntity): Long
 

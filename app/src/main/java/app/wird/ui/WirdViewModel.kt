@@ -63,6 +63,13 @@ data class WirdState(
     val finished: Boolean get() = last >= Mushaf.TOTAL
     val day: DayEntity get() = days[todayKey] ?: DayEntity(todayKey)
     val todaySessions: List<SessionEntity> get() = sessions.filter { it.day == todayKey }
+    /** أيام يمكن التراجع عن آخر جلسة فيها: اليوم، والليلة الماضية حتى الظهر. */
+    val undoDays: Set<String>
+        get() = if (window == ReadWindow.FAJR) setOf(todayKey, Fmt.key(today.minusDays(1))) else setOf(todayKey)
+    /** آخر جلسة إن أمكن التراجع عنها. */
+    val undoable: SessionEntity? get() = sessions.lastOrNull()?.takeIf { it.day in undoDays }
+    /** جلسة من الليلة الماضية يمكن التراجع عنها، حين لا جلسات اليوم بعد. */
+    val undoableFromLastNight: SessionEntity? get() = undoable?.takeIf { it.day != todayKey }
     val friday: Boolean get() = DayClock.isFriday(today)
     val ledger: Ledger get() = Stats.ledger(days[todayKey], todaySessions)
     val isBlank: Boolean get() = last == 0 && sessions.isEmpty()
@@ -200,8 +207,14 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
 
     override fun undoLast() {
         viewModelScope.launch {
-            val l = repo.undoLast(todayKey())
-            say(if (l == null) "لا توجد جلسة للتراجع عنها" else "تراجعتَ عن آخر جلسة")
+            val r = repo.undoLast(state.value.let { if (it.ready) it.undoDays else setOf(todayKey()) })
+            say(
+                when {
+                    r == null -> "لا توجد جلسة للتراجع عنها"
+                    r.khatmaKept -> "تراجعتَ عن آخر جلسة، وبقيت الختمة عند الصفحة ${r.lastPage} لأنك عدّلتها يدويًا"
+                    else -> "تراجعتَ عن آخر جلسة"
+                },
+            )
         }
     }
 

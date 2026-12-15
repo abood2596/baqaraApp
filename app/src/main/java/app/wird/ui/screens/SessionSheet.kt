@@ -127,8 +127,14 @@ private fun SheetBody(
     val ink = c.nightInk
     val last = state.last
     var window by rememberSaveable { mutableStateOf(initialWindow) }
-    // البقرة مختارة تلقائيًا فقط إن لم تُقرأ اليوم بعد، حتى لا تُحسب مرة زائدة سهوًا
-    var withBaqara by rememberSaveable { mutableStateOf(state.day.baqara == 0) }
+    // البقرة مختارة تلقائيًا فقط إن لم تُقرأ اليوم بعد، وفي الوقت الذي اعتاد قراءتها فيه،
+    // حتى لا تُحسب مع جلسة للختمة وحدها سهوًا
+    val lastBaqaraSlot = state.sessions.lastOrNull { it.baqara }?.slot
+    var withBaqara by rememberSaveable {
+        mutableStateOf(state.day.baqara == 0 && (lastBaqaraSlot == null || lastBaqaraSlot == initialWindow.ordinal))
+    }
+    // يمنع حفظ الجلسة مرتين إن ضُغط الزر ثانية أثناء انغلاق اللوحة
+    var saving by remember { mutableStateOf(false) }
     // المقدار المقترح = حجم آخر جلسة ختمة، أو 7 صفحات في البداية
     val usual = state.sessions.lastOrNull { it.pages > 0 }?.pages?.coerceIn(1, 40) ?: 7
     var to by rememberSaveable { mutableIntStateOf(minOf(Mushaf.TOTAL, last + usual)) }
@@ -252,7 +258,12 @@ private fun SheetBody(
                         .weight(2f)
                         .heightIn(min = 56.dp)
                         .background(c.accent)
-                        .press(haptic = true) { onSave(window, withBaqara, to) },
+                        .press(haptic = true) {
+                            if (!saving) {
+                                saving = true
+                                onSave(window, withBaqara, to)
+                            }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("حفظ الجلسة", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 16.sp), color = c.onAccent)
