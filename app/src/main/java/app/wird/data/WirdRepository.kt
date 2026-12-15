@@ -26,6 +26,9 @@ fun SettingsEntity.appDay(now: LocalDateTime = LocalDateTime.now()): LocalDate =
 /** حد معقول لعدد قراءات البقرة في يوم واحد، يمنع رقمًا خاطئًا من إفساد الإحصاءات. */
 const val MAX_BAQARA_PER_DAY = 30
 
+/** نتيجة التراجع: الجلسة المحذوفة، وهل بقيت الختمة كما هي لأن آخر صفحة عُدّلت يدويًا. */
+data class UndoResult(val session: SessionEntity, val khatmaKept: Boolean, val lastPage: Int)
+
 class WirdRepository private constructor(private val db: WirdDatabase, val snapshots: Snapshots) {
     private val dao = db.dao()
 
@@ -71,25 +74,29 @@ class WirdRepository private constructor(private val db: WirdDatabase, val snaps
             val id = dao.insertSession(session)
             if (withBaqara) {
                 val d = dao.day(dayKey) ?: DayEntity(dayKey)
-                dao.saveDay(d.copy(baqara = d.baqara + 1))
+                dao.saveDay(d.copy(baqara = (d.baqara + 1).coerceAtMost(MAX_BAQARA_PER_DAY)))
             }
             dao.saveSettings(s.copy(lastPage = to))
             session.copy(id = id)
         }
 
-    /** التراجع عن آخر جلسة في اليوم: تُعاد الختمة إلى ما قبلها ويُنقص عدّاد البقرة. */
-    suspend fun undoLast(dayKey: String): SessionEntity? = db.withTransaction {
-        val l = dao.lastSession(dayKey) ?: return@withTransaction null
+    /**
+     * التراجع عن آخر جلسة مسجّلة إن كانت من أحد الأيام [dayKeys]:
+     * تُعاد الختمة إلى ما قبلها ويُنقص عدّاد البقرة في يوم الجلسة نفسه.
+     */
+    suspend fun undoLast(dayKeys: Set<String>): UndoResult? = db.withTransaction {
+        val l = dao.latestSession()?.takeIf { it.day in dayKeys } ?: return@withTransaction null
         dao.deleteSession(l.id)
         if (l.baqara) {
-            dao.day(dayKey)?.let { dao.saveDay(it.copy(baqara = (it.baqara - 1).coerceAtLeast(0))) }
+            dao.day(l.day)?.let { dao.saveDay(it.copy(baqara = (it.baqara - 1).coerceAtLeast(0))) }
         }
         val s = currentSettings()
         // نعيد الختمة إلى ما قبل الجلسة فقط إن لم تُعدَّل آخر صفحة يدويًا بعدها
-        if (l.pages > 0 && s.last == l.toPage) {
+        val restored = l.pages > 0 && s.last == l.toPage
+        if (restored) {
             dao.saveSettings(s.copy(lastPage = (l.fromPage - 1).coerceIn(0, Mushaf.TOTAL)))
         }
-        l
+        UndoResult(l, khatmaKept = l.pages > 0 && !restored, lastPage = if (restored) l.fromPage - 1 else s.last)
     }
 
     /** تعديل يوم كامل (عدد قراءات البقرة والعبادات)، لتسجيل أيام سابقة لم تُسجَّل في يومها. */

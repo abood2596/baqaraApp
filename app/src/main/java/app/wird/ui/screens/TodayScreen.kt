@@ -157,6 +157,30 @@ fun TodayScreen(
             Text("←", style = WirdType.value.copy(fontFamily = Alexandria), color = c.accent)
         }
 
+        // جلسة الليلة الماضية تبقى قابلة للتراجع حتى الظهر، ما دام لم تُسجَّل جلسة اليوم
+        state.undoableFromLastNight?.let { s ->
+            SectionHeader("جلسة الليلة الماضية", "يمكنك التراجع عنها حتى الظهر")
+            ListRow(minHeight = 58.dp) {
+                Column(Modifier.weight(1f)) {
+                    val kind = when {
+                        s.baqara && s.pages > 0 -> "البقرة والختمة"
+                        s.baqara -> "البقرة"
+                        else -> "الختمة"
+                    }
+                    Text(ReadWindow.at(s.slot).short + " · " + kind, style = WirdType.body, color = c.ink)
+                    Text(Fmt.clockOf(s.at), style = WirdType.small, color = c.muted)
+                }
+                Text(if (s.pages > 0) "${s.fromPage}–${s.toPage}" else "—", style = WirdType.value, color = c.ink)
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .press(label = "التراجع عن جلسة الليلة الماضية", haptic = true, onClick = onUndo),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("×", style = WirdType.value.copy(fontWeight = FontWeight.Normal), color = c.muted)
+                }
+            }
+        }
         if (state.todaySessions.isNotEmpty()) {
             SectionHeader("جلسات اليوم", "يمكنك التراجع عن آخر جلسة فقط")
             val sessions = state.todaySessions
