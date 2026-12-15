@@ -23,7 +23,7 @@ class DhikrTest {
 
     /** قاعدة بيانات من النسخة 1 (بلا جدول الذكر) يجب أن تُرحَّل دون أن يضيع شيء من السجل. */
     @Test
-    fun migrationKeepsDaysAndAddsDhikr() = runBlocking {
+    fun migrationKeepsDaysAndAddsDhikr() = runBlocking<Unit> {
         val ctx = RuntimeEnvironment.getApplication()
         val name = "migrate-test.db"
         ctx.deleteDatabase(name)
