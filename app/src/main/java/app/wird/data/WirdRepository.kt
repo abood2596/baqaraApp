@@ -26,6 +26,9 @@ fun SettingsEntity.appDay(now: LocalDateTime = LocalDateTime.now()): LocalDate =
 /** حد معقول لعدد قراءات البقرة في يوم واحد، يمنع رقمًا خاطئًا من إفساد الإحصاءات. */
 const val MAX_BAQARA_PER_DAY = 30
 
+/** حد أعلى لعدد ذكر واحد في اليوم، يمنع رقمًا خاطئًا من إفساد المجموع. */
+const val MAX_DHIKR = 100_000
+
 /** نتيجة التراجع: الجلسة المحذوفة، وهل بقيت الختمة كما هي لأن آخر صفحة عُدّلت يدويًا. */
 data class UndoResult(val session: SessionEntity, val khatmaKept: Boolean, val lastPage: Int)
 
@@ -35,6 +38,20 @@ class WirdRepository private constructor(private val db: WirdDatabase, val snaps
     val settings: Flow<SettingsEntity> = dao.settingsFlow().map { it ?: SettingsEntity() }
     val days: Flow<List<DayEntity>> = dao.daysFlow()
     val sessions: Flow<List<SessionEntity>> = dao.sessionsFlow()
+    val dhikr: Flow<List<DhikrEntity>> = dao.dhikrFlow()
+
+    /** يضبط عدد ذكر في يوم ما؛ الصفر يمحوه. */
+    suspend fun setDhikr(day: String, item: String, count: Int) {
+        val n = count.coerceIn(0, MAX_DHIKR)
+        if (n == 0) dao.deleteDhikr(day, item) else dao.saveDhikr(DhikrEntity(day, item, n))
+    }
+
+    /** يزيد عدد ذكر في يوم ما، ويعيد العدد الجديد. */
+    suspend fun addDhikr(day: String, item: String, delta: Int): Int = db.withTransaction {
+        val n = ((dao.dhikr(day, item)?.count ?: 0) + delta).coerceIn(0, MAX_DHIKR)
+        if (n == 0) dao.deleteDhikr(day, item) else dao.saveDhikr(DhikrEntity(day, item, n))
+        n
+    }
 
     suspend fun currentSettings(): SettingsEntity = dao.settings() ?: SettingsEntity()
 

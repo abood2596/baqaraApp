@@ -6,11 +6,13 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import app.wird.data.DayEntity
+import app.wird.data.DhikrSettings
 import app.wird.data.SessionEntity
 import app.wird.data.SettingsEntity
 import app.wird.data.SnapshotInfo
 import app.wird.data.SnapshotKind
 import app.wird.domain.DayClock
+import app.wird.domain.Dhikr
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.Prayer
@@ -44,7 +46,9 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
 
     @Test
     fun capture() {
-        val state = sampleState(blank = name == "empty")
+        val state = sampleState(blank = name == "empty").let {
+            if (name == "dhikr") it.copy(dhikr = mapOf(Fmt.key(it.today) to mapOf(Dhikr.ISTIGHFAR to 40, "t1" to 1))) else it
+        }
         rule.setContent {
             WirdTheme(dark = dark) {
                 WirdContent(
@@ -53,11 +57,12 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                     vm = NoActions,
                     startTab = when (name) {
                         "khatma" -> Tab.KHATMA
-                        "ledger" -> Tab.LEDGER
-                        "trace" -> Tab.TRACE
+                        "ledger", "trace" -> Tab.TRACE
+                        "dhikr" -> Tab.DHIKR
                         "settings" -> Tab.SETTINGS
                         else -> Tab.TODAY
                     },
+                    startLedger = name == "ledger",
                     startShield = name == "shield",
                     startSheet = name == "session",
                     glass = false,
@@ -85,7 +90,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "ledger", "trace", "shield", "settings")
+            listOf("today", "empty", "session", "khatma", "dhikr", "ledger", "trace", "shield", "settings")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
@@ -99,7 +104,7 @@ class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> =
-            listOf("today", "khatma", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
+            listOf("today", "khatma", "dhikr", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
     }
 }
 
@@ -118,6 +123,9 @@ private object NoActions : WirdActions {
     override fun toggleHabitOn(day: java.time.LocalDate, h: Habit) {}
     override fun restoreSnapshot(name: String) {}
     override fun editDay(day: java.time.LocalDate, baqara: Int, habits: Set<Habit>) {}
+    override fun addDhikr(item: String, delta: Int) {}
+    override fun setDhikr(item: String, count: Int) {}
+    override fun setDhikrSettings(s: DhikrSettings) {}
 }
 
 /** بيانات تجريبية: يوم جمعة بعد العصر، مع أسبوعين من السجل. */

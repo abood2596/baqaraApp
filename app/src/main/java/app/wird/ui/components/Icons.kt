@@ -19,7 +19,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** أيقونات الشريط السفلي، مرسومة بالمسارات فلا حاجة لمكتبة أيقونات. */
-enum class DockGlyph { SUN, BOOK, SHIELD, LAYERS, TREND }
+enum class DockGlyph { SUN, BOOK, SHIELD, LAYERS, TREND, BEADS }
 
 /** أيقونة خطية بإطار 24×24 تتمدد مع الحجم. */
 @Composable
@@ -87,6 +87,15 @@ fun DockIcon(glyph: DockGlyph, color: Color, modifier: Modifier = Modifier, size
                     moveTo(3f * s, 16.4f * s); lineTo(12f * s, 20.8f * s); lineTo(21f * s, 16.4f * s)
                 }
                 drawPath(low, color, style = stroke)
+            }
+            DockGlyph.BEADS -> {
+                // مسبحة: حبّات على دائرة وشرّابة صغيرة في الأسفل
+                for (k in 0 until 9) {
+                    val a = PI / 2 + (k + 1) * (2 * PI / 11)
+                    drawCircle(color, radius = 1.35f * s, center = p(12f + 7f * cos(a).toFloat(), 10.5f + 7f * sin(a).toFloat()))
+                }
+                drawLine(color, p(12f, 17.5f), p(12f, 21.5f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                drawCircle(color, radius = 1.6f * s, center = p(12f, 17.5f), style = stroke)
             }
             DockGlyph.TREND -> {
                 val line = Path().apply {

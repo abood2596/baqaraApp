@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -84,7 +85,9 @@ import app.wird.ui.components.nightGlass
 import app.wird.ui.components.paperGlass
 import app.wird.ui.components.press
 import app.wird.ui.screens.KhatmaScreen
+import app.wird.ui.screens.DhikrScreen
 import app.wird.ui.screens.LedgerScreen
+import app.wird.ui.screens.Segments
 import app.wird.ui.screens.SessionSheet
 import app.wird.ui.screens.SettingsScreen
 import app.wird.ui.screens.ShieldScreen
@@ -102,7 +105,7 @@ import kotlinx.coroutines.flow.Flow
 enum class Tab(val title: String) {
     TODAY("اليوم"),
     KHATMA("الختمة"),
-    LEDGER("الحساب"),
+    DHIKR("الذكر"),
     TRACE("الأثر"),
     SETTINGS("الإعدادات"),
 }
@@ -132,6 +135,7 @@ fun WirdContent(
     messages: Flow<String>,
     vm: WirdActions,
     startTab: Tab = Tab.TODAY,
+    startLedger: Boolean = false,
     startShield: Boolean = false,
     startSheet: Boolean = false,
     glass: Boolean = true,
@@ -143,6 +147,7 @@ fun WirdContent(
     val haze = remember { HazeState() }
 
     var tab by rememberSaveable { mutableStateOf(startTab) }
+    var traceSeg by rememberSaveable { mutableIntStateOf(if (startLedger) 1 else 0) }
     var shield by rememberSaveable { mutableStateOf(startShield) }
     var sheet by rememberSaveable { mutableStateOf(startSheet) }
     var selectedWindow by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -213,13 +218,29 @@ fun WirdContent(
                             onToggle = vm::toggleHabit,
                             onUndo = vm::undoLast,
                             onSetup = { tab = Tab.SETTINGS },
-                            onPastDays = { tab = Tab.TRACE },
-                            onOpenLedger = { tab = Tab.LEDGER },
+                            onPastDays = { traceSeg = 0; tab = Tab.TRACE },
+                            onOpenLedger = { traceSeg = 1; tab = Tab.TRACE },
                             onQuickBaqara = { vm.saveSession(activeWindow, true, state.last) },
                         )
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
-                        Tab.LEDGER -> LedgerScreen(state, insets)
-                        Tab.TRACE -> TraceScreen(state, insets, onToggle = vm::toggleHabitOn, onEditDay = vm::editDay)
+                        Tab.DHIKR -> DhikrScreen(state, insets, vm)
+                        Tab.TRACE -> Box(Modifier.fillMaxSize()) {
+                            // «الأثر» و«الحساب» في تبويب واحد، بينهما شريط تبديل ثابت أعلى الشاشة
+                            val inner = insets.copy(top = insets.top + 60.dp)
+                            if (traceSeg == 0) {
+                                TraceScreen(state, inner, onToggle = vm::toggleHabitOn, onEditDay = vm::editDay)
+                            } else {
+                                LedgerScreen(state, inner)
+                            }
+                            Segments(
+                                listOf("الأثر", "الحساب"),
+                                traceSeg,
+                                onSelect = { traceSeg = it },
+                                modifier = Modifier
+                                    .padding(top = insets.top + 8.dp)
+                                    .background(c.paper),
+                            )
+                        }
                         Tab.SETTINGS -> SettingsScreen(state, insets, vm, themeMode, onThemeMode)
                     }
                 }
@@ -349,7 +370,7 @@ private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onShield: () -> Uni
     val c = Wird.colors
     val reduced = Wird.reducedMotion
     // null = موضع الدرع في المنتصف
-    val items = listOf(Tab.TODAY, Tab.KHATMA, null, Tab.LEDGER, Tab.TRACE)
+    val items = listOf(Tab.TODAY, Tab.KHATMA, null, Tab.DHIKR, Tab.TRACE)
     val weights = items.map { if (it == null) ShieldWeight else 1f }
     val total = weights.sum()
     val shape = RoundedCornerShape(30.dp)
@@ -438,7 +459,7 @@ private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onShield: () -> Uni
 private fun Tab.glyph(): DockGlyph = when (this) {
     Tab.TODAY -> DockGlyph.SUN
     Tab.KHATMA -> DockGlyph.BOOK
-    Tab.LEDGER -> DockGlyph.LAYERS
+    Tab.DHIKR -> DockGlyph.BEADS
     Tab.TRACE -> DockGlyph.TREND
     Tab.SETTINGS -> DockGlyph.SUN
 }

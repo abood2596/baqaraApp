@@ -56,6 +56,17 @@ data class SessionEntity(
     val pages: Int get() = if (toPage >= fromPage) toPage - fromPage + 1 else 0
 }
 
+/**
+ * ذكر يوم واحد: عدد ما قيل من ذكر معيّن في يوم من أيام التطبيق.
+ * البند «تمّ» يُحفظ بعدده المطلوب، والاستغفار بعدد ما قيل منه.
+ */
+@Entity(tableName = "dhikr", primaryKeys = ["day", "item"])
+data class DhikrEntity(
+    val day: String,
+    val item: String,
+    val count: Int,
+)
+
 /** صف واحد للإعدادات. */
 @Entity(tableName = "settings")
 data class SettingsEntity(
