@@ -27,6 +27,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric ينزّل نسخة أندرويد من Maven Central أثناء الاختبار، وقد يردّ الخادم بـ 429.
+      # نحفظها بين التشغيلات حتى لا نطلبها كل مرة.
+      - name: Cache Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-14-10818077-i7
+
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
