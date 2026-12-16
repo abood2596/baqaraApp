@@ -53,7 +53,7 @@ import app.wird.ui.theme.Amiri
 import app.wird.ui.theme.Wird
 import app.wird.ui.theme.WirdType
 
-private val SEGMENTS = listOf("الاستغفار", "التسبيح", "الأدعية")
+private val SEGMENTS = listOf("الاستغفار", "التسبيح", "الأدعية", "التدبّر")
 
 /** تبويب الذكر: الاستغفار والتسبيح والأدعية، بلا عدّاد إلا لمن أراده. */
 @Composable
@@ -70,7 +70,7 @@ fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions, startSe
         Kicker("ذكر اليوم", Fmt.date(state.today))
         Spacer(Modifier.height(10.dp))
         Segments(SEGMENTS, seg, onSelect = { seg = it })
-        if (seg != 2) {
+        if (seg < 2) {
             Spacer(Modifier.height(14.dp))
             ModePicker(ds, onChange = vm::setDhikrSettings)
         }
@@ -78,7 +78,8 @@ fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions, startSe
         when (seg) {
             0 -> IstighfarPage(state, vm)
             1 -> TasbihPage(state, vm)
-            else -> DuaPage()
+            2 -> DuaPage()
+            else -> ReflectPage(state, vm::setDhikr)
         }
         Spacer(Modifier.height(24.dp))
     }
