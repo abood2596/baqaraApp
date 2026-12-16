@@ -90,6 +90,8 @@ fun TraceScreen(
         Spacer(Modifier.height(6.dp))
         GiantNumber(bTotal)
 
+        AhdLog(state)
+
         SectionHeader("البقرة يومًا بيوم", "آخر $SPAN يومًا")
         Spacer(Modifier.height(14.dp))
         BaqaraBars(days.map { it == state.today }, counts, days.map { Fmt.shortDay(it) }) { i -> editing = days[i] }

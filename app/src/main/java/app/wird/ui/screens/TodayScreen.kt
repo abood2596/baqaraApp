@@ -82,6 +82,7 @@ fun TodayScreen(
     onPastDays: () -> Unit = {},
     onOpenLedger: () -> Unit = {},
     onQuickBaqara: () -> Unit = {},
+    ahd: AhdActions? = null,
 ) {
     val c = Wird.colors
     val day = state.day
@@ -156,6 +157,8 @@ fun TodayScreen(
             }
             Text("←", style = WirdType.value.copy(fontFamily = Alexandria), color = c.accent)
         }
+
+        if (ahd != null) AhdSection(state, ahd)
 
         // جلسة الليلة الماضية تبقى قابلة للتراجع حتى الظهر، ما دام لم تُسجَّل جلسة اليوم
         state.undoableFromLastNight?.let { s ->
