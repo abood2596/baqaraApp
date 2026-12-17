@@ -85,6 +85,8 @@ import app.wird.ui.components.nightGlass
 import app.wird.ui.components.paperGlass
 import app.wird.ui.components.press
 import app.wird.ui.screens.KhatmaScreen
+import app.wird.domain.Ahd
+import app.wird.ui.screens.AhdActions
 import app.wird.ui.screens.DhikrScreen
 import app.wird.ui.screens.LedgerScreen
 import app.wird.ui.screens.Segments
@@ -147,6 +149,7 @@ fun WirdContent(
     val haze = remember { HazeState() }
 
     var tab by rememberSaveable { mutableStateOf(startTab) }
+    var dhikrStart by rememberSaveable { mutableIntStateOf(0) }
     var traceSeg by rememberSaveable { mutableIntStateOf(if (startLedger) 1 else 0) }
     var shield by rememberSaveable { mutableStateOf(startShield) }
     var sheet by rememberSaveable { mutableStateOf(startSheet) }
@@ -221,9 +224,15 @@ fun WirdContent(
                             onPastDays = { traceSeg = 0; tab = Tab.TRACE },
                             onOpenLedger = { traceSeg = 1; tab = Tab.TRACE },
                             onQuickBaqara = { vm.saveSession(activeWindow, true, state.last) },
+                            ahd = AhdActions(
+                                setDhikr = vm::setDhikr,
+                                toggleHabit = vm::toggleHabit,
+                                openDhikr = { tab = Tab.DHIKR },
+                                openSession = { sheet = true },
+                            ),
                         )
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
-                        Tab.DHIKR -> DhikrScreen(state, insets, vm)
+                        Tab.DHIKR -> DhikrScreen(state, insets, vm, startSegment = dhikrStart)
                         Tab.TRACE -> Box(Modifier.fillMaxSize()) {
                             // «الأثر» و«الحساب» في تبويب واحد، بينهما شريط تبديل ثابت أعلى الشاشة
                             val inner = insets.copy(top = insets.top + 60.dp)
@@ -280,7 +289,20 @@ fun WirdContent(
                 enter = if (reduced) EnterTransition.None else fadeIn(motion(false, 260)) + scaleIn(motion(false, 420), initialScale = 1.04f),
                 exit = if (reduced) ExitTransition.None else fadeOut(motion(false, 220)) + scaleOut(motion(false, 260), targetScale = 1.02f),
             ) {
-                ShieldScreen(onClose = { shield = false })
+                ShieldScreen(
+                    onClose = { shield = false },
+                    onLighten = {
+                        vm.setDhikr(Ahd.MIN_FLAG, 1)
+                        vm.toast("خفّفنا عهد اليوم إلى الحد الأدنى")
+                        shield = false
+                        tab = Tab.TODAY
+                    },
+                    onDua = {
+                        dhikrStart = 2
+                        shield = false
+                        tab = Tab.DHIKR
+                    },
+                )
             }
 
             Toast(

@@ -57,8 +57,8 @@ private val SEGMENTS = listOf("الاستغفار", "التسبيح", "الأد�
 
 /** تبويب الذكر: الاستغفار والتسبيح والأدعية، بلا عدّاد إلا لمن أراده. */
 @Composable
-fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions) {
-    var seg by rememberSaveable { mutableIntStateOf(0) }
+fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions, startSegment: Int = 0) {
+    var seg by rememberSaveable(startSegment) { mutableIntStateOf(startSegment) }
     val ds = state.dhikrSettings
     Column(
         Modifier

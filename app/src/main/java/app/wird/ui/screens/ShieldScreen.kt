@@ -87,7 +87,7 @@ private val FLOWS = mapOf(
 
 /** الدرع: شاشة برتقالية كاملة للحظات الصعبة. */
 @Composable
-fun ShieldScreen(onClose: () -> Unit) {
+fun ShieldScreen(onClose: () -> Unit, onLighten: (() -> Unit)? = null, onDua: (() -> Unit)? = null) {
     val c = Wird.colors
     val ink = c.onAccent
     var mode by rememberSaveable { mutableStateOf(ShieldMode.URGE) }
@@ -192,6 +192,18 @@ fun ShieldScreen(onClose: () -> Unit) {
                             .size(width = if (i == step) 22.dp else 8.dp, height = 4.dp)
                             .background(ink.copy(alpha = if (i <= step) 1f else 0.3f)),
                     )
+                }
+            }
+
+            // في آخر خطوة: تخفيف عهد اليوم إلى الحد الأدنى، أو أدعية الضيق
+            if (step == steps.lastIndex && (onLighten != null || onDua != null)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (onLighten != null) {
+                        Box(Modifier.weight(1f)) { LineButton("خفّف عن نفسك اليوم", color = ink, onClick = onLighten) }
+                    }
+                    if (onDua != null) {
+                        Box(Modifier.weight(1f)) { LineButton("دعاء للضيق", color = ink, onClick = onDua) }
+                    }
                 }
             }
 
