@@ -38,6 +38,7 @@ import app.wird.domain.AhdStatus
 import app.wird.domain.Dhikr
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
+import app.wird.domain.Journey
 import app.wird.ui.WirdState
 import app.wird.ui.components.CheckSquare
 import app.wird.ui.components.Gutter
@@ -134,6 +135,11 @@ fun AhdSection(state: WirdState, actions: AhdActions) {
         AhdPeriod.entries.forEach { p ->
             PeriodBlock(p, p == now, state, actions)
         }
+        val station = Journey.pending(Journey.reachedPage(state.days, state.settings.lastPage), state.dhikr)
+        if (station != null) {
+            Spacer(Modifier.height(14.dp))
+            StationCard(station, done = false) { actions.setDhikr(station.id, if (it) 1 else 0) }
+        }
     }
     MoodRow(dhikr[Ahd.MOOD] ?: 0) { actions.setDhikr(Ahd.MOOD, it) }
 }
@@ -188,6 +194,10 @@ private fun PeriodBlock(p: AhdPeriod, current: Boolean, state: WirdState, action
     if (open) {
         items.forEach { AhdRow(it, Ahd.done(it, day, dhikr), actions) }
         if (p == AhdPeriod.DAY) Note(Ahd.ON_THE_WAY)
+        if (p == AhdPeriod.EVENING) {
+            Spacer(Modifier.height(8.dp))
+            AxisCard(state)
+        }
     }
 }
 
@@ -357,7 +367,7 @@ fun AhdLog(state: WirdState) {
     }
     Spacer(Modifier.height(10.dp))
     Text(
-        "حصاد 30 يومًا: العهد كاملًا $full، والحد الأدنى $min، والاستغفار ${state.istighfarMonth}.",
+        "حصاد 30 يومًا: العهد كاملًا $full، والحد الأدنى $min، والاستغفار ${state.istighfarMonth}، ومحطات الرحلة التي تأملتها ${Journey.contemplatedCount(state.dhikr)} من ${Journey.STATIONS.size}.",
         style = WirdType.small,
         color = c.muted,
         modifier = Modifier.padding(horizontal = Gutter),
