@@ -67,7 +67,7 @@ fun LedgerScreen(state: WirdState, insets: ScreenInsets) {
         Spacer(Modifier.height(20.dp))
         Kicker("مجموع سور البقرة التي قرأتَها", Fmt.date(state.today))
         Spacer(Modifier.height(6.dp))
-        GiantNumber(total, color = c.gold)
+        GiantNumber(total)
         Note("$pagesAll صفحة · تعادل نحو ${(pagesAll + 10) / 20} جزءًا")
         NextMilestone(total)
         Spacer(Modifier.height(10.dp))

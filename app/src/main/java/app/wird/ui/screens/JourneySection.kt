@@ -87,7 +87,7 @@ fun StationCard(s: Station, done: Boolean, onToggle: (Boolean) -> Unit) {
         Spacer(Modifier.height(4.dp))
         Text("سؤال لك: ${s.question}", style = WirdType.body.copy(fontWeight = FontWeight.Medium), color = c.ink)
         Spacer(Modifier.height(10.dp))
-        LineButton(if (done) "تأمّلتُها ✓" else "تأمّلتُها", color = if (done) c.emerald else c.accent) { onToggle(!done) }
+        LineButton(if (done) "تأمّلتُها ✓" else "تأمّلتُها") { onToggle(!done) }
     }
 }
 

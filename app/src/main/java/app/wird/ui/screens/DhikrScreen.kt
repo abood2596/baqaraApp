@@ -121,13 +121,13 @@ private fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier,
     Box(
         modifier
             .heightIn(min = 36.dp)
-            .border(1.dp, if (selected) c.accent else c.line)
-            .background(if (selected) c.accent else c.paper.copy(alpha = 0f))
+            .border(1.dp, if (selected) c.ink else c.line)
+            .background(if (selected) c.ink else c.paper.copy(alpha = 0f))
             .press(haptic = true, label = text, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = WirdType.label, color = if (selected) c.onAccent else c.ink)
+        Text(text, style = WirdType.label, color = if (selected) c.paper else c.ink)
     }
 }
 
@@ -182,7 +182,7 @@ private fun IstighfarPage(state: WirdState, vm: WirdActions) {
         )
         Text("${z.source} · المس الصيغة لتبديلها", style = WirdType.small, color = c.muted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        GiantNumber(count, color = if (count >= ds.goal) c.emerald else c.gold)
+        GiantNumber(count)
         Text("من ${ds.goal}", style = WirdType.small, color = c.muted)
         Spacer(Modifier.height(10.dp))
         Progress(count.toFloat() / ds.goal)
@@ -293,12 +293,12 @@ private fun TasbihPage(state: WirdState, vm: WirdActions) {
             Modifier
                 .padding(horizontal = Gutter)
                 .fillMaxWidth()
-                .background(c.emerald.copy(alpha = 0.08f))
-                .border(1.dp, c.emerald.copy(alpha = 0.5f))
+                .background(c.gold.copy(alpha = 0.08f))
+                .border(1.dp, c.gold.copy(alpha = 0.5f))
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(timely, style = WirdType.title, color = c.emerald)
+            Text(timely, style = WirdType.title, color = c.gold)
             Text(
                 "﴿${Dhikr.TASBIH_TIMES_AYAH}﴾",
                 style = WirdType.quran.copy(fontSize = 19.sp, lineHeight = 34.sp),
@@ -323,7 +323,7 @@ private fun ZikrCard(z: Zikr, count: Int, mode: DhikrMode, vm: WirdActions) {
         Modifier
             .padding(horizontal = Gutter, vertical = 6.dp)
             .fillMaxWidth()
-            .border(1.dp, if (done) c.emerald.copy(alpha = 0.6f) else c.line)
+            .border(1.dp, if (done) c.ink else c.line)
             .then(
                 if (mode == DhikrMode.COUNTER && counting) {
                     Modifier.press(haptic = true, label = "${z.text}، المس للعدّ") { vm.addDhikr(z.id, 1) }
@@ -348,7 +348,7 @@ private fun ZikrCard(z: Zikr, count: Int, mode: DhikrMode, vm: WirdActions) {
                     else -> "${count.coerceAtMost(z.target)} من ${z.target}"
                 },
                 style = WirdType.label,
-                color = if (done) c.emerald else c.muted,
+                color = if (done) c.ink else c.muted,
                 modifier = Modifier.weight(1f),
             )
             if (counting && mode == DhikrMode.ROUNDS) {
@@ -417,7 +417,7 @@ private fun Progress(fraction: Float) {
             Modifier
                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
                 .fillMaxHeight()
-                .background(if (fraction >= 1f) c.emerald else c.gold),
+                .background(c.accent),
         )
     }
 }
