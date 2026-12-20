@@ -61,9 +61,12 @@ object Ahd {
 
     private val musa = Dhikr.DUAS.flatMap { it.duas }.first { it.id == "d_musa" }
 
+    /*
+     * الفجر والضحى والملك في «وِرد اليوم» فوق، فلا نكررها هنا:
+     * كل عبادة تظهر في شاشة اليوم مرة واحدة.
+     */
     val PERIODS: Map<AhdPeriod, List<AhdItem>> = mapOf(
         AhdPeriod.DAWN to listOf(
-            AhdItem("fajr", "صلاة الفجر", link = AhdLink.OfHabit(Habit.FAJR)),
             AhdItem("a_am", "أذكار الصباح", "ما تحفظه منها، ولو القليل"),
             AhdItem("sayyid", "سيد الاستغفار", "صباحًا", Dhikr.SAYYID.text, Dhikr.SAYYID.source, AhdLink.Sayyid),
             AhdItem("istighfar", "الاستغفار", "يفتح تبويب الذكر", link = AhdLink.Istighfar),
@@ -71,7 +74,6 @@ object Ahd {
             AhdItem("reading", "ورد البقرة", "يُحسب من جلسات القراءة", link = AhdLink.Reading),
         ),
         AhdPeriod.DAY to listOf(
-            AhdItem("duha", "صلاة الضحى", link = AhdLink.OfHabit(Habit.DUHA)),
             AhdItem("a_dhuhr", "صلاة الظهر"),
             AhdItem("a_sa3y", "خطوة سعي اليوم", "شيء نافع عملته لرزقك أو أهلك اليوم"),
         ),
@@ -100,7 +102,6 @@ object Ahd {
                 "البخاري 3113، مسلم 2727",
             ),
             AhdItem("a_sleep", "دعاء النوم", null, "باسمك اللهم أموت وأحيا", "صحيح البخاري 6324"),
-            AhdItem("mulk", "سورة الملك", link = AhdLink.OfHabit(Habit.MULK)),
         ),
     )
 
