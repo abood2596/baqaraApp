@@ -47,6 +47,12 @@ class AhdTest {
     }
 
     @Test
+    fun noHabitShownTwice() {
+        // عبادات «وِرد اليوم» لا تتكرر داخل «عهد اليوم»
+        assertTrue(Ahd.ALL.none { it.link is AhdLink.OfHabit })
+    }
+
+    @Test
     fun periodsFollowPrayerTimes() {
         val t = DayTimes(fajr = 300, sunrise = 380, dhuhr = 690, asr = 870, maghrib = 1010, isha = 1090)
         assertEquals(AhdPeriod.DAWN, AhdPeriod.at(320, t))
