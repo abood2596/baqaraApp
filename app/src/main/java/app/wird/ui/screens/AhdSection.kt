@@ -184,7 +184,7 @@ private fun PeriodBlock(p: AhdPeriod, current: Boolean, state: WirdState, action
             modifier = Modifier.weight(1f),
         )
         Text(
-            if (done == items.size) "تمّ ✓" else "$done / ${items.size}",
+            if (done == items.size) "تمّ ✓" else "$done من ${items.size}",
             style = WirdType.small,
             color = if (done == items.size) c.emerald else c.muted,
         )

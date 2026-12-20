@@ -131,14 +131,14 @@ class WirdRepository private constructor(private val db: WirdDatabase, val snaps
     }
 
     /** قراءة الإعدادات والأيام والجلسات في معاملة واحدة، فتكون النسخة متسقة حتى لو حُفظت جلسة في اللحظة نفسها. */
-    suspend fun exportJson(): String = db.withTransaction { Backup.export(currentSettings(), dao.days(), dao.sessions()) }
+    suspend fun exportJson(): String = db.withTransaction { Backup.export(currentSettings(), dao.days(), dao.sessions(), dao.dhikrAll()) }
 
     /** يستبدل كل البيانات بنسخة احتياطية، بعد حفظ نسخة أمان من البيانات الحالية يمكن الرجوع إليها. */
     suspend fun importJson(text: String) {
         // نتحقق من الملف أولًا، فلا نكتب نسخة أمان ولا نمسّ البيانات إن كان الملف غير صالح
         val r = Backup.parse(text, currentSettings())
         safetySnapshot()
-        dao.replaceAll(r.settings, r.days, r.sessions)
+        dao.replaceAll(r.settings, r.days, r.sessions, r.dhikr)
     }
 
     /** يستعيد نسخة تلقائية محفوظة على الجهاز. */
@@ -159,7 +159,7 @@ class WirdRepository private constructor(private val db: WirdDatabase, val snaps
         withContext(Dispatchers.IO) { snapshots.write(SnapshotKind.SAFETY, json) }
     }
 
-    private suspend fun isEmpty(): Boolean = currentSettings().last == 0 && dao.days().isEmpty() && dao.sessions().isEmpty()
+    private suspend fun isEmpty(): Boolean = currentSettings().last == 0 && dao.days().isEmpty() && dao.sessions().isEmpty() && dao.dhikrAll().isEmpty()
 
     companion object {
         @Volatile private var instance: WirdRepository? = null

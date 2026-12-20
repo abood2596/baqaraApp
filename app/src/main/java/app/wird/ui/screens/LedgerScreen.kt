@@ -145,7 +145,7 @@ fun LedgerScreen(state: WirdState, insets: ScreenInsets) {
             }
         }
         val reached = Faith.MILESTONES.count { it.count <= total }
-        SectionHeader("المنازل", "$reached / ${Faith.MILESTONES.size}", numeric = true)
+        SectionHeader("المنازل", "$reached من ${Faith.MILESTONES.size}", numeric = true)
         Spacer(Modifier.height(14.dp))
         Faith.MILESTONES.chunked(4).forEach { rowItems ->
             Row(

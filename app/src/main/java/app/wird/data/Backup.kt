@@ -35,6 +35,8 @@ data class BackupReminder(val on: Boolean = false, val at: String = "")
 data class BackupApp(
     val autoTimes: Boolean = true,
     val reminders: Map<String, BackupReminder> = emptyMap(),
+    /** الذكر والعهد: اليوم ثم البند ثم العدد. غيابه في نسخة قديمة يعني إبقاء الذكر الحالي. */
+    val dhikr: Map<String, Map<String, Int>>? = null,
 )
 
 @Serializable
@@ -47,7 +49,13 @@ data class BackupFile(
     val app: BackupApp? = null,
 )
 
-class Restored(val settings: SettingsEntity, val days: List<DayEntity>, val sessions: List<SessionEntity>)
+class Restored(
+    val settings: SettingsEntity,
+    val days: List<DayEntity>,
+    val sessions: List<SessionEntity>,
+    /** null: النسخة لا تحمل الذكر، فيبقى الذكر الحالي كما هو. */
+    val dhikr: List<DhikrEntity>? = null,
+)
 
 class BackupException(message: String) : Exception(message)
 
@@ -58,7 +66,12 @@ object Backup {
         encodeDefaults = true
     }
 
-    fun export(s: SettingsEntity, days: List<DayEntity>, sessions: List<SessionEntity>): String {
+    fun export(
+        s: SettingsEntity,
+        days: List<DayEntity>,
+        sessions: List<SessionEntity>,
+        dhikr: List<DhikrEntity> = emptyList(),
+    ): String {
         val byDay = sessions.groupBy { it.day }
         val keys = (days.map { it.key } + byDay.keys).toSortedSet()
         val dayMap = days.associateBy { it.key }
@@ -93,6 +106,9 @@ object Backup {
                     "mulk" to BackupReminder(s.mulkOn, Fmt.time(s.mulkAt)),
                     "kahf" to BackupReminder(s.kahfOn, Fmt.time(s.kahfAt)),
                 ),
+                dhikr = dhikr.filter { it.count > 0 }.groupBy { it.day }
+                    .toSortedMap()
+                    .mapValues { (_, l) -> l.associate { it.item to it.count } },
             ),
         )
         return json.encodeToString(BackupFile.serializer(), file)
@@ -134,6 +150,14 @@ object Backup {
                 )
             }
         }
-        return Restored(s, days, sessions)
+        val dhikr = f.app?.dhikr?.flatMap { (k, items) ->
+            if (Fmt.parseKey(k) == null) {
+                emptyList()
+            } else {
+                items.filter { (item, n) -> item.isNotBlank() && n > 0 }
+                    .map { (item, n) -> DhikrEntity(k, item.take(40), n.coerceAtMost(100_000)) }
+            }
+        }
+        return Restored(s, days, sessions, dhikr)
     }
 }

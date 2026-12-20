@@ -3,6 +3,7 @@ package app.wird
 import app.wird.data.Backup
 import app.wird.data.BackupException
 import app.wird.data.DayEntity
+import app.wird.data.DhikrEntity
 import app.wird.data.SessionEntity
 import app.wird.data.SettingsEntity
 import app.wird.data.SnapshotKind
@@ -17,6 +18,7 @@ import app.wird.domain.ReadWindow
 import app.wird.domain.Stats
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -122,6 +124,18 @@ class LogicTest {
         assertEquals(s, back.settings)
         assertEquals(days, back.days)
         assertEquals(sessions, back.sessions)
+    }
+
+    @Test
+    fun backupKeepsDhikr() {
+        val dhikr = listOf(DhikrEntity("2026-03-05", "istighfar", 100), DhikrEntity("2026-03-05", "j_1", 1))
+        val back = Backup.parse(Backup.export(SettingsEntity(), emptyList(), emptyList(), dhikr), SettingsEntity())
+        assertEquals(dhikr.toSet(), back.dhikr!!.toSet())
+    }
+
+    @Test
+    fun oldBackupLeavesDhikrAlone() {
+        assertNull(Backup.parse("""{"v":1,"last":3}""", SettingsEntity()).dhikr)
     }
 
     @Test(expected = BackupException::class)
