@@ -66,15 +66,30 @@ abstract class WirdDao {
     @Query("DELETE FROM session")
     abstract suspend fun clearSessions()
 
+    @Query("SELECT * FROM dhikr ORDER BY day")
+    abstract suspend fun dhikrAll(): List<DhikrEntity>
+
+    @Query("DELETE FROM dhikr")
+    abstract suspend fun clearDhikr()
+
     @Query("DELETE FROM day")
     abstract suspend fun clearDays()
 
     @Transaction
-    open suspend fun replaceAll(settings: SettingsEntity, days: List<DayEntity>, sessions: List<SessionEntity>) {
+    open suspend fun replaceAll(
+        settings: SettingsEntity,
+        days: List<DayEntity>,
+        sessions: List<SessionEntity>,
+        dhikr: List<DhikrEntity>? = null,
+    ) {
         clearSessions()
         clearDays()
         saveSettings(settings)
         saveDays(days)
         sessions.forEach { insertSession(it.copy(id = 0)) }
+        if (dhikr != null) {
+            clearDhikr()
+            dhikr.forEach { saveDhikr(it) }
+        }
     }
 }

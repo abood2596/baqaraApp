@@ -180,7 +180,7 @@ fun WirdContent(
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val insets = ScreenInsets(top = statusTop + TopBarHeight, bottom = navBottom + BottomBarHeight + 24.dp)
+    val insets = ScreenInsets(top = statusTop + TopBarHeight, bottom = navBottom + BottomBarHeight + 48.dp)
     val activeWindow = ReadWindow.at(selectedWindow ?: state.window.ordinal)
 
     CompositionLocalProvider(LocalHaze provides if (glass) haze else null) {

@@ -102,7 +102,14 @@ data class WirdState(
 
     /** الأيام منذ بداية استخدام التطبيق. */
     val sinceStart: List<DayEntity>
-        get() = days.values.filter { settings.startDay == null || it.key >= settings.startDay }
+        get() = startKey.let { k -> days.values.filter { k == null || it.key >= k } }
+
+    /**
+     * أول يوم يُحسب منه «منذ البداية»: يوم البداية، أو أقدم يوم سجّلت فيه شيئًا إن كان قبله
+     * (يوم سابق أضفته يدويًا أو جاء من نسخة احتياطية)، فلا يختلف «الأثر» عن «الحساب».
+     */
+    val startKey: String?
+        get() = listOfNotNull(settings.startDay, days.keys.minOrNull(), sessions.minOfOrNull { it.day }).minOrNull()
 }
 
 /** كل ما تطلبه الواجهة من منطق التطبيق. */

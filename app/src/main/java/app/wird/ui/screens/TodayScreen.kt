@@ -135,7 +135,7 @@ fun TodayScreen(
         Spacer(Modifier.height(12.dp))
         BaqaraBank(total = state.baqaraTotal, today = day.baqara, onClick = onOpenLedger, onQuickAdd = onQuickBaqara)
 
-        SectionHeader("وِرد اليوم", "$done / ${habits.size}", numeric = true)
+        SectionHeader("وِرد اليوم", "$done من ${habits.size}", numeric = true)
         DayProgress(done.toFloat() / habits.size)
         Habit.entries.forEachIndexed { i, h ->
             val locked = h == Habit.KAHF && !state.friday
@@ -310,7 +310,7 @@ private fun Hero(state: WirdState) {
             Spacer(Modifier.height(14.dp))
             Kicker(
                 if (state.finished) "أتممتَ الختمة، الحمد لله" else "الصفحة التالية في ختمتك",
-                "${state.next} / ${Mushaf.TOTAL}",
+                "${state.next} من ${Mushaf.TOTAL}",
             )
             Spacer(Modifier.height(6.dp))
             GiantNumber(state.next)

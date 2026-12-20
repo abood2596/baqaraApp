@@ -72,7 +72,7 @@ fun TraceScreen(
     val c = Wird.colors
     val since = state.sinceStart
     val bTotal = since.sumOf { it.baqara }
-    val kTotal = state.sessions.filter { s -> state.settings.startDay == null || s.day >= state.settings.startDay }.sumOf { it.pages }
+    val kTotal = state.sessions.filter { s -> state.startKey.let { it == null || s.day >= it } }.sumOf { it.pages }
     val days = Stats.lastDays(state.today, SPAN)
     val counts = days.map { state.days[Fmt.key(it)]?.baqara ?: 0 }
     val best = (since.maxOfOrNull { it.baqara } ?: 0)
