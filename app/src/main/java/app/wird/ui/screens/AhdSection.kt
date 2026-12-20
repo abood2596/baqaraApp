@@ -87,7 +87,7 @@ fun AhdSection(state: WirdState, actions: AhdActions) {
                 }
             },
             style = WirdType.small,
-            color = if (status == AhdStatus.FULL || status == AhdStatus.MIN) c.emerald else c.muted,
+            color = if (status == AhdStatus.FULL || status == AhdStatus.MIN) c.ink else c.muted,
             modifier = Modifier.weight(1f),
         )
         Box(
@@ -186,7 +186,7 @@ private fun PeriodBlock(p: AhdPeriod, current: Boolean, state: WirdState, action
         Text(
             if (done == items.size) "تمّ ✓" else "$done من ${items.size}",
             style = WirdType.small,
-            color = if (done == items.size) c.emerald else c.muted,
+            color = if (done == items.size) c.ink else c.muted,
         )
         Spacer(Modifier.width(8.dp))
         Text(if (open) "▴" else "▾", style = WirdType.small, color = c.muted)
@@ -311,12 +311,12 @@ private fun Progress(fraction: Float) {
             Modifier
                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
                 .height(3.dp)
-                .background(if (fraction >= 1f) c.emerald else c.accent),
+                .background(c.accent),
         )
     }
 }
 
-/** سجل آخر 30 يومًا: زمردي للعهد الكامل، إطار ذهبي للحد الأدنى، وفارغ بلا لوم. */
+/** سجل آخر 30 يومًا بنفس لغة شبكة الختمة: ممتلئ للعهد الكامل، إطار عريض للحد الأدنى، وفارغ بلا لوم. اليوم بإطار برتقالي. */
 @Composable
 fun AhdLog(state: WirdState) {
     val c = Wird.colors
@@ -338,27 +338,30 @@ fun AhdLog(state: WirdState) {
                             .weight(1f)
                             .aspectRatio(1f)
                             .then(
-                                when (s) {
-                                    AhdStatus.FULL -> Modifier.background(c.emerald)
-                                    AhdStatus.MIN -> Modifier.border(2.dp, c.gold)
-                                    AhdStatus.STARTED -> Modifier.border(1.dp, c.muted)
-                                    AhdStatus.NONE -> Modifier.border(1.dp, c.line)
-                                },
+                                when {
+                                    s == AhdStatus.FULL -> Modifier.background(c.ink)
+                                    d == state.today -> Modifier.border(2.dp, c.accent)
+                                    s == AhdStatus.MIN -> Modifier.border(2.dp, c.ink)
+                                    s == AhdStatus.STARTED -> Modifier.border(1.dp, c.faint)
+                                    else -> Modifier.border(1.dp, c.line)
+                                }.then(if (s == AhdStatus.FULL && d == state.today) Modifier.border(2.dp, c.accent) else Modifier),
                             )
                             .semantics { stateDescription = Fmt.date(d) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (mood > 0) {
-                            Box(
-                                Modifier
-                                    .size(5.dp)
-                                    .background(
-                                        when (mood) { 1 -> c.emerald; 2 -> c.gold; else -> c.muted }.let {
-                                            if (s == AhdStatus.FULL) c.paper else it
-                                        },
-                                        CircleShape,
-                                    ),
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                "${d.dayOfMonth}",
+                                style = WirdType.small.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                                color = if (s == AhdStatus.FULL) c.paper else c.muted,
                             )
+                            if (mood > 0) {
+                                Box(
+                                    Modifier
+                                        .size(4.dp)
+                                        .background(if (s == AhdStatus.FULL) c.paper else c.ink.copy(alpha = 1f - (mood - 1) * 0.3f), CircleShape),
+                                )
+                            }
                         }
                     }
                 }
