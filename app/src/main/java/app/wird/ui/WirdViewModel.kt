@@ -399,6 +399,9 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     override fun isgSettings(s: IsgSettings) {
         val old = _isg.value.settings
         saveIsg(_isg.value.copy(settings = s))
+        if (old.remind != s.remind || old.plan != s.plan) {
+            viewModelScope.launch { Reminders.schedule(getApplication(), repo.currentSettings()) }
+        }
         // هدف اليوم يتبع الهدف الجديد، والأيام السابقة تبقى بأهدافها
         if (old.goal != s.goal) {
             val key = todayKey()

@@ -286,14 +286,24 @@ fun isgNowLine(state: WirdState): String {
     val total = "${Istighfar.num(t.count)} من ${Istighfar.num(s.goal)}"
     if (t.met) return "$total · تمّ وردك"
     val slot = isgNextSlot(state) ?: return "$total · افتح المسبحة"
-    return "${Istighfar.SLOTS[slot]}: ${Istighfar.num(t.slots[slot])} من ${Istighfar.num(s.slots[slot])}"
+    val now = if (slot == isgSlotNow(state)) "الآن · " else ""
+    return "$now${Istighfar.SLOTS[slot]}: ${Istighfar.num(t.slots[slot])} من ${Istighfar.num(s.slots[slot])}"
 }
 
-/** أول جلسة لم تكتمل بعد، وإلا فالعدّاد الحر. */
+/** جلسة الوقت الحالي حسب مواقيت اليوم. */
+fun isgSlotNow(state: WirdState): Int = Istighfar.slotAt(state.now.hour * 60 + state.now.minute, state.times)
+
+/**
+ * الجلسة التي يفتحها العدّاد: جلسة الوقت الحالي إن لم تكتمل،
+ * وإلا أول جلسة فاتتك قبلها، وإلا التي بعدها، وإلا العدّاد الحر.
+ */
 fun isgNextSlot(state: WirdState): Int? {
     val s = state.isgSettings
     val t = state.isgToday
-    return s.slots.indices.firstOrNull { s.slots[it] > 0 && t.slots[it] < s.slots[it] }
+    fun open(i: Int) = s.slots[i] > 0 && t.slots[i] < s.slots[i]
+    val now = isgSlotNow(state)
+    if (open(now)) return now
+    return s.slots.indices.firstOrNull { open(it) }
 }
 
 internal fun shortNum(n: Int): String = when {

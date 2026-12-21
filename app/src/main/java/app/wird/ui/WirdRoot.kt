@@ -97,6 +97,9 @@ import app.wird.ui.screens.isgNextSlot
 import app.wird.ui.screens.ShieldScreen
 import app.wird.ui.screens.TodayScreen
 import app.wird.ui.screens.TraceScreen
+import app.wird.ui.screens.Onboarding
+import app.wird.ui.screens.OnboardPrefs
+import app.wird.ui.screens.shouldOnboard
 import app.wird.ui.theme.ThemeMode
 import app.wird.ui.theme.Wird
 import app.wird.ui.theme.WirdType
@@ -329,6 +332,14 @@ fun WirdContent(
             ) {
                 IsgOverlay(lastIsg, state, vm, onClose = { vm.isgFlush(); isg = null }, onOpen = { isg = it })
             }
+
+            // الترحيب: يُقرَّر مرة واحدة حين تجهز البيانات، ويبقى حتى ينتهي
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            var onboarding by remember { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(state.ready) {
+                if (state.ready && onboarding == null) onboarding = shouldOnboard(state, OnboardPrefs.done(ctx))
+            }
+            if (onboarding == true) Onboarding(state, vm) { onboarding = false }
 
             Toast(
                 message = toast,
