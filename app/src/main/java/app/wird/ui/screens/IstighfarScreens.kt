@@ -286,7 +286,7 @@ fun isgNowLine(state: WirdState): String {
     val total = "${Istighfar.num(t.count)} من ${Istighfar.num(s.goal)}"
     if (t.met) return "$total · تمّ وردك"
     val slot = isgNextSlot(state) ?: return "$total · افتح المسبحة"
-    return "جلسة ${Istighfar.SLOTS[slot]}: ${Istighfar.num(t.slots[slot])} من ${Istighfar.num(s.slots[slot])} · اليوم $total"
+    return "${Istighfar.SLOTS[slot]}: ${Istighfar.num(t.slots[slot])} من ${Istighfar.num(s.slots[slot])}"
 }
 
 /** أول جلسة لم تكتمل بعد، وإلا فالعدّاد الحر. */
