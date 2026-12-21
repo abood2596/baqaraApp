@@ -47,7 +47,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
     @Test
     fun capture() {
         val state = sampleState(blank = name == "empty").let {
-            if (name == "dhikr") it.copy(dhikr = mapOf(Fmt.key(it.today) to mapOf(Dhikr.ISTIGHFAR to 40, "t1" to 1))) else it
+            if (name == "dhikr" || name.startsWith("isg")) isgSample(it) else it
         }
         rule.setContent {
             WirdTheme(dark = dark) {
@@ -58,13 +58,19 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                     startTab = when (name) {
                         "khatma" -> Tab.KHATMA
                         "ledger", "trace" -> Tab.TRACE
-                        "dhikr" -> Tab.DHIKR
+                        "dhikr", "isg-counter", "isg-reports", "isg-log" -> Tab.DHIKR
                         "settings" -> Tab.SETTINGS
                         else -> Tab.TODAY
                     },
                     startLedger = name == "ledger",
                     startShield = name == "shield",
                     startSheet = name == "session",
+                    startIsg = when (name) {
+                        "isg-counter" -> "counter:0"
+                        "isg-reports" -> "reports"
+                        "isg-log" -> "log"
+                        else -> null
+                    },
                     glass = false,
                 )
             }
@@ -90,7 +96,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "dhikr", "ledger", "trace", "shield", "settings")
+            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
@@ -104,7 +110,7 @@ class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> =
-            listOf("today", "khatma", "dhikr", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
+            listOf("today", "khatma", "dhikr", "isg-reports", "isg-log", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
     }
 }
 
@@ -126,6 +132,13 @@ private object NoActions : WirdActions {
     override fun addDhikr(item: String, delta: Int) {}
     override fun setDhikr(item: String, count: Int) {}
     override fun setDhikrSettings(s: DhikrSettings) {}
+    override fun isgTap(slot: Int?, delta: Int) {}
+    override fun isgSetToday(count: Int) {}
+    override fun isgAddSeconds(seconds: Int) {}
+    override fun isgSettings(s: app.wird.domain.IsgSettings) {}
+    override fun isgNote(day: String, text: String) {}
+    override fun isgAddTest(t: app.wird.domain.SpeedTest) {}
+    override fun isgDeleteTest(index: Int) {}
 }
 
 /** بيانات تجريبية: يوم جمعة بعد العصر، مع أسبوعين من السجل. */
@@ -172,6 +185,35 @@ private fun sampleState(blank: Boolean): WirdState {
         snapshots = listOf(
             SnapshotInfo("auto-20261211-051500.json", SnapshotKind.DAILY, now.withHour(5).withMinute(15), 4096),
             SnapshotInfo("auto-20261210-213000.json", SnapshotKind.DAILY, now.minusDays(1).withHour(21).withMinute(30), 4000),
+        ),
+    )
+}
+
+/** أسبوعان من الاستغفار بنظام الـ 5,000، واليوم في منتصف ورده. */
+private fun isgSample(st: WirdState): WirdState {
+    val rows = mutableMapOf<String, Map<String, Int>>()
+    for (i in 13 downTo 1) {
+        val k = Fmt.key(st.today.minusDays(i.toLong()))
+        val n = listOf(5_000, 5_200, 3_100, 5_000, 0, 4_800, 5_000, 5_000, 5_300, 2_000, 5_000, 5_000, 5_100)[13 - i]
+        if (n > 0) rows[k] = mapOf(app.wird.domain.Istighfar.TOTAL to n, app.wird.domain.Istighfar.SECONDS to n * 60 / 59)
+    }
+    rows[Fmt.key(st.today)] = mapOf(
+        app.wird.domain.Istighfar.TOTAL to 2_150,
+        app.wird.domain.Istighfar.slotKey(0) to 1_000,
+        app.wird.domain.Istighfar.slotKey(1) to 500,
+        app.wird.domain.Istighfar.slotKey(2) to 650,
+        app.wird.domain.Istighfar.SECONDS to 2_200,
+        "t1" to 1,
+    )
+    return st.copy(
+        dhikr = rows,
+        isg = app.wird.domain.IsgData(
+            settings = app.wird.domain.IsgSettings(start = Fmt.key(st.today.minusDays(13))),
+            notes = mapOf(Fmt.key(st.today.minusDays(1)) to "اليوم كان هادئًا"),
+            tests = listOf(
+                app.wird.domain.SpeedTest("2026-12-10T15:00:00", 60, 63_260),
+                app.wird.domain.SpeedTest("2026-12-10T15:05:00", 62, 60_700),
+            ),
         ),
     )
 }

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">وِرد</string>
+    <string name="widget_title">استغفار اليوم</string>
+    <string name="widget_desc">ورد الاستغفار اليومي والإجمالي، ولمسة تفتح المسبحة</string>
 </resources>

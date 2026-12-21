@@ -2,6 +2,7 @@ package app.wird.data
 
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
+import app.wird.domain.IsgData
 import app.wird.domain.Mushaf
 import app.wird.domain.Prayer
 import kotlinx.serialization.Serializable
@@ -37,6 +38,8 @@ data class BackupApp(
     val reminders: Map<String, BackupReminder> = emptyMap(),
     /** الذكر والعهد: اليوم ثم البند ثم العدد. غيابه في نسخة قديمة يعني إبقاء الذكر الحالي. */
     val dhikr: Map<String, Map<String, Int>>? = null,
+    /** نظام الاستغفار: الإعدادات والملاحظات واختبارات السرعة. غيابه يعني إبقاء الحالي. */
+    val istighfar: IsgData? = null,
 )
 
 @Serializable
@@ -55,6 +58,8 @@ class Restored(
     val sessions: List<SessionEntity>,
     /** null: النسخة لا تحمل الذكر، فيبقى الذكر الحالي كما هو. */
     val dhikr: List<DhikrEntity>? = null,
+    /** null: النسخة لا تحمل نظام الاستغفار، فيبقى الحالي. */
+    val isg: IsgData? = null,
 )
 
 class BackupException(message: String) : Exception(message)
@@ -71,6 +76,7 @@ object Backup {
         days: List<DayEntity>,
         sessions: List<SessionEntity>,
         dhikr: List<DhikrEntity> = emptyList(),
+        isg: IsgData? = null,
     ): String {
         val byDay = sessions.groupBy { it.day }
         val keys = (days.map { it.key } + byDay.keys).toSortedSet()
@@ -109,6 +115,7 @@ object Backup {
                 dhikr = dhikr.filter { it.count > 0 }.groupBy { it.day }
                     .toSortedMap()
                     .mapValues { (_, l) -> l.associate { it.item to it.count } },
+                istighfar = isg,
             ),
         )
         return json.encodeToString(BackupFile.serializer(), file)
@@ -158,6 +165,6 @@ object Backup {
                     .map { (item, n) -> DhikrEntity(k, item.take(40), n.coerceAtMost(100_000)) }
             }
         }
-        return Restored(s, days, sessions, dhikr)
+        return Restored(s, days, sessions, dhikr, f.app?.istighfar?.let(IsgStore::clean))
     }
 }

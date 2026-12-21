@@ -2,6 +2,7 @@ package app.wird.data
 
 import android.content.Context
 import androidx.room.withTransaction
+import app.wird.domain.Istighfar
 import app.wird.domain.DayClock
 import app.wird.domain.DayTimes
 import app.wird.domain.Fmt
@@ -32,7 +33,11 @@ const val MAX_DHIKR = 100_000
 /** نتيجة التراجع: الجلسة المحذوفة، وهل بقيت الختمة كما هي لأن آخر صفحة عُدّلت يدويًا. */
 data class UndoResult(val session: SessionEntity, val khatmaKept: Boolean, val lastPage: Int)
 
-class WirdRepository private constructor(private val db: WirdDatabase, val snapshots: Snapshots) {
+class WirdRepository internal constructor(
+    private val db: WirdDatabase,
+    val snapshots: Snapshots,
+    private val context: Context,
+) {
     private val dao = db.dao()
 
     val settings: Flow<SettingsEntity> = dao.settingsFlow().map { it ?: SettingsEntity() }
@@ -52,6 +57,26 @@ class WirdRepository private constructor(private val db: WirdDatabase, val snaps
         if (n == 0) dao.deleteDhikr(day, item) else dao.saveDhikr(DhikrEntity(day, item, n))
         n
     }
+
+    /**
+     * استغفار واحد (أو تراجع بقيمة سالبة) في معاملة واحدة: يزيد العدد الكلي لليوم، وعدد الجلسة إن كانت،
+     * ويحفظ هدف اليوم كما هو الآن. لا ينزل أي عدد عن الصفر، ويعيد العدد الكلي الجديد.
+     */
+    suspend fun istighfar(day: String, slot: Int?, delta: Int, goal: Int): Int = db.withTransaction {
+        val total = ((dao.dhikr(day, Istighfar.TOTAL)?.count ?: 0) + delta).coerceIn(0, MAX_DHIKR)
+        if (total == 0) dao.deleteDhikr(day, Istighfar.TOTAL) else dao.saveDhikr(DhikrEntity(day, Istighfar.TOTAL, total))
+        if (slot != null) {
+            val k = Istighfar.slotKey(slot)
+            val n = ((dao.dhikr(day, k)?.count ?: 0) + delta).coerceIn(0, MAX_DHIKR)
+            if (n == 0) dao.deleteDhikr(day, k) else dao.saveDhikr(DhikrEntity(day, k, n))
+        }
+        if (goal > 0 && dao.dhikr(day, Istighfar.GOAL)?.count != goal) dao.saveDhikr(DhikrEntity(day, Istighfar.GOAL, goal))
+        total
+    }
+
+    suspend fun dhikrCount(day: String, item: String): Int = dao.dhikr(day, item)?.count ?: 0
+
+    suspend fun dhikrSum(item: String): Long = dao.dhikrSum(item)
 
     suspend fun currentSettings(): SettingsEntity = dao.settings() ?: SettingsEntity()
 
@@ -131,7 +156,7 @@ class WirdRepository private constructor(private val db: WirdDatabase, val snaps
     }
 
     /** قراءة الإعدادات والأيام والجلسات في معاملة واحدة، فتكون النسخة متسقة حتى لو حُفظت جلسة في اللحظة نفسها. */
-    suspend fun exportJson(): String = db.withTransaction { Backup.export(currentSettings(), dao.days(), dao.sessions(), dao.dhikrAll()) }
+    suspend fun exportJson(): String = db.withTransaction { Backup.export(currentSettings(), dao.days(), dao.sessions(), dao.dhikrAll(), IsgStore.load(context)) }
 
     /** يستبدل كل البيانات بنسخة احتياطية، بعد حفظ نسخة أمان من البيانات الحالية يمكن الرجوع إليها. */
     suspend fun importJson(text: String) {
@@ -139,6 +164,7 @@ class WirdRepository private constructor(private val db: WirdDatabase, val snaps
         val r = Backup.parse(text, currentSettings())
         safetySnapshot()
         dao.replaceAll(r.settings, r.days, r.sessions, r.dhikr)
+        r.isg?.let { IsgStore.save(context, it) }
     }
 
     /** يستعيد نسخة تلقائية محفوظة على الجهاز. */
@@ -165,7 +191,7 @@ class WirdRepository private constructor(private val db: WirdDatabase, val snaps
         @Volatile private var instance: WirdRepository? = null
 
         fun get(context: Context): WirdRepository = instance ?: synchronized(this) {
-            instance ?: WirdRepository(WirdDatabase.get(context), Snapshots(context.applicationContext.filesDir)).also { instance = it }
+            instance ?: WirdRepository(WirdDatabase.get(context), Snapshots(context.applicationContext.filesDir), context.applicationContext).also { instance = it }
         }
     }
 }

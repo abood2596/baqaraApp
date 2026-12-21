@@ -23,7 +23,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
-import app.wird.ui.components.OctagramMark
+import app.wird.ui.components.ShamsaMark
 import app.wird.ui.components.DockIcon
 import app.wird.ui.components.DockGlyph
 import androidx.compose.ui.graphics.Color
@@ -92,6 +92,9 @@ import app.wird.ui.screens.LedgerScreen
 import app.wird.ui.screens.Segments
 import app.wird.ui.screens.SessionSheet
 import app.wird.ui.screens.SettingsScreen
+import app.wird.ui.screens.IsgOverlay
+import app.wird.ui.screens.IsgRoute
+import app.wird.ui.screens.isgNextSlot
 import app.wird.ui.screens.ShieldScreen
 import app.wird.ui.screens.TodayScreen
 import app.wird.ui.screens.TraceScreen
@@ -124,10 +127,13 @@ private val BottomBarHeight = 90.dp // الشريط العائم + هامشه ا
 data class ScreenInsets(val top: androidx.compose.ui.unit.Dp, val bottom: androidx.compose.ui.unit.Dp)
 
 @Composable
-fun WirdRoot(vm: WirdViewModel) {
+fun WirdRoot(vm: WirdViewModel, open: String? = null, onOpened: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
-    WirdContent(state, vm.messages, vm, themeMode = themeMode, onThemeMode = vm::setThemeMode)
+    WirdContent(
+        state, vm.messages, vm, themeMode = themeMode, onThemeMode = vm::setThemeMode,
+        openIsg = open, onOpenedIsg = onOpened,
+    )
 }
 
 /** الواجهة كاملة لحالة معينة؛ منفصلة عن ViewModel لتسهيل المعاينة والاختبار. */
@@ -140,6 +146,10 @@ fun WirdContent(
     startLedger: Boolean = false,
     startShield: Boolean = false,
     startSheet: Boolean = false,
+    startIsg: String? = null,
+    /** صفحة من نظام الاستغفار طُلب فتحها من خارج التطبيق (الويدجت). */
+    openIsg: String? = null,
+    onOpenedIsg: () -> Unit = {},
     glass: Boolean = true,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeMode: (ThemeMode) -> Unit = {},
@@ -153,6 +163,17 @@ fun WirdContent(
     var traceSeg by rememberSaveable { mutableIntStateOf(if (startLedger) 1 else 0) }
     var shield by rememberSaveable { mutableStateOf(startShield) }
     var sheet by rememberSaveable { mutableStateOf(startSheet) }
+    var isg by rememberSaveable { mutableStateOf(startIsg) }
+    var lastIsg by remember { mutableStateOf(startIsg ?: IsgRoute.counter(null)) }
+    LaunchedEffect(openIsg, state.ready) {
+        if (openIsg != null && state.ready) {
+            tab = Tab.DHIKR
+            dhikrStart = 0
+            isg = if (openIsg == "next") IsgRoute.counter(isgNextSlot(state)) else openIsg
+            onOpenedIsg()
+        }
+    }
+    if (isg != null) lastIsg = isg!!
     var selectedWindow by rememberSaveable { mutableStateOf<Int?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastId by remember { mutableStateOf(0) }
@@ -232,7 +253,7 @@ fun WirdContent(
                             ),
                         )
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
-                        Tab.DHIKR -> DhikrScreen(state, insets, vm, startSegment = dhikrStart)
+                        Tab.DHIKR -> DhikrScreen(state, insets, vm, startSegment = dhikrStart, onIsg = { isg = it })
                         Tab.TRACE -> Box(Modifier.fillMaxSize()) {
                             // «الأثر» و«الحساب» في تبويب واحد، بينهما شريط تبديل ثابت أعلى الشاشة
                             val inner = insets.copy(top = insets.top + 60.dp)
@@ -305,6 +326,14 @@ fun WirdContent(
                 )
             }
 
+            AnimatedVisibility(
+                visible = isg != null,
+                enter = if (reduced) EnterTransition.None else fadeIn(motion(false, 260)) + slideInVertically(motion(false, 320)) { it / 12 },
+                exit = if (reduced) ExitTransition.None else fadeOut(motion(false, 200)),
+            ) {
+                IsgOverlay(lastIsg, state, vm, onClose = { isg = null }, onOpen = { isg = it })
+            }
+
             Toast(
                 message = toast,
                 modifier = Modifier
@@ -338,7 +367,7 @@ private fun TopBar(
                 .padding(start = Gutter, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OctagramMark(c.gold, size = 24.dp)
+            ShamsaMark(size = 26.dp)
             Spacer(Modifier.width(8.dp))
             Text(title, style = WirdType.logo, color = c.ink)
             Spacer(Modifier.weight(1f))
