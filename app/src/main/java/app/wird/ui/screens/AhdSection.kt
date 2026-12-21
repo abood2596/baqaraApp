@@ -59,21 +59,30 @@ class AhdActions(
     val toggleHabit: (Habit) -> Unit,
     val openDhikr: () -> Unit,
     val openSession: () -> Unit,
+    val hasHabit: (Habit) -> Boolean = { false },
 )
 
-/** «عهد اليوم»: بنود اليوم مقسومة على فترات الصلاة، الفترة الحالية مفتوحة والباقي مطوي. */
+/** اسم قصير للبند في سطر «ما بقي». */
+private fun AhdItem.shortTitle(): String =
+    (link as? AhdLink.OfHabit)?.habit?.short ?: title
+
+/**
+ * «وِرد اليوم»: منذ 1.8.0 قائمة واحدة تجمع عبادات الوِرد وبنود العهد، مقسومة على فترات الصلاة.
+ * الفترة الحالية مفتوحة والباقي مطوي، وكل عبادة تظهر مرة واحدة.
+ */
 @Composable
 fun AhdSection(state: WirdState, actions: AhdActions) {
     val c = Wird.colors
     val dhikr = state.dhikrToday
     val day = state.days[state.todayKey]
     val minimum = Ahd.minimumOn(dhikr)
-    val items = if (minimum) Ahd.MINIMUM else Ahd.ALL
+    val items = if (minimum) Ahd.MINIMUM else Ahd.plan(state.friday)
     val done = items.count { Ahd.done(it, day, dhikr) }
     val status = Ahd.status(day, dhikr)
+    val left = items.filterNot { Ahd.done(it, day, dhikr) }
 
-    var open by rememberFold("today_ahd")
-    FoldHeader("عهد اليوم", "$done من ${items.size}", open, onToggle = { open = !open })
+    var open by rememberFold("today_wird")
+    FoldHeader("وِرد اليوم", "$done من ${items.size}", open, onToggle = { open = !open })
     FoldBody(open) {
         Row(
             Modifier
@@ -83,7 +92,9 @@ fun AhdSection(state: WirdState, actions: AhdActions) {
         ) {
             Text(
                 when {
-                    status == AhdStatus.FULL -> Ahd.DONE_FULL
+                    left.isEmpty() && minimum -> Ahd.DONE_MIN
+                    left.isEmpty() -> "أتممتَ يومك كاملًا، تقبّل الله منك."
+                    status == AhdStatus.FULL -> "أتممتَ العهد، وبقي من وِردك: " + left.joinToString("، ") { it.shortTitle() }
                     status == AhdStatus.MIN -> Ahd.DONE_MIN
                     done == 0 && missedYesterday(state) -> Ahd.WELCOME_BACK
                     done == 0 -> Ahd.NOT_STARTED
@@ -162,7 +173,7 @@ private fun PeriodBlock(p: AhdPeriod, current: Boolean, state: WirdState, action
     val c = Wird.colors
     val dhikr = state.dhikrToday
     val day = state.days[state.todayKey]
-    val items = Ahd.PERIODS.getValue(p)
+    val items = Ahd.itemsOf(p, state.friday)
     val done = items.count { Ahd.done(it, day, dhikr) }
     var open by rememberSaveable(p, current) { mutableStateOf(current) }
     Spacer(Modifier.height(10.dp))
@@ -225,7 +236,11 @@ private fun AhdRow(item: AhdItem, done: Boolean, actions: AhdActions) {
                 .press(haptic = true, role = Role.Checkbox, label = item.title) {
                     when (link) {
                         AhdLink.Own -> actions.setDhikr(item.id, if (done) 0 else 1)
-                        is AhdLink.OfHabit -> actions.toggleHabit(link.habit)
+                        is AhdLink.OfHabit -> {
+                            // بند العشاء القديم في العهد يُمسح مع العبادة، فلا يبقى مؤشّرًا بعد إلغائه
+                            if (done && link.legacy != null) actions.setDhikr(link.legacy, 0)
+                            if (!done || actions.hasHabit(link.habit)) actions.toggleHabit(link.habit)
+                        }
                         AhdLink.Istighfar -> actions.openDhikr()
                         AhdLink.Reading -> actions.openSession()
                         AhdLink.Sayyid -> actions.setDhikr(Dhikr.SAYYID.id, if (done) 0 else 1)

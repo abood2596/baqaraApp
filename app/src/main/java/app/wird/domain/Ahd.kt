@@ -6,7 +6,8 @@ import java.time.LocalDate
 /** كيف يُحسب البند منجزًا: بتأشير خاص به، أو من عبادة يسجّلها وِرد أصلًا. */
 sealed interface AhdLink {
     data object Own : AhdLink
-    data class OfHabit(val habit: Habit) : AhdLink
+    /** يُحسب من عبادة «وِرد اليوم». [legacy] بند قديم من «عهد اليوم» يُحسب معها حتى لا يضيع أي يوم مضى. */
+    data class OfHabit(val habit: Habit, val legacy: String? = null) : AhdLink
     /** يُحسب حين يُسجَّل أي استغفار اليوم، ولمسه يفتح تبويب الذكر. */
     data object Istighfar : AhdLink
     /** يُحسب حين تُسجَّل قراءة للبقرة اليوم، ولمسه يفتح الجلسة. */
@@ -61,20 +62,27 @@ object Ahd {
 
     private val musa = Dhikr.DUAS.flatMap { it.duas }.first { it.id == "d_musa" }
 
+    private fun habit(h: Habit, title: String = h.title, hint: String? = h.hint, legacy: String? = null) =
+        AhdItem(h.key, title, hint, link = AhdLink.OfHabit(h, legacy))
+
     /*
-     * الفجر والضحى والملك في «وِرد اليوم» فوق، فلا نكررها هنا:
-     * كل عبادة تظهر في شاشة اليوم مرة واحدة.
+     * منذ 1.8.0 صار «وِرد اليوم» و«عهد اليوم» قائمة واحدة: كل عبادة مرة واحدة، في فترتها.
+     * عبادات «وِرد اليوم» الست تُحفظ كما كانت في جدول الأيام، وبنود العهد في جدول الذكر،
+     * فلا يتغيّر شيء من السجل القديم. «صلاة العشاء» كانت مكررة فصارت بندًا واحدًا يقرأ الاثنين.
      */
     val PERIODS: Map<AhdPeriod, List<AhdItem>> = mapOf(
         AhdPeriod.DAWN to listOf(
+            habit(Habit.FAJR),
             AhdItem("a_am", "أذكار الصباح", "ما تحفظه منها، ولو القليل"),
             AhdItem("sayyid", "سيد الاستغفار", "صباحًا", Dhikr.SAYYID.text, Dhikr.SAYYID.source, AhdLink.Sayyid),
-            AhdItem("istighfar", "الاستغفار", "يفتح تبويب الذكر", link = AhdLink.Istighfar),
+            AhdItem("istighfar", "الاستغفار", "يفتح المسبحة", link = AhdLink.Istighfar),
             AhdItem("a_musa", "دعاء موسى عليه السلام", musa.hint, musa.text, musa.source, quran = musa.quran),
             AhdItem("reading", "ورد البقرة", "يُحسب من جلسات القراءة", link = AhdLink.Reading),
         ),
         AhdPeriod.DAY to listOf(
+            habit(Habit.DUHA),
             AhdItem("a_dhuhr", "صلاة الظهر"),
+            habit(Habit.KAHF),
             AhdItem("a_sa3y", "خطوة سعي اليوم", "شيء نافع عملته لرزقك أو أهلك اليوم"),
         ),
         AhdPeriod.EVENING to listOf(
@@ -84,7 +92,7 @@ object Ahd {
             AhdItem("a_sayyid_pm", "سيد الاستغفار", "مساءً", Dhikr.SAYYID.text, Dhikr.SAYYID.source),
         ),
         AhdPeriod.NIGHT to listOf(
-            AhdItem("a_isha", "صلاة العشاء"),
+            habit(Habit.ISHA, "صلاة العشاء", "في جماعة إن تيسّر", legacy = "a_isha"),
             AhdItem(
                 "a_kursi", "آية الكرسي", "عند النوم",
                 "«إذا أويتَ إلى فراشك فاقرأ آية الكرسي، لن يزال عليك من الله حافظ، ولا يقربك شيطان حتى تصبح»",
@@ -102,7 +110,23 @@ object Ahd {
                 "البخاري 3113، مسلم 2727",
             ),
             AhdItem("a_sleep", "دعاء النوم", null, "باسمك اللهم أموت وأحيا", "صحيح البخاري 6324"),
+            habit(Habit.MULK),
+            habit(Habit.QIYAM),
         ),
+    )
+
+    /** بنود اليوم في فترة: الكهف يوم الجمعة فقط. */
+    fun itemsOf(p: AhdPeriod, friday: Boolean): List<AhdItem> =
+        PERIODS.getValue(p).filter { friday || (it.link as? AhdLink.OfHabit)?.habit != Habit.KAHF }
+
+    /** القائمة الموحدة كاملة لليوم. */
+    fun plan(friday: Boolean): List<AhdItem> = AhdPeriod.entries.flatMap { itemsOf(it, friday) }
+
+    /** بنود «العهد» الأصلية (قبل الدمج): عليها يُحسب «العهد كاملًا» والسلسلة، فلا تتغيّر أيامك الماضية. */
+    private val CORE_IDS = setOf(
+        "a_am", "sayyid", "istighfar", "a_musa", "reading", "a_dhuhr", "a_sa3y",
+        "a_asr", "a_maghrib", "a_pm", "a_sayyid_pm",
+        Habit.ISHA.key, "a_kursi", "a_baqara_end", "a_qul", "a_tasbih", "a_sleep",
     )
 
     /** بنود الحد الأدنى الأربعة. */
@@ -113,11 +137,11 @@ object Ahd {
         AhdItem("m_dua", "دعاء من قلبك"),
     )
 
-    val ALL: List<AhdItem> = PERIODS.values.flatten()
+    val ALL: List<AhdItem> = PERIODS.values.flatten().filter { it.id in CORE_IDS }
 
     fun done(item: AhdItem, day: DayEntity?, dhikr: Map<String, Int>): Boolean = when (val l = item.link) {
         AhdLink.Own -> (dhikr[item.id] ?: 0) > 0
-        is AhdLink.OfHabit -> day?.has(l.habit) == true
+        is AhdLink.OfHabit -> day?.has(l.habit) == true || (l.legacy != null && (dhikr[l.legacy] ?: 0) > 0)
         AhdLink.Istighfar -> (dhikr[Dhikr.ISTIGHFAR] ?: 0) > 0
         AhdLink.Reading -> (day?.baqara ?: 0) > 0
         AhdLink.Sayyid -> (dhikr[Dhikr.SAYYID.id] ?: 0) > 0

@@ -255,6 +255,7 @@ fun WirdContent(
                                 toggleHabit = vm::toggleHabit,
                                 openDhikr = { tab = Tab.DHIKR },
                                 openSession = { sheet = true },
+                                hasHabit = { state.day.has(it) },
                             ),
                         )
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
