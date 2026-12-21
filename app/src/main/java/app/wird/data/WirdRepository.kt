@@ -74,6 +74,15 @@ class WirdRepository internal constructor(
         total
     }
 
+    /** يكتب أعداد الاستغفار المتراكمة في الذاكرة دفعة واحدة (قيم نهائية لا فروق). */
+    suspend fun saveIstighfar(day: String, values: Map<String, Int>, goal: Int) = db.withTransaction {
+        values.forEach { (item, n) ->
+            val v = n.coerceIn(0, MAX_DHIKR)
+            if (v == 0) dao.deleteDhikr(day, item) else dao.saveDhikr(DhikrEntity(day, item, v))
+        }
+        if (goal > 0 && dao.dhikr(day, Istighfar.GOAL)?.count != goal) dao.saveDhikr(DhikrEntity(day, Istighfar.GOAL, goal))
+    }
+
     suspend fun dhikrCount(day: String, item: String): Int = dao.dhikr(day, item)?.count ?: 0
 
     suspend fun dhikrSum(item: String): Long = dao.dhikrSum(item)
