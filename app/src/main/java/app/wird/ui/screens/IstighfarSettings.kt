@@ -143,6 +143,25 @@ internal fun SettingsPage(state: WirdState, vm: WirdActions, onClose: () -> Unit
         }
         Note("العدّاد لصيغة واحدة تختارها. الصيغ الأخرى في تبويب الذكر لها عدّها الخاص ولا تُخلط بهذا العدّاد.")
 
+        SectionHeader("التذكير")
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val askNotify = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            vm.isgSettings(state.isgSettings.copy(remind = true))
+            if (!granted) vm.toast("فعّل الإشعارات للتطبيق من إعدادات الجهاز حتى يصلك التذكير")
+        }
+        ToggleRow("ذكّرني بكل جلسة لم تكتمل", s.remind) { on ->
+            if (on && !app.wird.notify.Reminders.canNotify(ctx) &&
+                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+            ) {
+                askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                vm.isgSettings(s.copy(remind = on))
+            }
+        }
+        Note("بعد بداية وقت الجلسة بعشر دقائق، من مواقيت صلاتك، وفقط إن لم تكملها. تذكير واحد في كل مرة.")
+
         SectionHeader("اللمس")
         ToggleRow("اهتزاز خفيف مع كل استغفار", s.haptic) { vm.isgSettings(s.copy(haptic = it)) }
         ToggleRow("صوت لمسة خفيف", s.sound) { vm.isgSettings(s.copy(sound = it)) }

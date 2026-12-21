@@ -19,6 +19,8 @@ data class IsgSettings(
     val plan: List<Int> = Istighfar.DEFAULT_PLAN,
     val haptic: Boolean = true,
     val sound: Boolean = false,
+    /** تذكير بالجلسة عند بداية وقتها، إن لم تكتمل. مطفأ حتى تفعّله. */
+    val remind: Boolean = false,
 ) {
     /** توزيع الجلسات السبع بعد التحقق: سبعة أعداد غير سالبة. */
     val slots: List<Int>
@@ -210,6 +212,20 @@ object Istighfar {
     fun minutesFor(count: Int, rate: Double?): Int? = rate?.takeIf { it > 0 }?.let { (count / it).roundToInt() }
 
     /** يوزّع هدفًا جديدًا على الجلسات بنسب التوزيع الحالي (أو الافتراضي)، مقرّبًا لأقرب 50. */
+    /**
+     * بداية كل جلسة من الجلسات السبع بالدقائق، من مواقيت اليوم:
+     * الفجر، الضحى (بعد الشروق بربع ساعة)، الظهر، العصر، المغرب، العشاء، وقبل النوم.
+     */
+    fun slotStarts(t: DayTimes): List<Int> = listOf(
+        t.fajr, t.sunrise + 15, t.dhuhr, t.asr, t.maghrib, t.isha, maxOf(t.isha + 90, 21 * 60 + 30),
+    )
+
+    /** الجلسة التي يقع فيها هذا الوقت. ما بعد منتصف الليل وقبل الفجر يتبع «قبل النوم». */
+    fun slotAt(minute: Int, t: DayTimes): Int {
+        val i = slotStarts(t).indexOfLast { minute >= it }
+        return if (i < 0) SLOTS.lastIndex else i
+    }
+
     fun scalePlan(plan: List<Int>, goal: Int): List<Int> {
         val base = if (plan.sum() > 0) plan else DEFAULT_PLAN
         val sum = base.sum().toDouble()

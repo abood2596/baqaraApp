@@ -107,6 +107,8 @@ object Reminders {
                 am.setWindow(AlarmManager.RTC_WAKEUP, at, 10 * 60_000L, pi)
             }
         }
+        // تذكير جلسات الاستغفار وتحديث الويدجت عند الفجر
+        runCatching { IsgReminders.schedule(context, s) }
     }
 
     fun canExact(context: Context): Boolean =
