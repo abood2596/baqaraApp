@@ -42,8 +42,8 @@ object FoldPrefs {
     private const val FILE = "wird_ui"
     private fun key(id: String) = "fold_$id"
 
-    fun isOpen(context: Context, id: String): Boolean =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(key(id), true)
+    fun isOpen(context: Context, id: String, default: Boolean = true): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(key(id), default)
 
     fun save(context: Context, id: String, open: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(key(id), open).apply()
@@ -52,9 +52,9 @@ object FoldPrefs {
 
 /** حالة قسم قابل للطي، مفتوح افتراضيًا ومحفوظ بين المرات. */
 @Composable
-fun rememberFold(id: String): MutableState<Boolean> {
+fun rememberFold(id: String, default: Boolean = true): MutableState<Boolean> {
     val ctx = LocalContext.current
-    val state = remember(id) { mutableStateOf(FoldPrefs.isOpen(ctx, id)) }
+    val state = remember(id) { mutableStateOf(FoldPrefs.isOpen(ctx, id, default)) }
     return remember(id) {
         object : MutableState<Boolean> by state {
             override var value: Boolean

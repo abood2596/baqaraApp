@@ -8,6 +8,7 @@ import app.wird.domain.AhdStatus
 import app.wird.domain.DayTimes
 import app.wird.domain.Dhikr
 import app.wird.domain.Fmt
+import app.wird.domain.Habit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +18,7 @@ class AhdTest {
     private val today = LocalDate.of(2026, 12, 16)
 
     private fun fullDay(key: String): Pair<DayEntity, Map<String, Int>> {
-        val day = DayEntity(key, baqara = 1, fajr = true, duha = true, mulk = true)
+        val day = DayEntity(key, baqara = 1, fajr = true, duha = true, mulk = true, isha = true)
         val own = Ahd.ALL.filter { it.link == AhdLink.Own }.associate { it.id to 1 }
         return day to own + mapOf(Dhikr.ISTIGHFAR to 100, Dhikr.SAYYID.id to 1)
     }
@@ -47,9 +48,36 @@ class AhdTest {
     }
 
     @Test
-    fun noHabitShownTwice() {
-        // عبادات «وِرد اليوم» لا تتكرر داخل «عهد اليوم»
-        assertTrue(Ahd.ALL.none { it.link is AhdLink.OfHabit })
+    fun oneListNoDuplicates() {
+        // منذ 1.8.0: «وِرد اليوم» و«عهد اليوم» قائمة واحدة، كل عبادة فيها مرة واحدة
+        val friday = Ahd.plan(friday = true)
+        assertEquals(friday.size, friday.map { it.id }.distinct().size)
+        assertEquals(friday.size, friday.map { it.title + (it.hint ?: "") }.distinct().size)
+        Habit.entries.forEach { h ->
+            assertEquals(1, friday.count { (it.link as? AhdLink.OfHabit)?.habit == h })
+        }
+        assertTrue(friday.none { it.id == "a_isha" })
+        val other = Ahd.plan(friday = false)
+        assertTrue(other.none { (it.link as? AhdLink.OfHabit)?.habit == Habit.KAHF })
+        assertEquals(friday.size - 1, other.size)
+    }
+
+    @Test
+    fun oldIshaTickStillCounts() {
+        // يوم قديم أُشّر فيه «صلاة العشاء» في العهد يبقى «عهدًا كاملًا» بعد الدمج
+        val k = Fmt.key(today)
+        val (d, m) = fullDay(k)
+        val old = d.copy(isha = false)
+        assertEquals(AhdStatus.STARTED, Ahd.status(old, m))
+        assertEquals(AhdStatus.FULL, Ahd.status(old, m + ("a_isha" to 1)))
+    }
+
+    @Test
+    fun coreUnchangedByMerge() {
+        // العهد الكامل يُحسب على بنوده السبعة عشر كما كان، فلا تتغيّر سلاسل الأيام الماضية
+        assertEquals(17, Ahd.ALL.size)
+        val (d, m) = fullDay(Fmt.key(today))
+        assertEquals(AhdStatus.FULL, Ahd.status(d.copy(fajr = false, duha = false, mulk = false), m))
     }
 
     @Test

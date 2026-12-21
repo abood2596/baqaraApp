@@ -270,13 +270,23 @@ fun IstighfarTodayCard(state: WirdState, onOpen: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text("ورد الاستغفار", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = VELLUM)
             Text(
-                "${Istighfar.num(t.count)} من ${Istighfar.num(s.goal)}" + if (t.met) " · تمّ وردك" else " · افتح المسبحة",
+                isgNowLine(state),
                 style = WirdType.small,
                 color = Color(0xFFCFC6AE),
             )
         }
         Text("←", style = WirdType.value, color = Color(0xFFFF7A3D))
     }
+}
+
+/** سطر الجلسة الحالية في بطاقة اليوم: أين أنت الآن من وردك. */
+fun isgNowLine(state: WirdState): String {
+    val s = state.isgSettings
+    val t = state.isgToday
+    val total = "${Istighfar.num(t.count)} من ${Istighfar.num(s.goal)}"
+    if (t.met) return "$total · تمّ وردك"
+    val slot = isgNextSlot(state) ?: return "$total · افتح المسبحة"
+    return "${Istighfar.SLOTS[slot]}: ${Istighfar.num(t.slots[slot])} من ${Istighfar.num(s.slots[slot])}"
 }
 
 /** أول جلسة لم تكتمل بعد، وإلا فالعدّاد الحر. */
