@@ -242,6 +242,17 @@ object Istighfar {
         return listOf(hp, mp).filter { it.isNotEmpty() }.joinToString(" و").ifEmpty { "0 دقيقة" }
     }
 
+    /** مدة مختصرة للأرقام الكبيرة: «37 د»، «1 س 25 د». */
+    fun durationShort(seconds: Int): String {
+        val m = (seconds + 30) / 60
+        return when {
+            seconds <= 0 -> "—"
+            m < 60 -> "$m د"
+            m % 60 == 0 -> "${m / 60} س"
+            else -> "${m / 60} س ${m % 60} د"
+        }
+    }
+
     /** ساعة إيقاف: 01:00.70 */
     fun stopwatch(millis: Long): String {
         val cs = (millis / 10) % 100

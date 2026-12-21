@@ -245,6 +245,11 @@ fun WirdContent(
                             onPastDays = { traceSeg = 0; tab = Tab.TRACE },
                             onOpenLedger = { traceSeg = 1; tab = Tab.TRACE },
                             onQuickBaqara = { vm.saveSession(activeWindow, true, state.last) },
+                            onIstighfar = {
+                                tab = Tab.DHIKR
+                                dhikrStart = 0
+                                isg = IsgRoute.counter(isgNextSlot(state))
+                            },
                             ahd = AhdActions(
                                 setDhikr = vm::setDhikr,
                                 toggleHabit = vm::toggleHabit,

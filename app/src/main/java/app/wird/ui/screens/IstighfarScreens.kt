@@ -2,7 +2,15 @@ package app.wird.ui.screens
 
 import android.view.SoundEffectConstants
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -137,7 +145,7 @@ fun IstighfarHome(state: WirdState, onOpen: (String) -> Unit) {
                 )
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Shamsa(size = 132.dp, progress = pct, plate = true) {
+                    Shamsa(size = 132.dp, progress = pct, plate = true, plateRadius = 46f) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 "${(pct * 100).toInt().coerceAtMost(999)}٪",
@@ -233,6 +241,36 @@ fun IstighfarHome(state: WirdState, onOpen: (String) -> Unit) {
     }
     Spacer(Modifier.height(10.dp))
     Note(Istighfar.PRINCIPLE)
+}
+
+/** بطاقة الاستغفار في شاشة اليوم: الشمسة بتقدّم الورد، ولمسة تفتح المسبحة. */
+@Composable
+fun IstighfarTodayCard(state: WirdState, onOpen: () -> Unit) {
+    val c = Wird.colors
+    val s = state.isgSettings
+    val t = state.isgToday
+    val pct = if (s.goal > 0) t.count.toFloat() / s.goal else 0f
+    Row(
+        Modifier
+            .padding(horizontal = Gutter)
+            .fillMaxWidth()
+            .background(if (c.isDark) c.night else INK_FIELD)
+            .press(haptic = true, label = "الاستغفار: ${t.count} من ${s.goal}. افتح المسبحة", onClick = onOpen)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Shamsa(size = 64.dp, progress = pct)
+        Column(Modifier.weight(1f)) {
+            Text("ورد الاستغفار", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = VELLUM)
+            Text(
+                "${Istighfar.num(t.count)} من ${Istighfar.num(s.goal)}" + if (t.met) " · تمّ وردك" else " · افتح المسبحة",
+                style = WirdType.small,
+                color = Color(0xFFCFC6AE),
+            )
+        }
+        Text("←", style = WirdType.value, color = Color(0xFFFF7A3D))
+    }
 }
 
 /** أول جلسة لم تكتمل بعد، وإلا فالعدّاد الحر. */
@@ -432,6 +470,21 @@ private fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose: 
         if (s.sound) view.playSoundEffect(SoundEffectConstants.CLICK)
     }
 
+    // الزخرفة تدور قليلًا مع كل استغفار، كحبّات السبحة
+    val reduced = Wird.reducedMotion
+    val turn by animateFloatAsState(
+        if (reduced) 0f else (big % 240) * 1.5f,
+        spring(dampingRatio = 0.8f, stiffness = 260f),
+        label = "turn",
+    )
+    // لحظة إتمام الورد: تظهر مرة حين يُبلغ الهدف والعدّاد مفتوح
+    var celebrate by remember { mutableStateOf(false) }
+    var seen by remember { mutableIntStateOf(today.count) }
+    LaunchedEffect(today.count) {
+        if (seen < s.goal && today.count >= s.goal) celebrate = true
+        seen = today.count
+    }
+
     val title = slot?.let { Istighfar.SLOTS.getOrNull(it) } ?: "العدّاد الحر"
     val doneDay = today.count >= s.goal
     Box(
@@ -478,20 +531,22 @@ private fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose: 
                 )
                 Spacer(Modifier.height(18.dp))
                 Shamsa(
-                    size = 300.dp,
+                    size = 310.dp,
                     progress = if (bigTarget > 0) big.toFloat() / bigTarget else 0f,
                     plate = true,
+                    plateRadius = 52f,
+                    rotation = turn,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             Istighfar.num(big),
-                            style = WirdType.stat.copy(fontSize = if (big >= 10_000) 30.sp else 38.sp, lineHeight = 42.sp).fixedScale(),
+                            style = WirdType.stat.copy(fontSize = if (big >= 10_000) 38.sp else 46.sp, lineHeight = 50.sp).fixedScale(),
                             color = INK_FIELD,
                             maxLines = 1,
                         )
                         Text(
                             "من ${Istighfar.num(bigTarget)}",
-                            style = WirdType.small.copy(fontSize = 11.sp).fixedScale(),
+                            style = WirdType.small.copy(fontSize = 12.sp).fixedScale(),
                             color = Color(0xFF5E5B4C),
                         )
                     }
@@ -525,6 +580,13 @@ private fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose: 
             }
         }
     }
+    AnimatedVisibility(
+        visible = celebrate,
+        enter = fadeIn(tween(if (reduced) 0 else 420)),
+        exit = fadeOut(tween(if (reduced) 0 else 260)),
+    ) {
+        DayDone(today.count, reduced) { celebrate = false }
+    }
     if (editing) {
         NumberDialog(
             title = "عدد استغفار اليوم",
@@ -535,6 +597,72 @@ private fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose: 
         ) {
             vm.isgSetToday(it)
             editing = false
+        }
+    }
+}
+
+/** لحظة هادئة: الشمسة تتذهّب وتستقر، ثم «تمّ وردك اليوم». */
+@Composable
+private fun DayDone(count: Int, reduced: Boolean, onDismiss: () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val grow by animateFloatAsState(if (shown || reduced) 1f else 0.55f, tween(if (reduced) 0 else 900), label = "grow")
+    val spin by animateFloatAsState(if (shown || reduced) 0f else -45f, tween(if (reduced) 0 else 1100), label = "spin")
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(Unit) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(INK_FIELD.copy(alpha = 0.97f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(Color(0xFFE8C77A).copy(alpha = 0.28f), Color.Transparent),
+                    center = center,
+                    radius = size.minDimension * 0.6f,
+                ),
+                radius = size.minDimension * 0.6f,
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 32.dp)) {
+            Box(Modifier.graphicsLayer { scaleX = grow; scaleY = grow }) {
+                Shamsa(size = 240.dp, rotation = spin)
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("تمّ وردك اليوم", style = WirdType.section.copy(fontSize = 34.sp, lineHeight = 44.sp), color = VELLUM)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "${Istighfar.num(count)} استغفار. يمكنك المتابعة، وكل زيادة تُسجَّل.",
+                style = WirdType.body,
+                color = Color(0xFFCFC6AE),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "﴿${Istighfar.AYAH}﴾",
+                style = WirdType.quran.copy(fontSize = 21.sp, lineHeight = 38.sp),
+                color = Color(0xFFE8C77A),
+                textAlign = TextAlign.Center,
+            )
+            Text(Istighfar.AYAH_SOURCE, style = WirdType.small, color = Color(0xFF9C957F))
+            Spacer(Modifier.height(26.dp))
+            Box(
+                Modifier
+                    .heightIn(min = 52.dp)
+                    .background(VELLUM)
+                    .press(haptic = true, label = "الحمد لله", onClick = onDismiss)
+                    .padding(horizontal = 36.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("الحمد لله", style = WirdType.body.copy(fontWeight = FontWeight.Bold), color = INK_FIELD)
+            }
         }
     }
 }
@@ -634,12 +762,11 @@ private fun SpeedPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
             Note("لم تجرِ اختبارًا بعد. جرّب دقيقة واحدة بلفظ واضح، وكرّرها في أوقات مختلفة.")
         } else {
             val mins = Istighfar.minutesFor(state.isgSettings.goal, rate) ?: 0
-            StatsRow(
-                listOf(
-                    Stat("%.1f".format(java.util.Locale.US, rate), "استغفار في الدقيقة"),
-                    Stat(Istighfar.durationMinutes(mins), "تقدير ورد ${Istighfar.num(state.isgSettings.goal)}"),
+            IsgStats(
+            listOf(
+                    "%.1f".format(java.util.Locale.US, rate) to "استغفار في الدقيقة",
+                    Istighfar.durationShort(mins * 60) to "تقدير ورد ${Istighfar.num(state.isgSettings.goal)}",
                 ),
-                topRule = false,
             )
             Note("المتوسط موزون من كل الاختبارات. التقدير حسابي، والتعب والراحة يزيدان المدة.")
             Spacer(Modifier.height(6.dp))
@@ -797,43 +924,39 @@ private fun ReportsPage(state: WirdState, onClose: () -> Unit) {
 
     Page("التقارير", onClose) {
         SectionHeader("اليوم")
-        StatsRow(
+        IsgStats(
             listOf(
-                Stat(Istighfar.num(state.isgToday.count), "من ${Istighfar.num(s.goal)}"),
-                Stat("${if (s.goal > 0) state.isgToday.count * 100 / s.goal else 0}٪", "من الهدف"),
-                Stat(Istighfar.duration(state.isgToday.seconds), "الوقت"),
+                Istighfar.num(state.isgToday.count) to "من ${Istighfar.num(s.goal)}",
+                "${if (s.goal > 0) state.isgToday.count * 100 / s.goal else 0}٪" to "من الهدف",
+                Istighfar.durationShort(state.isgToday.seconds) to "الوقت",
             ),
-            topRule = false,
         )
         SectionHeader("الأسبوع")
-        StatsRow(
+        IsgStats(
             listOf(
-                Stat("${week.metDays} من 7", "أيام اكتمل فيها الورد"),
-                Stat(Istighfar.num(week.total), "استغفار"),
-                Stat(Istighfar.num(week.avgDaily), "متوسط اليوم"),
+                "${week.metDays}/7" to "أيام اكتمل فيها الورد",
+                Istighfar.num(week.total) to "استغفار",
+                Istighfar.num(week.avgDaily) to "متوسط اليوم",
             ),
-            topRule = false,
         )
         WeekDots(all, today)
         SectionHeader("آخر 14 يومًا", "الخط: هدفك")
         DailyBars(all, today, s.goal)
         SectionHeader("الشهر")
-        StatsRow(
+        IsgStats(
             listOf(
-                Stat("${month.metPercent}٪", "أيام الهدف من 30"),
-                Stat(Istighfar.num(month.total), "استغفار"),
-                Stat(if (month.avgSeconds > 0) Istighfar.duration(month.avgSeconds) else "—", "متوسط الوقت"),
+                "${month.metPercent}٪" to "أيام الهدف من 30",
+                Istighfar.num(month.total) to "استغفار",
+                Istighfar.durationShort(month.avgSeconds) to "متوسط الوقت",
             ),
-            topRule = false,
         )
         SectionHeader("منذ البداية")
-        StatsRow(
+        IsgStats(
             listOf(
-                Stat(Istighfar.num(state.isgTotal), "الإجمالي"),
-                Stat("${Istighfar.streak(met, today)}", "أيام متتالية الآن"),
-                Stat("${Istighfar.longest(met)}", "أطول مواظبة"),
+                Istighfar.num(state.isgTotal) to "الإجمالي",
+                "${Istighfar.streak(met, today)}" to "أيام متتالية الآن",
+                "${Istighfar.longest(met)}" to "أطول مواظبة",
             ),
-            topRule = false,
         )
         CumulativeLine(all, s.target)
 
@@ -849,21 +972,19 @@ private fun ReportsPage(state: WirdState, onClose: () -> Unit) {
                         if (ph == 1) "المرحلة الأولى: تأسيس العادة" else "المرحلة الثانية: تثبيت العادة",
                         if (finished) "اكتملت" else "حتى الآن",
                     )
-                    StatsRow(
-                        listOf(
-                            Stat(Istighfar.num(r.total), "استغفار"),
-                            Stat("${r.metDays}", "أيام اكتمل فيها الورد"),
-                            Stat(Istighfar.num(r.avgDaily), "متوسط اليوم"),
+                    IsgStats(
+            listOf(
+                            Istighfar.num(r.total) to "استغفار",
+                            "${r.metDays}" to "أيام اكتمل فيها الورد",
+                            Istighfar.num(r.avgDaily) to "متوسط اليوم",
                         ),
-                        topRule = false,
                     )
-                    StatsRow(
-                        listOf(
-                            Stat("${r.longest}", "أطول مواظبة"),
-                            Stat(if (r.avgSeconds > 0) Istighfar.duration(r.avgSeconds) else "—", "متوسط الوقت"),
-                            Stat(Istighfar.rate(state.isg.tests)?.let { "%.1f".format(java.util.Locale.US, it) } ?: "—", "السرعة/دقيقة"),
+                    IsgStats(
+            listOf(
+                            "${r.longest}" to "أطول مواظبة",
+                            Istighfar.durationShort(r.avgSeconds) to "متوسط الوقت",
+                            (Istighfar.rate(state.isg.tests)?.let { "%.1f".format(java.util.Locale.US, it) } ?: "—") to "السرعة/دقيقة",
                         ),
-                        topRule = false,
                     )
                 }
             }
@@ -976,6 +1097,16 @@ private fun CumulativeLine(all: List<IsgDay>, target: Int) {
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             drawLine(c.line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            val fill = Path().apply {
+                addPath(path)
+                lineTo(0f, size.height)
+                lineTo(size.width, size.height)
+                close()
+            }
+            drawPath(
+                fill,
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.accent.copy(alpha = 0.22f), Color.Transparent)),
+            )
             drawPath(path, c.accent, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
         }
         Spacer(Modifier.height(6.dp))
@@ -985,6 +1116,33 @@ private fun CumulativeLine(all: List<IsgDay>, target: Int) {
             color = c.muted,
         )
     }
+}
+
+/** صف أرقام مختصر يتسع لأعداد طويلة دون قصّ. */
+@Composable
+private fun IsgStats(items: List<Pair<String, String>>) {
+    val c = Wird.colors
+    Row(
+        Modifier
+            .padding(horizontal = Gutter)
+            .fillMaxWidth()
+            .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+    ) {
+        items.forEachIndexed { i, (v, l) ->
+            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(top = 14.dp, bottom = 12.dp)
+                    .padding(start = if (i > 0) 12.dp else 0.dp, end = 6.dp),
+            ) {
+                Text(v, style = WirdType.statSmall.copy(fontSize = 24.sp, lineHeight = 28.sp).fixedScale(), color = c.ink, maxLines = 1)
+                Spacer(Modifier.height(4.dp))
+                Text(l, style = WirdType.small, color = c.muted)
+            }
+        }
+    }
+    Hairline(Modifier.padding(horizontal = Gutter))
 }
 
 /* ───────────────────────── الإعدادات ───────────────────────── */

@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -94,7 +95,7 @@ private inline fun DrawScope.around(n: Int, offset: Float = 0f, block: DrawScope
 }
 
 /** الشمسة المذهّبة بطبقاتها، مرسومة في مربع منطقي من -100 إلى 100. */
-fun DrawScope.drawShamsa(p: ShamsaPalette, ornate: Boolean, plate: Boolean) {
+fun DrawScope.drawShamsa(p: ShamsaPalette, ornate: Boolean, plate: Boolean, plateRadius: Float = 28f) {
     if (p.field.alpha == 0f) {
         // شمسة لم تُبلغ: خطوط خافتة فقط
         val line = Stroke(2.2f)
@@ -110,7 +111,7 @@ fun DrawScope.drawShamsa(p: ShamsaPalette, ornate: Boolean, plate: Boolean) {
         drawCircle(p.field, 66f, Offset.Zero)
         around(16) { drawPath(PETAL_SIMPLE, p.gold) }
         if (plate) {
-            drawCircle(p.plate, 30f, Offset.Zero)
+            drawCircle(p.plate, maxOf(plateRadius, 30f), Offset.Zero)
         } else {
             drawCircle(p.gold, 15f, Offset.Zero)
             drawCircle(p.vermilion, 6.5f, Offset.Zero)
@@ -157,8 +158,15 @@ fun DrawScope.drawShamsa(p: ShamsaPalette, ornate: Boolean, plate: Boolean) {
     drawCircle(p.goldLine, 34f, Offset.Zero, style = Stroke(1.6f))
     drawCircle(p.goldLine, 30.5f, Offset.Zero, style = Stroke(0.6f))
     if (plate) {
-        drawCircle(p.plate, 28f, Offset.Zero)
-        drawCircle(p.goldLine, 25f, Offset.Zero, style = Stroke(0.6f))
+        // صحن الورق في القلب، وكلما كبر غطّى أصول البتلات فبقيت رؤوسها تاجًا حوله
+        val r = plateRadius
+        if (r > 30f) {
+            drawCircle(p.field, r + 5f, Offset.Zero)
+            for (i in 0 until 32) drawCircle(p.goldLine, 0.9f, pt(r + 2.6f, i * 11.25f))
+        }
+        drawCircle(p.plate, r, Offset.Zero)
+        drawCircle(p.goldLine, r, Offset.Zero, style = Stroke(1.4f))
+        drawCircle(p.goldLine, r - 3f, Offset.Zero, style = Stroke(0.6f))
         return
     }
     around(8) { drawPath(LOBE, p.goldLine, style = Stroke(1.2f)) }
@@ -177,6 +185,9 @@ fun Shamsa(
     size: Dp = 120.dp,
     progress: Float? = null,
     plate: Boolean = false,
+    plateRadius: Float = 28f,
+    /** تدوير الزخرفة وحدها، لا ما في القلب. */
+    rotation: Float = 0f,
     muted: Boolean = false,
     ornate: Boolean = size >= 40.dp,
     content: @Composable BoxScope.() -> Unit = {},
@@ -194,18 +205,22 @@ fun Shamsa(
                     translate(this.size.width / 2f, this.size.height / 2f) {
                         scale(half / extent, half / extent, pivot = Offset.Zero) {
                             if (progress != null) {
-                                drawCircle(pal.goldLine.copy(alpha = 0.3f), 110f, Offset.Zero, style = Stroke(2f))
+                                drawCircle(pal.goldLine.copy(alpha = 0.3f), 110f, Offset.Zero, style = Stroke(1.6f))
                                 val sweep = 360f * progress.coerceIn(0f, 1f)
                                 if (sweep > 0f) {
                                     drawArc(
                                         c.accent, -90f, sweep, false,
                                         topLeft = Offset(-110f, -110f),
                                         size = androidx.compose.ui.geometry.Size(220f, 220f),
-                                        style = Stroke(4.5f, cap = StrokeCap.Round),
+                                        style = Stroke(3.6f, cap = StrokeCap.Round),
                                     )
                                 }
                             }
-                            drawShamsa(pal, ornate, plate)
+                            if (rotation != 0f) {
+                                rotate(rotation, pivot = Offset.Zero) { drawShamsa(pal, ornate, plate, plateRadius) }
+                            } else {
+                                drawShamsa(pal, ornate, plate, plateRadius)
+                            }
                         }
                     }
                 },
@@ -222,6 +237,10 @@ fun ShamsaMark(modifier: Modifier = Modifier, size: Dp = 24.dp) {
 
 /** نسيج الدوائر المتشابكة: خلفية خافتة لرؤوس الصفحات، بدل النجوم. */
 fun DrawScope.interlace(color: Color, tile: Float, stroke: Float, fadeDown: Boolean = true) {
+    clipRect { interlaceInside(color, tile, stroke, fadeDown) }
+}
+
+private fun DrawScope.interlaceInside(color: Color, tile: Float, stroke: Float, fadeDown: Boolean) {
     val r = tile / 2f
     val rows = (size.height / tile).toInt() + 2
     val cols = (size.width / tile).toInt() + 2
