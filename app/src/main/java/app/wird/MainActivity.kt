@@ -47,6 +47,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** ما تراكم في عدّاد الاستغفار يُحفظ متى غادرت التطبيق. */
+    override fun onStop() {
+        vm.isgFlush()
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(IstighfarWidget.EXTRA_OPEN)?.let { openIsg.value = it }
