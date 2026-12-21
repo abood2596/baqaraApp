@@ -57,7 +57,7 @@ private val SEGMENTS = listOf("الاستغفار", "التسبيح", "الأد�
 
 /** تبويب الذكر: الاستغفار والتسبيح والأدعية، بلا عدّاد إلا لمن أراده. */
 @Composable
-fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions, startSegment: Int = 0) {
+fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions, startSegment: Int = 0, onIsg: (String) -> Unit = {}) {
     var seg by rememberSaveable(startSegment) { mutableIntStateOf(startSegment) }
     val ds = state.dhikrSettings
     Column(
@@ -70,13 +70,13 @@ fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions, startSe
         Kicker("ذكر اليوم", Fmt.date(state.today))
         Spacer(Modifier.height(10.dp))
         Segments(SEGMENTS, seg, onSelect = { seg = it })
-        if (seg < 2) {
+        if (seg == 1) {
             Spacer(Modifier.height(14.dp))
             ModePicker(ds, onChange = vm::setDhikrSettings)
         }
         Spacer(Modifier.height(8.dp))
         when (seg) {
-            0 -> IstighfarPage(state, vm)
+            0 -> IstighfarPage(state, vm, onIsg)
             1 -> TasbihPage(state, vm)
             2 -> DuaPage()
             else -> ReflectPage(state, vm::setDhikr)
@@ -147,79 +147,12 @@ private fun ModePicker(ds: DhikrSettings, onChange: (DhikrSettings) -> Unit) {
 }
 
 @Composable
-private fun IstighfarPage(state: WirdState, vm: WirdActions) {
+private fun IstighfarPage(state: WirdState, vm: WirdActions, onIsg: (String) -> Unit) {
     val c = Wird.colors
-    val ds = state.dhikrSettings
-    val count = state.istighfarToday
-    var form by rememberSaveable { mutableIntStateOf(0) }
-    val z = Dhikr.ISTIGHFAR_FORMS[form % Dhikr.ISTIGHFAR_FORMS.size]
+    IstighfarHome(state, onOpen = onIsg)
 
     Spacer(Modifier.height(10.dp))
     SayyidCard(done = (state.dhikrToday[Dhikr.SAYYID.id] ?: 0) > 0) { on -> vm.setDhikr(Dhikr.SAYYID.id, if (on) 1 else 0) }
-
-    SectionHeader("الاستغفار اليوم", "هدفك ${ds.goal}", numeric = true)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .then(
-                if (ds.mode == DhikrMode.COUNTER) {
-                    Modifier.press(haptic = true, label = "استغفار، المس للعدّ") { vm.addDhikr(Dhikr.ISTIGHFAR, 1) }
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = Gutter),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            z.text,
-            style = WirdType.quran.copy(fontSize = 22.sp, lineHeight = 38.sp),
-            color = c.ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .press(label = "بدّل الصيغة") { form = (form + 1) % Dhikr.ISTIGHFAR_FORMS.size },
-        )
-        Text("${z.source} · المس الصيغة لتبديلها", style = WirdType.small, color = c.muted, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        GiantNumber(count)
-        Text("من ${ds.goal}", style = WirdType.small, color = c.muted)
-        Spacer(Modifier.height(10.dp))
-        Progress(count.toFloat() / ds.goal)
-    }
-    Spacer(Modifier.height(14.dp))
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Gutter),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        when (ds.mode) {
-            DhikrMode.TAP -> ActionBox(if (count >= ds.goal) "تمّ ✓" else "تمّ: ${ds.goal}", primary = count < ds.goal, Modifier.weight(1f)) {
-                vm.setDhikr(Dhikr.ISTIGHFAR, if (count >= ds.goal) 0 else ds.goal)
-            }
-            DhikrMode.ROUNDS -> ActionBox("+10", primary = true, Modifier.weight(1f)) { vm.addDhikr(Dhikr.ISTIGHFAR, 10) }
-            DhikrMode.COUNTER -> ActionBox("+1", primary = true, Modifier.weight(1f)) { vm.addDhikr(Dhikr.ISTIGHFAR, 1) }
-        }
-        if (count > 0 && ds.mode != DhikrMode.TAP) {
-            val step = if (ds.mode == DhikrMode.ROUNDS) 10 else 1
-            ActionBox("−$step", primary = false, Modifier.width(72.dp)) { vm.addDhikr(Dhikr.ISTIGHFAR, -step) }
-        }
-    }
-    Spacer(Modifier.height(14.dp))
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Gutter)
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text("هدفك اليوم", style = WirdType.small, color = c.muted, modifier = Modifier.padding(end = 4.dp))
-        Dhikr.GOALS.forEach { g -> Chip("$g", g == ds.goal) { vm.setDhikrSettings(ds.copy(goal = g)) } }
-    }
-    Spacer(Modifier.height(6.dp))
-    Note("مجموع الاستغفار في آخر 30 يومًا: ${state.istighfarMonth}. الأعداد تنظيمية تختارها أنت، وليست سنة محددة.")
 
     Spacer(Modifier.height(16.dp))
     Column(
@@ -238,8 +171,8 @@ private fun IstighfarPage(state: WirdState, vm: WirdActions) {
         Text("نوح 10–11", style = WirdType.small, color = c.muted)
     }
 
-    SectionHeader("صيغ أخرى للاستغفار")
-    Dhikr.ISTIGHFAR_MORE.forEach { z2 -> ZikrCard(z2, state.dhikrToday[z2.id] ?: 0, ds.mode, vm) }
+    SectionHeader("صيغ أخرى للاستغفار", "تُعدّ وحدها")
+    Dhikr.ISTIGHFAR_MORE.forEach { z2 -> ZikrCard(z2, state.dhikrToday[z2.id] ?: 0, state.dhikrSettings.mode, vm) }
 }
 
 @Composable

@@ -83,6 +83,7 @@ fun TodayScreen(
     onOpenLedger: () -> Unit = {},
     onQuickBaqara: () -> Unit = {},
     ahd: AhdActions? = null,
+    onIstighfar: () -> Unit = {},
 ) {
     val c = Wird.colors
     val day = state.day
@@ -134,6 +135,9 @@ fun TodayScreen(
 
         Spacer(Modifier.height(12.dp))
         BaqaraBank(total = state.baqaraTotal, today = day.baqara, onClick = onOpenLedger, onQuickAdd = onQuickBaqara)
+
+        Spacer(Modifier.height(12.dp))
+        IstighfarTodayCard(state, onIstighfar)
 
         SectionHeader("وِرد اليوم", "$done من ${habits.size}", numeric = true)
         DayProgress(done.toFloat() / habits.size)

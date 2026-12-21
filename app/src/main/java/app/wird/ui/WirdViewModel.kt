@@ -8,6 +8,7 @@ import app.wird.data.BackupException
 import app.wird.data.DayEntity
 import app.wird.data.DhikrPrefs
 import app.wird.data.DhikrSettings
+import app.wird.data.IsgStore
 import app.wird.data.SessionEntity
 import app.wird.data.SettingsEntity
 import app.wird.data.SnapshotInfo
@@ -21,6 +22,13 @@ import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.Dhikr
 import app.wird.domain.Hijri
+import app.wird.domain.IsgData
+import app.wird.domain.IsgDay
+import app.wird.domain.IsgSettings
+import app.wird.domain.Istighfar
+import app.wird.domain.SpeedTest
+import app.wird.widget.IstighfarWidget
+import kotlinx.coroutines.Job
 import app.wird.domain.Ledger
 import app.wird.domain.Mushaf
 import app.wird.domain.Prayer
@@ -62,7 +70,25 @@ data class WirdState(
     /** أعداد الذكر: مفتاح اليوم ثم البند ثم العدد. */
     val dhikr: Map<String, Map<String, Int>> = emptyMap(),
     val dhikrSettings: DhikrSettings = DhikrSettings(),
+    /** نظام الاستغفار: الإعدادات والملاحظات واختبارات السرعة. */
+    val isg: IsgData = IsgData(),
 ) {
+    val isgSettings: IsgSettings get() = isg.settings
+
+    /** سجل الاستغفار كله، الأقدم أولًا. */
+    val isgDays: List<IsgDay> get() = Istighfar.days(dhikr, isg.settings.goal, isg.notes)
+
+    /** استغفار اليوم بتفاصيله. */
+    val isgToday: IsgDay get() = Istighfar.day(todayKey, dhikr[todayKey], isg.settings.goal, isg.notes[todayKey])
+
+    /** الإجمالي التراكمي منذ البداية، لا يُصفَّر. */
+    val isgTotal: Long get() = Istighfar.total(dhikr)
+
+    val isgStart: LocalDate? get() = isg.settings.start?.let(Fmt::parseKey)
+
+    /** رقم اليوم في المشروع (0 إن لم يبدأ). */
+    val isgProjectDay: Int get() = Istighfar.projectDay(isgStart, today)
+
     /** أعداد ذكر اليوم. */
     val dhikrToday: Map<String, Int> get() = dhikr[todayKey] ?: emptyMap()
     val istighfarToday: Int get() = dhikrToday[Dhikr.ISTIGHFAR] ?: 0
@@ -133,6 +159,17 @@ interface WirdActions {
     /** يضبط عدد ذكر اليوم؛ الصفر يلغي «تمّ». */
     fun setDhikr(item: String, count: Int)
     fun setDhikrSettings(s: DhikrSettings)
+
+    /** استغفار واحد في جلسة (أو في العدّاد الحر إن كانت null)، أو تراجع بقيمة سالبة. */
+    fun isgTap(slot: Int?, delta: Int)
+    /** تصحيح عدد اليوم يدويًا. */
+    fun isgSetToday(count: Int)
+    /** وقت الذكر المستغرق في العدّاد، يُضاف لليوم. */
+    fun isgAddSeconds(seconds: Int)
+    fun isgSettings(s: IsgSettings)
+    fun isgNote(day: String, text: String)
+    fun isgAddTest(t: SpeedTest)
+    fun isgDeleteTest(index: Int)
 }
 
 private const val MAX_BACKUP = 5 * 1024 * 1024
@@ -169,14 +206,15 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     }
 
     private val _dhikrSettings = MutableStateFlow(DhikrPrefs.load(app))
+    private val _isg = MutableStateFlow(IsgStore.load(app))
 
     /** الذكر وتفضيلاته ولقطات النسخ معًا، لأن combine يقبل خمسة تدفقات. */
-    private val extras = combine(snapshots, repo.dhikr, _dhikrSettings) { snaps, rows, ds ->
-        Triple(snaps, rows.groupBy { it.day }.mapValues { (_, l) -> l.associate { it.item to it.count } }, ds)
+    private val extras = combine(snapshots, repo.dhikr, _dhikrSettings, _isg) { snaps, rows, ds, isg ->
+        Extras(snaps, rows.groupBy { it.day }.mapValues { (_, l) -> l.associate { it.item to it.count } }, ds, isg)
     }
 
     val state: StateFlow<WirdState> = combine(repo.settings, repo.days, repo.sessions, clock, extras) { s, days, sessions, now, ex ->
-        val (snaps, dhikr, ds) = ex
+        val (snaps, dhikr, ds, isg) = ex
         val times = s.timesFor(now.toLocalDate())
         val minute = now.hour * 60 + now.minute
         WirdState(
@@ -192,12 +230,14 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             snapshots = snaps,
             dhikr = dhikr,
             dhikrSettings = ds,
+            isg = isg,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WirdState())
 
     init {
         viewModelScope.launch {
             repo.ensureStarted()
+            runCatching { IstighfarWidget.refresh(getApplication()) }
             runCatching { repo.dailySnapshot() }
             refreshSnapshots()
         }
@@ -375,6 +415,85 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         _dhikrSettings.value = s
     }
 
+    private var widgetJob: Job? = null
+
+    /** يحدّث الويدجت بعد هدوء اللمس قليلًا، لا مع كل لمسة. */
+    private fun refreshWidget() {
+        widgetJob?.cancel()
+        widgetJob = viewModelScope.launch {
+            delay(1_500)
+            runCatching { IstighfarWidget.refresh(getApplication()) }
+        }
+    }
+
+    private fun saveIsg(d: IsgData) {
+        IsgStore.save(getApplication(), d)
+        _isg.value = IsgStore.load(getApplication())
+    }
+
+    override fun isgTap(slot: Int?, delta: Int) {
+        val key = todayKey()
+        val st = state.value
+        val s = _isg.value.settings
+        if (delta > 0 && s.start == null) saveIsg(_isg.value.copy(settings = s.copy(start = key)))
+        viewModelScope.launch {
+            val before = st.dhikr[key]?.get(Istighfar.TOTAL) ?: 0
+            val totalBefore = st.isgTotal
+            val after = repo.istighfar(key, slot, delta, s.goal)
+            if (delta > 0) {
+                if (before < s.goal && after >= s.goal) say(Istighfar.DONE)
+                val crossed = Istighfar.MILESTONES.lastOrNull { totalBefore < it.count && totalBefore + (after - before) >= it.count }
+                if (crossed != null) say("بلغتَ «${crossed.title}»: ${Istighfar.num(crossed.count)} استغفار منذ البداية")
+            }
+            refreshWidget()
+        }
+    }
+
+    override fun isgSetToday(count: Int) {
+        val key = todayKey()
+        viewModelScope.launch {
+            val now = state.value.dhikr[key]?.get(Istighfar.TOTAL) ?: 0
+            repo.istighfar(key, null, count.coerceIn(0, Istighfar.MAX_DAY) - now, _isg.value.settings.goal)
+            say("صُحّح عدد اليوم إلى ${Istighfar.num(count)}")
+            refreshWidget()
+        }
+    }
+
+    override fun isgAddSeconds(seconds: Int) {
+        if (seconds <= 0) return
+        val key = todayKey()
+        viewModelScope.launch { repo.addDhikr(key, Istighfar.SECONDS, seconds.coerceAtMost(3_600)) }
+    }
+
+    override fun isgSettings(s: IsgSettings) {
+        val old = _isg.value.settings
+        saveIsg(_isg.value.copy(settings = s))
+        // هدف اليوم يتبع الهدف الجديد، والأيام السابقة تبقى بأهدافها
+        if (old.goal != s.goal) {
+            val key = todayKey()
+            viewModelScope.launch {
+                if ((state.value.dhikr[key]?.get(Istighfar.TOTAL) ?: 0) > 0) repo.setDhikr(key, Istighfar.GOAL, s.goal)
+                refreshWidget()
+            }
+        }
+    }
+
+    override fun isgNote(day: String, text: String) {
+        val notes = _isg.value.notes.toMutableMap()
+        if (text.isBlank()) notes.remove(day) else notes[day] = text.trim()
+        saveIsg(_isg.value.copy(notes = notes))
+    }
+
+    override fun isgAddTest(t: SpeedTest) {
+        saveIsg(_isg.value.copy(tests = _isg.value.tests + t))
+    }
+
+    override fun isgDeleteTest(index: Int) {
+        val l = _isg.value.tests.toMutableList()
+        if (index in l.indices) l.removeAt(index)
+        saveIsg(_isg.value.copy(tests = l))
+    }
+
     override fun restoreSnapshot(name: String) {
         viewModelScope.launch {
             val result = runCatching { repo.restoreSnapshot(name) }
@@ -410,6 +529,15 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     }
 
     private suspend fun onRestored() {
+        _isg.value = IsgStore.load(getApplication())
+        refreshWidget()
         Reminders.schedule(getApplication(), repo.currentSettings())
     }
 }
+
+private data class Extras(
+    val snaps: List<SnapshotInfo>,
+    val dhikr: Map<String, Map<String, Int>>,
+    val ds: DhikrSettings,
+    val isg: IsgData,
+)

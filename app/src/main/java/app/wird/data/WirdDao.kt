@@ -60,6 +60,9 @@ abstract class WirdDao {
     @Upsert
     abstract suspend fun saveDhikr(d: DhikrEntity)
 
+    @Query("SELECT COALESCE(SUM(count), 0) FROM dhikr WHERE item = :item")
+    abstract suspend fun dhikrSum(item: String): Long
+
     @Query("DELETE FROM dhikr WHERE day = :day AND item = :item")
     abstract suspend fun deleteDhikr(day: String, item: String)
 

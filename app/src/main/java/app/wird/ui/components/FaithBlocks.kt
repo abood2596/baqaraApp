@@ -53,7 +53,7 @@ fun BismillahBar(modifier: Modifier = Modifier) {
     }
 }
 
-/** فاصل زخرفي: نجمة ذهبية بين خطين. */
+/** فاصل زخرفي: شمسة صغيرة بين خطين. */
 @Composable
 fun OrnamentDivider(modifier: Modifier = Modifier) {
     val c = Wird.colors
@@ -65,7 +65,7 @@ fun OrnamentDivider(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.weight(1f).height(1.dp).background(c.line))
-        OctagramMark(c.gold, size = 22.dp)
+        ShamsaMark(size = 22.dp)
         Box(Modifier.weight(1f).height(1.dp).background(c.line))
     }
 }
@@ -143,7 +143,7 @@ fun BaqaraBank(total: Int, today: Int, onClick: () -> Unit, onQuickAdd: () -> Un
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            OctagramMark(c.gold, size = 40.dp)
+            Shamsa(size = 44.dp)
             Column(Modifier.weight(1f)) {
                 Text("مجموع سور البقرة", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
                 Text(
@@ -206,7 +206,7 @@ fun NudgeLine(text: String, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        OctagramMark(c.gold, size = 18.dp)
+        ShamsaMark(size = 18.dp)
         Text(text, style = WirdType.note.copy(fontSize = 13.sp), color = c.ink, modifier = Modifier.weight(1f))
     }
 }
@@ -237,43 +237,24 @@ fun DuaBlock(dua: HadithText, modifier: Modifier = Modifier) {
     }
 }
 
-/** نمط هندسي من نجوم ثمانية متراصّة يخفت نحو الأسفل: خلفية خافتة لرأس الصفحة الرئيسية. */
+/** نسيج دوائر متشابكة يخفت نحو الأسفل: خلفية خافتة لرأس الصفحة الرئيسية. */
 @Composable
 fun IslamicPattern(modifier: Modifier = Modifier) {
     val c = Wird.colors
     val base = if (c.isDark) 0.11f else 0.15f
     Canvas(modifier) {
-        val step = 46.dp.toPx()
-        val yStep = step * 0.8f
-        val radius = 15.dp.toPx()
-        val stroke = 0.8.dp.toPx()
-        val rows = (size.height / yStep).toInt() + 1
-        val cols = (size.width / step).toInt() + 2
-        for (row in 0..rows) {
-            val fade = 1f - row.toFloat() / (rows + 1)
-            val color = c.gold.copy(alpha = base * fade * fade)
-            val shift = if (row % 2 == 0) 0f else step / 2f
-            for (col in 0..cols) {
-                octagram(Offset(col * step + shift, row * yStep), radius, color, strokeWidth = stroke)
-            }
-        }
+        interlace(c.gold.copy(alpha = base), 34.dp.toPx(), 0.8.dp.toPx())
     }
 }
 
-/** منزلة في شبكة المنازل: نجمة ثمانية بالرقم، مضيئة إن بُلغت. */
+/** منزلة في شبكة المنازل: شمسة بالرقم في قلبها، مذهّبة إن بُلغت. */
 @Composable
 fun MilestoneBadge(m: Milestone, reached: Boolean, modifier: Modifier = Modifier) {
     val c = Wird.colors
     val tone = if (reached) c.gold else c.faint
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(62.dp)) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val r = size.minDimension / 2f - 2.dp.toPx()
-                if (reached) octagram(center, r, c.gold.copy(alpha = 0.16f), filled = true)
-                octagram(center, r, tone, strokeWidth = if (reached) 1.8.dp.toPx() else 1.2.dp.toPx())
-                octagram(center, r * 0.72f, tone.copy(alpha = 0.5f), strokeWidth = 0.8.dp.toPx())
-            }
+            Shamsa(size = 62.dp, plate = true, muted = !reached, ornate = true)
             Text(
                 m.count.toString(),
                 style = WirdType.label.copy(
@@ -281,7 +262,7 @@ fun MilestoneBadge(m: Milestone, reached: Boolean, modifier: Modifier = Modifier
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = if (m.count >= 1000) 13.sp else if (m.count >= 100) 15.sp else 18.sp,
                 ),
-                color = if (reached) c.gold else c.muted,
+                color = if (reached) Color(0xFF14211C) else c.muted,
             )
         }
         Spacer(Modifier.height(4.dp))

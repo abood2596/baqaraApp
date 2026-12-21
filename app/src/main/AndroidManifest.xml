@@ -29,6 +29,18 @@
         </activity>
 
         <receiver
+            android:name=".widget.IstighfarWidget"
+            android:exported="true"
+            android:label="@string/widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_istighfar_info" />
+        </receiver>
+
+        <receiver
             android:name=".notify.ReminderReceiver"
             android:exported="false" />
 
