@@ -73,7 +73,11 @@ fun KhatmaScreen(state: WirdState, insets: ScreenInsets, onOpenSession: () -> Un
             Orb(Modifier.align(Alignment.TopEnd).offset(x = (-40).dp, y = (-30).dp), size = 240.dp)
             Column {
                 Spacer(Modifier.height(20.dp))
-                Kicker("صفحات قرأتها من الختمة", "${(last * 100f / Mushaf.TOTAL).roundToInt()}%")
+                // نفس صياغة «اليوم»: آخر صفحة قرأتها، والتالية
+                Kicker(
+                    if (state.finished) "أتممتَ الختمة، الحمد لله" else "آخر صفحة قرأتها · التالية ${state.next}",
+                    "${(last * 100f / Mushaf.TOTAL).roundToInt()}%",
+                )
                 Spacer(Modifier.height(6.dp))
                 GiantNumber(last)
             }
@@ -134,6 +138,26 @@ fun KhatmaScreen(state: WirdState, insets: ScreenInsets, onOpenSession: () -> Un
         } else {
             CallToAction("سجّل جلسة الآن", "من الصفحة ${state.next}", onClick = onOpenSession)
         }
+
+        // سجلّ الختمات المكتملة
+        val runs = remember(state.sessions) { Stats.khatmas(state.sessions) }
+        if (runs.isNotEmpty()) {
+            app.wird.ui.components.SectionHeader("ختماتك", "${runs.size}", numeric = true)
+            runs.asReversed().forEachIndexed { i, r ->
+                app.wird.ui.components.ListRow(minHeight = 56.dp) {
+                    Column(Modifier.weight(1f)) {
+                        Text("الختمة ${runs.size - i}", style = WirdType.body, color = c.ink)
+                        Text(
+                            "من ${Fmt.date(java.time.LocalDate.parse(r.start))} إلى ${Fmt.date(java.time.LocalDate.parse(r.end))}",
+                            style = WirdType.small,
+                            color = c.muted,
+                        )
+                    }
+                    Text("${r.days} ${Fmt.days(r.days)}", style = WirdType.value, color = c.ink)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 

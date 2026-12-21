@@ -23,7 +23,31 @@ data class Ledger(
 
 data class Rate(val perDay: Int, val estimate: Boolean)
 
+/** ختمة أتممتها: من يوم أول جلسة فيها إلى يوم الجلسة التي بلغت آخر المصحف. */
+data class KhatmaRun(val start: String, val end: String, val days: Int)
+
 object Stats {
+    /**
+     * الختمات المكتملة، مستنتجة من الجلسات نفسها: كل جلسة بلغت الصفحة 604 تُنهي ختمة،
+     * والختمة تبدأ بأول جلسة ختمة بعد التي قبلها. لا يحتاج تخزينًا جديدًا.
+     */
+    fun khatmas(sessions: List<SessionEntity>): List<KhatmaRun> {
+        val runs = mutableListOf<KhatmaRun>()
+        var start: String? = null
+        sessions.filter { it.pages > 0 }.sortedWith(compareBy({ it.day }, { it.at }, { it.id })).forEach { s ->
+            if (start == null) start = s.day
+            if (s.toPage >= Mushaf.TOTAL) {
+                val a = start!!
+                val n = runCatching {
+                    java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(a), java.time.LocalDate.parse(s.day)).toInt() + 1
+                }.getOrDefault(1)
+                runs += KhatmaRun(a, s.day, n)
+                start = null
+            }
+        }
+        return runs
+    }
+
     fun ledger(day: DayEntity?, sessions: List<SessionEntity>): Ledger = Ledger(
         baqaraCount = day?.baqara ?: 0,
         khatmaPages = sessions.sumOf { it.pages },

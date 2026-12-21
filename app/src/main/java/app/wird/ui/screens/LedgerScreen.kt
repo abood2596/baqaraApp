@@ -45,131 +45,70 @@ import app.wird.ui.theme.Wird
 import app.wird.ui.theme.WirdType
 
 /** الحساب اليومي: جدول يجمع صفحات اليوم من البقرة والكهف والملك والختمة. */
+/** «حساب اليوم» بالصفحات: البقرة والكهف والملك والختمة، والمجموع. جزء من صفحة «الأثر». */
 @Composable
-fun LedgerScreen(state: WirdState, insets: ScreenInsets) {
+fun LedgerToday(state: WirdState) {
     val c = Wird.colors
     val l = state.ledger
-    val total = state.baqaraTotal
-    val pagesAll = total * Mushaf.BAQARA + state.sessions.sumOf { it.pages }
     val rows = listOf(
         Triple("سورة البقرة", "${l.baqaraCount} × ${Mushaf.BAQARA} صفحة", l.baqaraPages),
         Triple("سورة الكهف", if (l.kahf) "الصفحات 293–304" else if (state.friday) "لم تُقرأ بعد" else "يوم الجمعة", l.kahfPages),
         Triple("سورة الملك", if (l.mulk) "الصفحات 562–564" else "لم تُقرأ بعد", l.mulkPages),
         Triple("الختمة", if (l.sessions == 0) "لا جلسات بعد" else Fmt.sessions(l.sessions), l.khatmaPages),
     )
+    rows.forEach { (name, detail, value) ->
+        ListRow(Modifier.alpha(if (value == 0) 0.5f else 1f), minHeight = 58.dp) {
+            Column(Modifier.weight(1f)) {
+                Text(name, style = WirdType.body, color = c.ink)
+                Text(detail, style = WirdType.small, color = c.muted)
+            }
+            Text("$value ص", style = WirdType.value, color = c.ink)
+        }
+    }
+    Column(Modifier.padding(horizontal = Gutter)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("المجموع", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = c.ink, modifier = Modifier.weight(1f))
+            Text("${l.total} ص", style = WirdType.statSmall.copy(fontSize = 26.sp, fontWeight = FontWeight.Black), color = c.accent)
+        }
+        Hairline(thick = true)
+    }
+    Note(
+        if (l.total > 0) {
+            "كل قراءة كاملة للبقرة تساوي 48 صفحة، أي جزءين وثلثي جزء تقريبًا."
+        } else {
+            "لم تسجّل قراءة اليوم بعد. أول جلسة تبدأ من الصفحة ${state.next}."
+        },
+    )
+}
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(top = insets.top, bottom = insets.bottom),
-    ) {
-        Spacer(Modifier.height(20.dp))
-        Kicker("مجموع سور البقرة التي قرأتَها", Fmt.date(state.today))
-        Spacer(Modifier.height(6.dp))
-        GiantNumber(total)
-        Note("$pagesAll صفحة · تعادل نحو ${(pagesAll + 10) / 20} جزءًا")
-        NextMilestone(total)
-        Spacer(Modifier.height(10.dp))
-        StreakCard(Stats.streak(state.days, state.today), Stats.bestStreak(state.days))
-        Spacer(Modifier.height(18.dp))
-        StatsRow(
-            listOf(
-                Stat(Stats.baqaraIn(state.days, state.today, 7).toString(), "بقرة في آخر 7 أيام"),
-                Stat(Stats.baqaraIn(state.days, state.today, 30).toString(), "بقرة في آخر 30 يومًا"),
-                Stat(Stats.bestStreak(state.days).toString(), "أطول سلسلة أيام", accent = true),
-            ),
-        )
-
-        SectionHeader("حساب اليوم", "بالصفحات، مصحف المدينة")
-        rows.forEach { (name, detail, value) ->
-            ListRow(Modifier.alpha(if (value == 0) 0.5f else 1f), minHeight = 58.dp) {
-                Column(Modifier.weight(1f)) {
-                    Text(name, style = WirdType.body, color = c.ink)
-                    Text(detail, style = WirdType.small, color = c.muted)
-                }
-                Text("$value ص", style = WirdType.value, color = c.ink)
-            }
+/** المنازل: شارات مراكمة قراءات البقرة. */
+@Composable
+fun Milestones(total: Int) {
+    val reached = Faith.MILESTONES.count { it.count <= total }
+    SectionHeader("المنازل", "$reached من ${Faith.MILESTONES.size}", numeric = true)
+    Spacer(Modifier.height(14.dp))
+    Faith.MILESTONES.chunked(4).forEach { rowItems ->
+        Row(
+            Modifier
+                .padding(horizontal = Gutter)
+                .fillMaxWidth()
+                .padding(bottom = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            rowItems.forEach { m -> MilestoneBadge(m, reached = m.count <= total, modifier = Modifier.weight(1f)) }
+            repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
         }
-        Column(Modifier.padding(horizontal = Gutter)) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 60.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("المجموع", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = c.ink, modifier = Modifier.weight(1f))
-                Text("${l.total} ص", style = WirdType.statSmall.copy(fontSize = 26.sp, fontWeight = FontWeight.Black), color = c.accent)
-            }
-            Hairline(thick = true)
-        }
-        Note(
-            if (l.total > 0) {
-                "كل قراءة كاملة للبقرة تساوي 48 صفحة، أي جزءين وثلثي جزء تقريبًا."
-            } else {
-                "لم تسجّل قراءة اليوم بعد. أول جلسة تبدأ من الصفحة ${state.next}."
-            },
-        )
-
-        SectionHeader("آخر سبعة أيام", "المجموع بالصفحات")
-        val week = Stats.lastDays(state.today, 7).reversed()
-        val max = week.maxOf { state.ledgerOf(it).total }.coerceAtLeast(1)
-        week.forEach { d ->
-            val t = state.ledgerOf(d)
-            val isToday = d == state.today
-            ListRow(minHeight = 52.dp) {
-                Text(
-                    if (isToday) "اليوم" else Fmt.dayName(d),
-                    style = WirdType.body.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium),
-                    color = c.ink,
-                    modifier = Modifier.weight(0.9f),
-                )
-                // شريط نسبي بسيط
-                Row(Modifier.weight(1.4f)) {
-                    val frac = t.total.toFloat() / max
-                    if (frac > 0f) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(frac)
-                                .height(6.dp)
-                                .background(if (isToday) c.accent else c.ink),
-                        )
-                    }
-                }
-                Text(
-                    t.total.toString(),
-                    style = WirdType.value.copy(fontFamily = Alexandria),
-                    color = if (t.total == 0) c.muted else c.ink,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-        val reached = Faith.MILESTONES.count { it.count <= total }
-        SectionHeader("المنازل", "$reached من ${Faith.MILESTONES.size}", numeric = true)
-        Spacer(Modifier.height(14.dp))
-        Faith.MILESTONES.chunked(4).forEach { rowItems ->
-            Row(
-                Modifier
-                    .padding(horizontal = Gutter)
-                    .fillMaxWidth()
-                    .padding(bottom = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                rowItems.forEach { m -> MilestoneBadge(m, reached = m.count <= total, modifier = Modifier.weight(1f)) }
-                repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        OrnamentDivider()
-        Spacer(Modifier.height(16.dp))
-        HadithBlock(Faith.HADITH[4])
-        Spacer(Modifier.height(12.dp))
     }
 }
 
 /** المنزلة القادمة من مراكمة البقرة، مع شريط تقدّم ذهبي. */
 @Composable
-private fun NextMilestone(total: Int) {
+fun NextMilestone(total: Int) {
     val c = Wird.colors
     val next = Faith.nextMilestone(total)
     val f = Faith.progressToNext(total)
@@ -210,7 +149,7 @@ private fun NextMilestone(total: Int) {
 
 /** سلسلة الأيام المتتالية مع البقرة، وتقدّمك نحو المحطة القادمة (أسبوع، أربعون يومًا، سنة). */
 @Composable
-private fun StreakCard(streak: Int, best: Int) {
+fun StreakCard(streak: Int, best: Int) {
     val c = Wird.colors
     val next = Faith.nextStreakGoal(streak)
     val f = Faith.streakProgress(streak)

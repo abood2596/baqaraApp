@@ -267,7 +267,7 @@ private fun Hero(state: WirdState) {
             Spacer(Modifier.height(14.dp))
             Kicker(
                 if (state.finished) "أتممتَ الختمة، الحمد لله" else "الصفحة التالية في ختمتك",
-                "${state.next} من ${Mushaf.TOTAL}",
+                if (state.last > 0) "آخر صفحة ${state.last}" else "${state.next} من ${Mushaf.TOTAL}",
             )
             Spacer(Modifier.height(6.dp))
             GiantNumber(state.next)

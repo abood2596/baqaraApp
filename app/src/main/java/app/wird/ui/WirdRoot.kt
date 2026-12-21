@@ -88,7 +88,6 @@ import app.wird.ui.screens.KhatmaScreen
 import app.wird.domain.Ahd
 import app.wird.ui.screens.AhdActions
 import app.wird.ui.screens.DhikrScreen
-import app.wird.ui.screens.LedgerScreen
 import app.wird.ui.screens.Segments
 import app.wird.ui.screens.SessionSheet
 import app.wird.ui.screens.SettingsScreen
@@ -242,8 +241,8 @@ fun WirdContent(
                             onToggle = vm::toggleHabit,
                             onUndo = vm::undoLast,
                             onSetup = { tab = Tab.SETTINGS },
-                            onPastDays = { traceSeg = 0; tab = Tab.TRACE },
-                            onOpenLedger = { traceSeg = 1; tab = Tab.TRACE },
+                            onPastDays = { traceSeg = 2; tab = Tab.TRACE },
+                            onOpenLedger = { traceSeg = 0; tab = Tab.TRACE },
                             onQuickBaqara = { vm.saveSession(activeWindow, true, state.last) },
                             onIstighfar = {
                                 tab = Tab.DHIKR
@@ -260,23 +259,14 @@ fun WirdContent(
                         )
                         Tab.KHATMA -> KhatmaScreen(state, insets, onOpenSession = { sheet = true }, onNewKhatma = vm::newKhatma)
                         Tab.DHIKR -> DhikrScreen(state, insets, vm, startSegment = dhikrStart, onIsg = { isg = it })
-                        Tab.TRACE -> Box(Modifier.fillMaxSize()) {
-                            // «الأثر» و«الحساب» في تبويب واحد، بينهما شريط تبديل ثابت أعلى الشاشة
-                            val inner = insets.copy(top = insets.top + 60.dp)
-                            if (traceSeg == 0) {
-                                TraceScreen(state, inner, onToggle = vm::toggleHabitOn, onEditDay = vm::editDay)
-                            } else {
-                                LedgerScreen(state, inner)
-                            }
-                            Segments(
-                                listOf("الأثر", "الحساب"),
-                                traceSeg,
-                                onSelect = { traceSeg = it },
-                                modifier = Modifier
-                                    .padding(top = insets.top + 8.dp)
-                                    .background(c.paper),
-                            )
-                        }
+                        Tab.TRACE -> TraceScreen(
+                            state,
+                            insets,
+                            onToggle = vm::toggleHabitOn,
+                            onEditDay = vm::editDay,
+                            onIstighfar = { isg = IsgRoute.REPORTS },
+                            pastDays = traceSeg == 2,
+                        )
                         Tab.SETTINGS -> SettingsScreen(state, insets, vm, themeMode, onThemeMode)
                     }
                 }
