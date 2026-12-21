@@ -43,6 +43,9 @@ import app.wird.domain.Stats
 import app.wird.ui.ScreenInsets
 import app.wird.ui.WirdState
 import app.wird.ui.components.GiantNumber
+import app.wird.ui.components.FoldBody
+import app.wird.ui.components.FoldHeader
+import app.wird.ui.components.rememberFold
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.Kicker
@@ -68,6 +71,8 @@ fun TraceScreen(
     insets: ScreenInsets,
     onToggle: (java.time.LocalDate, Habit) -> Unit = { _, _ -> },
     onEditDay: (java.time.LocalDate, Int, Set<Habit>) -> Unit = { _, _, _ -> },
+    onIstighfar: () -> Unit = {},
+    pastDays: Boolean = false,
 ) {
     val c = Wird.colors
     val since = state.sinceStart
@@ -79,16 +84,36 @@ fun TraceScreen(
     var editing by remember { mutableStateOf<java.time.LocalDate?>(null) }
     var showAll by remember { mutableStateOf(false) }
 
+    val total = state.baqaraTotal
+    val pagesAll = total * Mushaf.BAQARA + kTotal
+
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(top = insets.top, bottom = insets.bottom),
     ) {
+        // منذ 1.9.0: «الأثر» و«الحساب» صفحة واحدة، والرقم الكبير مرة واحدة
         Spacer(Modifier.height(20.dp))
-        Kicker("مرة قرأت فيها سورة البقرة منذ البداية", "${bTotal * Mushaf.BAQARA} ص")
+        Kicker("مجموع سور البقرة التي قرأتَها", Fmt.date(state.today))
         Spacer(Modifier.height(6.dp))
-        GiantNumber(bTotal)
+        GiantNumber(total)
+        Note("$pagesAll صفحة إجمالًا مع الختمة · تعادل نحو ${(pagesAll + 10) / 20} جزءًا")
+        NextMilestone(total)
+        Spacer(Modifier.height(10.dp))
+        StreakCard(Stats.streak(state.days, state.today), Stats.bestStreak(state.days))
+        Spacer(Modifier.height(18.dp))
+        StatsRow(
+            listOf(
+                Stat(Stats.baqaraIn(state.days, state.today, 7).toString(), "بقرة في آخر 7 أيام"),
+                Stat(Stats.baqaraIn(state.days, state.today, 30).toString(), "بقرة في آخر 30 يومًا"),
+                Stat(best.toString(), "أكثر قراءات في يوم واحد"),
+            ),
+        )
+
+        // الاستغفار جزء من أثرك
+        Spacer(Modifier.height(12.dp))
+        IstighfarAtharRow(state, onIstighfar)
 
         AhdLog(state)
 
@@ -96,31 +121,9 @@ fun TraceScreen(
         Spacer(Modifier.height(14.dp))
         BaqaraBars(days.map { it == state.today }, counts, days.map { Fmt.shortDay(it) }) { i -> editing = days[i] }
 
-        Spacer(Modifier.height(18.dp))
-        StatsRow(
-            listOf(
-                Stat(Stats.streak(state.days, state.today).toString(), "أيام متتالية مع البقرة"),
-                Stat(best.toString(), "أكثر قراءات في يوم واحد"),
-            ),
-        )
-        StatsRow(
-            listOf(
-                Stat(kTotal.toString(), "صفحة في الختمة منذ البداية"),
-                Stat((bTotal * Mushaf.BAQARA + kTotal).toString(), "صفحة قرأتها إجمالًا", accent = true),
-            ),
-            topRule = false,
-        )
-
-        SectionHeader("سجلّ الأيام", "اضغط على يوم لتعديله")
-        val log = days.reversed().let { if (showAll) it else it.take(8) }
-        log.forEach { d -> DayLogRow(d, d == state.today, state.days[Fmt.key(d)]) { editing = d } }
-        if (!showAll) {
-            ListRow(onClick = { showAll = true }, minHeight = 48.dp) {
-                Text("أيام أقدم", style = WirdType.label, color = c.muted, modifier = Modifier.weight(1f))
-                Text("↓", style = WirdType.label, color = c.muted)
-            }
-        }
-        Note("نسيت أن تسجّل أيامًا سابقة، أو كانت مكتوبة في دفتر؟ اضغط على اليوم وأدخل عدد قراءات البقرة وما أدّيته من العبادات.")
+        var ledgerOpen by rememberFold("athar_ledger", default = false)
+        FoldHeader("حساب اليوم بالصفحات", "${state.ledger.total} ص", ledgerOpen, onToggle = { ledgerOpen = !ledgerOpen })
+        FoldBody(ledgerOpen) { LedgerToday(state) }
 
         SectionHeader("ثبات العبادات", "آخر $SPAN يومًا")
         val tracked = listOf(Habit.FAJR, Habit.DUHA, Habit.ISHA, Habit.QIYAM, Habit.MULK)
@@ -129,6 +132,24 @@ fun TraceScreen(
             ConsistencyRow(h.short, marks) { i -> onToggle(days[i], h) }
         }
         Note("كل مربع يوم، والأحدث في أقصى اليسار. اضغط على مربع لتسجيل عبادة فاتك تسجيلها في يومها أو إلغائها.")
+
+        var logOpen by rememberFold("athar_days", default = false)
+        // من «سجّل أيامًا سابقة» في اليوم: السجل يُفتح مباشرة
+        androidx.compose.runtime.LaunchedEffect(pastDays) { if (pastDays) logOpen = true }
+        FoldHeader("سجلّ الأيام", "اضغط على يوم لتعديله", logOpen, onToggle = { logOpen = !logOpen })
+        FoldBody(logOpen) {
+            val log = days.reversed().let { if (showAll) it else it.take(8) }
+            log.forEach { d -> DayLogRow(d, d == state.today, state.days[Fmt.key(d)]) { editing = d } }
+            if (!showAll) {
+                ListRow(onClick = { showAll = true }, minHeight = 48.dp) {
+                    Text("أيام أقدم", style = WirdType.label, color = c.muted, modifier = Modifier.weight(1f))
+                    Text("↓", style = WirdType.label, color = c.muted)
+                }
+            }
+            Note("نسيت أن تسجّل أيامًا سابقة، أو كانت مكتوبة في دفتر؟ اضغط على اليوم وأدخل عدد قراءات البقرة وما أدّيته من العبادات.")
+        }
+
+        Milestones(total)
 
         if (since.isEmpty() && state.sessions.isEmpty()) {
             Note("سيظهر أثرك هنا بعد أول يوم تسجّل فيه وِردك.")
@@ -303,5 +324,22 @@ private fun DayLogRow(date: java.time.LocalDate, isToday: Boolean, day: app.wird
             )
             Text("البقرة", style = WirdType.small.copy(fontSize = 10.sp), color = c.muted)
         }
+    }
+}
+
+/** سطر الاستغفار في «الأثر»: المجموع منذ البداية، ويفتح التقارير. */
+@Composable
+private fun IstighfarAtharRow(state: WirdState, onClick: () -> Unit) {
+    val c = Wird.colors
+    ListRow(onClick = onClick, minHeight = 58.dp) {
+        Column(Modifier.weight(1f)) {
+            Text("الاستغفار", style = WirdType.body, color = c.ink)
+            Text(
+                "${app.wird.domain.Istighfar.num(state.isgTotal)} منذ البداية · التقارير",
+                style = WirdType.small,
+                color = c.muted,
+            )
+        }
+        Text("←", style = WirdType.value, color = c.accent)
     }
 }
