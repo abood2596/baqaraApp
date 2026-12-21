@@ -40,6 +40,9 @@ import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.Journey
 import app.wird.ui.WirdState
+import app.wird.ui.components.FoldBody
+import app.wird.ui.components.FoldHeader
+import app.wird.ui.components.rememberFold
 import app.wird.ui.components.CheckSquare
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
@@ -69,79 +72,82 @@ fun AhdSection(state: WirdState, actions: AhdActions) {
     val done = items.count { Ahd.done(it, day, dhikr) }
     val status = Ahd.status(day, dhikr)
 
-    SectionHeader("عهد اليوم", "$done من ${items.size}", numeric = true)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Gutter),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            when {
-                status == AhdStatus.FULL -> Ahd.DONE_FULL
-                status == AhdStatus.MIN -> Ahd.DONE_MIN
-                done == 0 && missedYesterday(state) -> Ahd.WELCOME_BACK
-                done == 0 -> Ahd.NOT_STARTED
-                else -> Ahd.streak(state.days, state.dhikr, state.today).let { n ->
-                    if (n == 0) "بدأت، أكمل ما تقدر عليه" else "${Fmt.dayCount(n)} على العهد"
-                }
-            },
-            style = WirdType.small,
-            color = if (status == AhdStatus.FULL || status == AhdStatus.MIN) c.ink else c.muted,
-            modifier = Modifier.weight(1f),
-        )
-        Box(
+    var open by rememberFold("today_ahd")
+    FoldHeader("عهد اليوم", "$done من ${items.size}", open, onToggle = { open = !open })
+    FoldBody(open) {
+        Row(
             Modifier
-                .heightIn(min = 36.dp)
-                .border(1.dp, if (minimum) c.gold else c.line)
-                .background(if (minimum) c.gold.copy(alpha = 0.12f) else c.paper.copy(alpha = 0f))
-                .press(haptic = true, role = Role.Switch, label = "وضع الحد الأدنى") {
-                    actions.setDhikr(Ahd.MIN_FLAG, if (minimum) 0 else 1)
-                }
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(horizontal = Gutter),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (minimum) "رجوع للقائمة كاملة" else "يوم صعب؟ الحد الأدنى",
-                style = WirdType.label,
-                color = if (minimum) c.gold else c.ink,
+                when {
+                    status == AhdStatus.FULL -> Ahd.DONE_FULL
+                    status == AhdStatus.MIN -> Ahd.DONE_MIN
+                    done == 0 && missedYesterday(state) -> Ahd.WELCOME_BACK
+                    done == 0 -> Ahd.NOT_STARTED
+                    else -> Ahd.streak(state.days, state.dhikr, state.today).let { n ->
+                        if (n == 0) "بدأت، أكمل ما تقدر عليه" else "${Fmt.dayCount(n)} على العهد"
+                    }
+                },
+                style = WirdType.small,
+                color = if (status == AhdStatus.FULL || status == AhdStatus.MIN) c.ink else c.muted,
+                modifier = Modifier.weight(1f),
             )
+            Box(
+                Modifier
+                    .heightIn(min = 36.dp)
+                    .border(1.dp, if (minimum) c.gold else c.line)
+                    .background(if (minimum) c.gold.copy(alpha = 0.12f) else c.paper.copy(alpha = 0f))
+                    .press(haptic = true, role = Role.Switch, label = "وضع الحد الأدنى") {
+                        actions.setDhikr(Ahd.MIN_FLAG, if (minimum) 0 else 1)
+                    }
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (minimum) "رجوع للقائمة كاملة" else "يوم صعب؟ الحد الأدنى",
+                    style = WirdType.label,
+                    color = if (minimum) c.gold else c.ink,
+                )
+            }
         }
-    }
-    Spacer(Modifier.height(10.dp))
-    Progress(done.toFloat() / items.size)
+        Spacer(Modifier.height(10.dp))
+        Progress(done.toFloat() / items.size)
 
-    if (minimum) {
-        Spacer(Modifier.height(12.dp))
-        Column(
-            Modifier
-                .padding(horizontal = Gutter)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(Ahd.INTRO_MIN, style = WirdType.note, color = c.ink, textAlign = TextAlign.Center)
-            Text(
-                "﴿${Ahd.MIN_AYAH}﴾",
-                style = WirdType.quran.copy(fontSize = 20.sp, lineHeight = 34.sp),
-                color = c.gold,
-                textAlign = TextAlign.Center,
-            )
-            Text(Ahd.MIN_AYAH_SOURCE, style = WirdType.small, color = c.muted)
+        if (minimum) {
+            Spacer(Modifier.height(12.dp))
+            Column(
+                Modifier
+                    .padding(horizontal = Gutter)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(Ahd.INTRO_MIN, style = WirdType.note, color = c.ink, textAlign = TextAlign.Center)
+                Text(
+                    "﴿${Ahd.MIN_AYAH}﴾",
+                    style = WirdType.quran.copy(fontSize = 20.sp, lineHeight = 34.sp),
+                    color = c.gold,
+                    textAlign = TextAlign.Center,
+                )
+                Text(Ahd.MIN_AYAH_SOURCE, style = WirdType.small, color = c.muted)
+            }
+            Spacer(Modifier.height(6.dp))
+            Ahd.MINIMUM.forEach { AhdRow(it, Ahd.done(it, day, dhikr), actions) }
+        } else {
+            val now = AhdPeriod.at(state.now.hour * 60 + state.now.minute, state.times)
+            AhdPeriod.entries.forEach { p ->
+                PeriodBlock(p, p == now, state, actions)
+            }
+            val station = Journey.pending(Journey.reachedPage(state.days, state.settings.lastPage), state.dhikr)
+            if (station != null) {
+                Spacer(Modifier.height(14.dp))
+                StationCard(station, done = false) { actions.setDhikr(station.id, if (it) 1 else 0) }
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        Ahd.MINIMUM.forEach { AhdRow(it, Ahd.done(it, day, dhikr), actions) }
-    } else {
-        val now = AhdPeriod.at(state.now.hour * 60 + state.now.minute, state.times)
-        AhdPeriod.entries.forEach { p ->
-            PeriodBlock(p, p == now, state, actions)
-        }
-        val station = Journey.pending(Journey.reachedPage(state.days, state.settings.lastPage), state.dhikr)
-        if (station != null) {
-            Spacer(Modifier.height(14.dp))
-            StationCard(station, done = false) { actions.setDhikr(station.id, if (it) 1 else 0) }
-        }
+        MoodRow(dhikr[Ahd.MOOD] ?: 0) { actions.setDhikr(Ahd.MOOD, it) }
     }
-    MoodRow(dhikr[Ahd.MOOD] ?: 0) { actions.setDhikr(Ahd.MOOD, it) }
 }
 
 private fun missedYesterday(state: WirdState): Boolean {

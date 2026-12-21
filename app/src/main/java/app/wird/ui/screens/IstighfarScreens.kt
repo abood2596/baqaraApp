@@ -77,7 +77,10 @@ import app.wird.ui.WirdActions
 import app.wird.ui.WirdState
 import app.wird.ui.components.CheckSquare
 import app.wird.ui.components.EditorialDialog
+import app.wird.ui.components.FoldBody
+import app.wird.ui.components.FoldHeader
 import app.wird.ui.components.Gutter
+import app.wird.ui.components.rememberFold
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.InkButton
 import app.wird.ui.components.LineButton
@@ -182,27 +185,30 @@ fun IstighfarHome(state: WirdState, onOpen: (String) -> Unit) {
         }
     }
 
-    SectionHeader("جلسات اليوم", "${Istighfar.num(s.planTotal)} موزّعة على ${Istighfar.SLOTS.size}", numeric = false)
-    Istighfar.SLOTS.forEachIndexed { i, name ->
-        val target = s.slots[i]
-        val done = today.slots[i]
-        SlotRow(name, done, target) { onOpen(IsgRoute.counter(i)) }
-    }
-    Row(
-        Modifier
-            .padding(horizontal = Gutter)
-            .fillMaxWidth()
-            .press(haptic = true, label = "العدّاد الحر") { onOpen(IsgRoute.counter(null)) }
-            .padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("العدّاد الحر", style = WirdType.body, color = c.ink)
-            Text("بلا جلسات، يُضاف لورد اليوم مباشرة", style = WirdType.small, color = c.muted)
+    var slotsOpen by rememberFold("isg_slots")
+    FoldHeader("جلسات اليوم", "${Istighfar.num(s.planTotal)} على ${Istighfar.SLOTS.size}", slotsOpen, onToggle = { slotsOpen = !slotsOpen })
+    FoldBody(slotsOpen) {
+        Istighfar.SLOTS.forEachIndexed { i, name ->
+            val target = s.slots[i]
+            val done = today.slots[i]
+            SlotRow(name, done, target) { onOpen(IsgRoute.counter(i)) }
         }
-        Text("←", style = WirdType.value, color = c.accent)
+        Row(
+            Modifier
+                .padding(horizontal = Gutter)
+                .fillMaxWidth()
+                .press(haptic = true, label = "العدّاد الحر") { onOpen(IsgRoute.counter(null)) }
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("العدّاد الحر", style = WirdType.body, color = c.ink)
+                Text("بلا جلسات، يُضاف لورد اليوم مباشرة", style = WirdType.small, color = c.muted)
+            }
+            Text("←", style = WirdType.value, color = c.accent)
+        }
+        Hairline(Modifier.padding(horizontal = Gutter))
     }
-    Hairline(Modifier.padding(horizontal = Gutter))
 
     SectionHeader("رحلة ${shortNum(s.target)}", "${Istighfar.num(total)} حتى الآن", numeric = true)
     Column(Modifier.padding(horizontal = Gutter, vertical = 12.dp)) {

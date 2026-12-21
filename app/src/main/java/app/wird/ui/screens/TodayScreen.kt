@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +50,10 @@ import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.DuaBlock
 import app.wird.ui.components.IslamicPattern
+import app.wird.ui.components.FoldBody
+import app.wird.ui.components.FoldHeader
 import app.wird.ui.components.NudgeLine
+import app.wird.ui.components.rememberFold
 import app.wird.ui.components.HadithBlock
 import app.wird.ui.components.Kicker
 import app.wird.ui.components.LineButton
@@ -139,20 +143,23 @@ fun TodayScreen(
         Spacer(Modifier.height(12.dp))
         IstighfarTodayCard(state, onIstighfar)
 
-        SectionHeader("وِرد اليوم", "$done من ${habits.size}", numeric = true)
-        DayProgress(done.toFloat() / habits.size)
-        Habit.entries.forEachIndexed { i, h ->
-            val locked = h == Habit.KAHF && !state.friday
-            HabitRow(
-                index = i + 1,
-                habit = h,
-                done = day.has(h),
-                locked = locked,
-                onClick = { onToggle(h) },
-            )
-        }
-        if (done == habits.size) {
-            Note("أتممتَ وِرد اليوم كاملًا، تقبّل الله منك.")
+        var wirdOpen by rememberFold("today_wird")
+        FoldHeader("وِرد اليوم", "$done من ${habits.size}", wirdOpen, onToggle = { wirdOpen = !wirdOpen })
+        FoldBody(wirdOpen) {
+            DayProgress(done.toFloat() / habits.size)
+            Habit.entries.forEachIndexed { i, h ->
+                val locked = h == Habit.KAHF && !state.friday
+                HabitRow(
+                    index = i + 1,
+                    habit = h,
+                    done = day.has(h),
+                    locked = locked,
+                    onClick = { onToggle(h) },
+                )
+            }
+            if (done == habits.size) {
+                Note("أتممتَ وِرد اليوم كاملًا، تقبّل الله منك.")
+            }
         }
         ListRow(onClick = onPastDays, minHeight = 52.dp) {
             Column(Modifier.weight(1f)) {
