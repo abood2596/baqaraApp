@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -30,16 +29,15 @@ import app.wird.domain.MushafLine
 import app.wird.domain.MushafText
 import app.wird.ui.theme.Amiri
 import app.wird.ui.theme.Wird
-import java.io.File
 
 /**
  * أسطر الصفحة بخطها: كل سطر آيات مضبوط على عرض الصفحة كالمطبوع،
  * وحجم الخط محسوب من أطول سطر ومن ارتفاع الصفحة معًا.
  */
 @Composable
-fun MushafLines(page: Int, lines: List<MushafLine>, font: File) {
+fun MushafLines(page: Int, lines: List<MushafLine>, typeface: android.graphics.Typeface) {
     val c = Wird.colors
-    val family = remember(page, font.length()) { FontFamily(Font(font)) }
+    val family = remember(page, typeface) { FontFamily(androidx.compose.ui.text.font.Typeface(typeface)) }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight()) {

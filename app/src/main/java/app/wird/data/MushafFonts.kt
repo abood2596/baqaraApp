@@ -34,7 +34,21 @@ object MushafFonts {
     /** تقدّم تنزيل المصحف كاملًا: عدد الصفحات المنزّلة، أو null إن لم يكن جاريًا. */
     val bulk = MutableStateFlow<Int?>(null)
 
+    /** في الاختبارات نمنع النت، فلا تنزل الخطوط إلا مما يُوفَّر يدويًا. */
+    @Volatile var allowNetwork = true
+
     private val inFlight = ConcurrentHashMap<Int, Boolean>()
+
+    /** يفتح خط الصفحة، ويحذفه إن كان تالفًا ليُنزَّل من جديد. */
+    fun typeface(context: Context, page: Int): android.graphics.Typeface? {
+        val f = file(context, page)
+        val tf = runCatching { android.graphics.Typeface.createFromFile(f) }.getOrNull()
+        if (tf == null) {
+            f.delete()
+            _have.value = _have.value - page
+        }
+        return tf
+    }
     @Volatile private var text: MushafText? = null
 
     fun dir(context: Context): File = File(context.filesDir, "mushaf/v2").apply { mkdirs() }
@@ -59,6 +73,7 @@ object MushafFonts {
             if (page !in _have.value) _have.value = _have.value + page
             return@withContext true
         }
+        if (!allowNetwork) return@withContext false
         if (inFlight.putIfAbsent(page, true) != null) return@withContext false
         try {
             val tmp = File(f.parentFile, "p$page.part")

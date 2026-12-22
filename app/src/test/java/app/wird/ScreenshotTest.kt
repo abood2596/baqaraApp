@@ -49,6 +49,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
         val state = sampleState(blank = name == "empty").let {
             if (name == "dhikr" || name.startsWith("isg")) isgSample(it) else it
         }
+        app.wird.data.MushafFonts.allowNetwork = false
         // خطوط صفحات للمراجعة، إن وفّرها سير اللقطات
         System.getenv("MUSHAF_FONTS")?.let { java.io.File(it) }?.listFiles()?.forEach { f ->
             f.copyTo(app.wird.data.MushafFonts.file(rule.activity, f.nameWithoutExtension.removePrefix("p").toInt()), overwrite = true)

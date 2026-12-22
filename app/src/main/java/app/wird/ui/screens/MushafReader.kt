@@ -201,7 +201,10 @@ private fun MushafPage(n: Int, text: MushafText, modifier: Modifier) {
             Hairline(Modifier.padding(vertical = 4.dp), color = c.gold.copy(alpha = 0.35f))
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 when {
-                    n in have -> MushafLines(n, text.page(n), MushafFonts.file(ctx, n))
+                    n in have -> {
+                        val tf = remember(n) { MushafFonts.typeface(ctx, n) }
+                        if (tf != null) MushafLines(n, text.page(n), tf) else LaunchedEffect(n) { failed = true }
+                    }
                     failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             "ما قدرت أنزّل الصفحة $n. تأكد من النت وجرّب كمان مرة.",
