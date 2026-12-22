@@ -85,6 +85,7 @@ import app.wird.ui.components.nightGlass
 import app.wird.ui.components.paperGlass
 import app.wird.ui.components.press
 import app.wird.ui.screens.KhatmaScreen
+import app.wird.ui.screens.MushafPrefs
 import app.wird.domain.Ahd
 import app.wird.ui.screens.AhdActions
 import app.wird.ui.screens.DhikrScreen
@@ -151,6 +152,7 @@ fun WirdContent(
     startSheet: Boolean = false,
     startIsg: String? = null,
     startMushaf: Int? = null,
+    startBaqara: Boolean = false,
     /** صفحة من نظام الاستغفار طُلب فتحها من خارج التطبيق (الويدجت). */
     openIsg: String? = null,
     onOpenedIsg: () -> Unit = {},
@@ -170,6 +172,8 @@ fun WirdContent(
     var isg by rememberSaveable { mutableStateOf(startIsg) }
     // قارئ المصحف: الصفحة التي يُفتح عليها، أو null
     var mushaf by rememberSaveable { mutableStateOf(startMushaf) }
+    var mushafBaqara by rememberSaveable { mutableStateOf(startBaqara) }
+    val ctxRoot = androidx.compose.ui.platform.LocalContext.current
     var lastIsg by remember { mutableStateOf(startIsg ?: IsgRoute.counter(null)) }
     LaunchedEffect(openIsg, state.ready) {
         if (openIsg != null && state.ready) {
@@ -251,7 +255,8 @@ fun WirdContent(
                             onPastDays = { traceSeg = 2; tab = Tab.TRACE },
                             onOpenLedger = { traceSeg = 0; tab = Tab.TRACE },
                             onQuickBaqara = { vm.saveSession(activeWindow, true, state.last) },
-                            onOpenMushaf = { mushaf = it },
+                            onOpenMushaf = { mushafBaqara = false; mushaf = it },
+                            onOpenBaqara = { mushafBaqara = true; mushaf = MushafPrefs.baqara(ctxRoot) },
                             onIstighfar = {
                                 tab = Tab.DHIKR
                                 dhikrStart = 0
@@ -270,7 +275,7 @@ fun WirdContent(
                             insets,
                             onOpenSession = { sheet = true },
                             onNewKhatma = vm::newKhatma,
-                            onOpenMushaf = { mushaf = it },
+                            onOpenMushaf = { mushafBaqara = false; mushaf = it },
                         )
                         Tab.DHIKR -> DhikrScreen(state, insets, vm, startSegment = dhikrStart, onIsg = { isg = it })
                         Tab.TRACE -> TraceScreen(
@@ -288,7 +293,7 @@ fun WirdContent(
 
             TopBar(
                 title = "وِرد",
-                subtitle = Fmt.date(state.today) + " · " + state.window.short,
+                subtitle = Fmt.date(state.today) + " · " + state.part.title,
                 hijri = state.hijri,
                 settingsOn = tab == Tab.SETTINGS,
                 onSettings = { tab = if (tab == Tab.SETTINGS) Tab.TODAY else Tab.SETTINGS },
@@ -344,7 +349,7 @@ fun WirdContent(
                 IsgOverlay(lastIsg, state, vm, onClose = { vm.isgFlush(); isg = null }, onOpen = { isg = it })
             }
 
-            mushaf?.let { p -> MushafReader(p, state, vm) { mushaf = null } }
+            mushaf?.let { p -> MushafReader(p, state, vm, baqara = mushafBaqara) { mushaf = null } }
 
             // الترحيب: يُقرَّر مرة واحدة حين تجهز البيانات، ويبقى حتى ينتهي
             val ctx = androidx.compose.ui.platform.LocalContext.current

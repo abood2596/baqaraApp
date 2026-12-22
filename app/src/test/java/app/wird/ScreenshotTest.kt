@@ -79,8 +79,10 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                     startMushaf = when (name) {
                         "mushaf" -> 2
                         "mushaf-mid" -> 250
+                        "mushaf-baqara" -> 20
                         else -> null
                     },
+                    startBaqara = name == "mushaf-baqara",
                     glass = false,
                 )
             }
@@ -106,7 +108,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid")
+            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
@@ -157,13 +159,14 @@ private fun sampleState(blank: Boolean): WirdState {
     val times = PrayerCalc.forDate(now.toLocalDate(), ZoneId.of("Asia/Gaza"))
     val today = DayClock.appDay(now, times.fajr)
     val window = DayClock.windowAt(now.hour * 60 + now.minute, times)
+    val part = app.wird.domain.DayPart.at(now.hour * 60 + now.minute, times)
     val nextPrayer = DayClock.nextPrayer(
         now.hour * 60 + now.minute, times, PrayerCalc.forDate(now.toLocalDate().plusDays(1), ZoneId.of("Asia/Gaza")),
     )
     if (blank) {
         return WirdState(
             ready = true, now = now, settings = SettingsEntity(startDay = Fmt.key(today), mulkOn = true),
-            today = today, times = times, window = window, nextPrayer = nextPrayer,
+            today = today, times = times, window = window, part = part, nextPrayer = nextPrayer,
         )
     }
     val days = mutableListOf<DayEntity>()
@@ -189,6 +192,7 @@ private fun sampleState(blank: Boolean): WirdState {
         today = today,
         times = times,
         window = window,
+        part = part,
         nextPrayer = nextPrayer,
         days = days.associateBy { it.key },
         sessions = sessions,

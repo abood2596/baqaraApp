@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +72,12 @@ object MushafPrefs {
     private const val FILE = "wird_ui"
     fun last(c: Context): Int = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("mushaf_page", 0)
     fun save(c: Context, p: Int) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("mushaf_page", p).apply()
+
+    /** أين وصلت في سورة البقرة من المصحف، لتكمل منه ولو قرأتها على دفعات بين الصلوات. */
+    fun baqara(c: Context): Int =
+        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("baqara_page", Mushaf.BAQARA_FIRST).coerceIn(Mushaf.BAQARA_FIRST, Mushaf.BAQARA_LAST)
+    fun saveBaqara(c: Context, p: Int) =
+        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("baqara_page", p.coerceIn(Mushaf.BAQARA_FIRST, Mushaf.BAQARA_LAST)).apply()
 }
 
 /** ثواني البقاء على صفحة حتى تُحسب مقروءة. */
@@ -81,7 +88,7 @@ private const val DWELL_MS = 12_000L
  * الصفحات التي تبقى عليها تُعرض عند الإغلاق لتُسجَّل جلسة في ختمتك بكبسة واحدة.
  */
 @Composable
-fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, onClose: () -> Unit) {
+fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Boolean = false, onClose: () -> Unit) {
     val c = Wird.colors
     val ctx = LocalContext.current
     val text = remember { MushafFonts.text(ctx) }
@@ -93,8 +100,11 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, onClose: () 
     val read = remember { mutableStateListOf<Int>() }
     val scope = rememberCoroutineScope()
 
+    var sawBaqaraEnd by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(page) {
         MushafPrefs.save(ctx, page)
+        if (baqara && page in Mushaf.BAQARA_FIRST..Mushaf.BAQARA_LAST) MushafPrefs.saveBaqara(ctx, page)
+        if (page == Mushaf.BAQARA_LAST) sawBaqaraEnd = true
         // خط هذه الصفحة وجاراتها، حتى يكون التقليب سلسًا
         launch { MushafFonts.ensure(ctx, page) }
         launch { MushafFonts.ensure(ctx, page + 1) }
@@ -105,9 +115,14 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, onClose: () 
 
     val maxRead = read.maxOrNull() ?: 0
     fun close() {
-        if (sheet == null && !state.finished && maxRead >= state.next) sheet = "log" else onClose()
+        when {
+            sheet != null -> onClose()
+            baqara && sawBaqaraEnd -> sheet = "baqara"
+            !baqara && !state.finished && maxRead >= state.next -> sheet = "log"
+            else -> onClose()
+        }
     }
-    BackHandler { if (sheet != null && sheet != "log") sheet = null else close() }
+    BackHandler { if (sheet == "surahs" || sheet == "more") sheet = null else close() }
 
     Box(Modifier.fillMaxSize().background(c.paper)) {
         HorizontalPager(
@@ -133,18 +148,12 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, onClose: () 
                     onMore = { sheet = "more" },
                 )
                 Spacer(Modifier.weight(1f))
-                if (page == state.next && !state.finished) {
-                    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 14.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            "هنا وقفت في ختمتك",
-                            style = WirdType.small,
-                            color = c.paper,
-                            modifier = Modifier
-                                .background(c.accent, RoundedCornerShape(50))
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                        )
-                    }
-                }
+                ReaderBottom(
+                    page = page,
+                    baqara = baqara,
+                    state = state,
+                    onKhatma = { scope.launch { pager.animateScrollToPage(state.next - 1) } },
+                )
             }
         }
 
@@ -162,6 +171,14 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, onClose: () 
                     onClose()
                 },
                 onSkip = onClose,
+            )
+            "baqara" -> BaqaraDoneSheet(
+                onYes = {
+                    vm.saveSession(state.window, true, state.last)
+                    MushafPrefs.saveBaqara(ctx, Mushaf.BAQARA_FIRST)
+                    onClose()
+                },
+                onNo = onClose,
             )
         }
     }
@@ -184,6 +201,7 @@ private fun MushafPage(n: Int, text: MushafText, modifier: Modifier) {
         Column(
             Modifier
                 .fillMaxSize()
+                .drawBehind { cornerJewels(c.gold) }
                 .border(1.5.dp, c.gold.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
                 .padding(3.dp)
                 .border(0.75.dp, c.gold.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
@@ -193,12 +211,16 @@ private fun MushafPage(n: Int, text: MushafText, modifier: Modifier) {
                 Text(
                     "سورة ${MushafText.surahName(text.surahOf(n))}",
                     style = WirdType.small.copy(fontFamily = Amiri),
-                    color = c.muted,
+                    color = c.ink.copy(alpha = 0.7f),
                     modifier = Modifier.weight(1f),
                 )
-                Text("الجزء ${Mushaf.juzOf(n)}", style = WirdType.small.copy(fontFamily = Amiri), color = c.muted)
+                Text(
+                    "الجزء ${Mushaf.juzOf(n)} · الحزب ${Mushaf.hizbOf(n)}",
+                    style = WirdType.small.copy(fontFamily = Amiri),
+                    color = c.ink.copy(alpha = 0.7f),
+                )
             }
-            Hairline(Modifier.padding(vertical = 4.dp), color = c.gold.copy(alpha = 0.35f))
+            OrnateRule(Modifier.padding(vertical = 4.dp))
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 when {
                     n in have -> {
@@ -231,9 +253,9 @@ private fun MushafPage(n: Int, text: MushafText, modifier: Modifier) {
                     }
                 }
             }
-            Hairline(Modifier.padding(vertical = 4.dp), color = c.gold.copy(alpha = 0.35f))
+            OrnateRule(Modifier.padding(top = 4.dp, bottom = 2.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("$n", style = WirdType.small.copy(fontFamily = Alexandria), color = c.ink)
+                PageMedallion(n)
             }
         }
     }

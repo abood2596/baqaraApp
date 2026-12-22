@@ -51,6 +51,39 @@ enum class ReadWindow(val title: String, val short: String) {
     }
 }
 
+/**
+ * أجزاء اليوم كما يعرفها التطبيق كله، بالأسماء التي يقولها الناس:
+ * هي نفسها حدود جلسات الاستغفار، فلا يقول التطبيق «فجر» في مكان و«الضحى» في آخر.
+ */
+enum class DayPart(val title: String) {
+    LATE_NIGHT("آخر الليل"),
+    FAJR("الفجر"),
+    SUNRISE("الشروق"),
+    DUHA("الضحى"),
+    DHUHR("الظهر"),
+    ASR("العصر"),
+    MAGHRIB("المغرب"),
+    ISHA("العشاء"),
+    NIGHT("الليل");
+
+    companion object {
+        /** «الليل» يبدأ مع جلسة «قبل النوم» في الاستغفار: بعد العشاء بساعة ونصف، وليس قبل التاسعة والنصف. */
+        fun nightStart(t: DayTimes): Int = maxOf(t.isha + 90, 21 * 60 + 30)
+
+        fun at(minutes: Int, t: DayTimes): DayPart = when {
+            minutes < t.fajr -> LATE_NIGHT
+            minutes < t.sunrise -> FAJR
+            minutes < t.sunrise + 15 -> SUNRISE
+            minutes < t.dhuhr -> DUHA
+            minutes < t.asr -> DHUHR
+            minutes < t.maghrib -> ASR
+            minutes < t.isha -> MAGHRIB
+            minutes < nightStart(t) -> ISHA
+            else -> NIGHT
+        }
+    }
+}
+
 object DayClock {
     /**
      * يبدأ اليوم في التطبيق عند الفجر: ما قبل الفجر من الليل يتبع اليوم السابق،
