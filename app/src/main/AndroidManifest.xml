@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- لتنزيل خطوط صفحات المصحف فقط، من صفحة إصدارات وِرد على GitHub -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".WirdApp"
         android:allowBackup="false"

@@ -1,0 +1,112 @@
+package app.wird.ui.screens
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.wird.domain.MushafLine
+import app.wird.domain.MushafText
+import app.wird.ui.theme.Amiri
+import app.wird.ui.theme.Wird
+import java.io.File
+
+/**
+ * أسطر الصفحة بخطها: كل سطر آيات مضبوط على عرض الصفحة كالمطبوع،
+ * وحجم الخط محسوب من أطول سطر ومن ارتفاع الصفحة معًا.
+ */
+@Composable
+fun MushafLines(page: Int, lines: List<MushafLine>, font: File) {
+    val c = Wird.colors
+    val family = remember(page, font.length()) { FontFamily(Font(font)) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth().fillMaxHeight()) {
+        val wPx = constraints.maxWidth.toFloat()
+        val hPx = constraints.maxHeight.toFloat()
+        val slots = 15
+        val slotPx = hPx / slots
+        val base = TextStyle(fontFamily = family, fontSize = 100.sp)
+        val sizeSp = remember(page, wPx, hPx, family) {
+            val widths = lines.filter { it.type == MushafLine.Type.AYAH && !it.centered }.ifEmpty { lines.filter { it.type == MushafLine.Type.AYAH } }
+                .map { l -> l.words.sumOf { measurer.measure(it, base).size.width.toDouble() } }
+            val longest = (widths.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
+            val byWidth = 100.0 * wPx * 0.96 / longest
+            val byHeight = with(density) { (slotPx / 1.45f).toSp().value.toDouble() }
+            minOf(byWidth, byHeight).toFloat()
+        }
+        val style = TextStyle(
+            fontFamily = family,
+            fontSize = sizeSp.sp,
+            lineHeight = (sizeSp * 1.35f).sp,
+            color = c.ink,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        )
+        val slotDp = with(density) { slotPx.toDp() }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.Center) {
+            lines.forEach { l ->
+                Box(Modifier.fillMaxWidth().height(slotDp), contentAlignment = Alignment.Center) {
+                    when (l.type) {
+                        MushafLine.Type.SURAH -> SurahBand(l.surah, slotDp)
+                        MushafLine.Type.BASMALA -> Text(
+                            MushafText.BASMALA,
+                            style = TextStyle(fontFamily = Amiri, fontSize = (sizeSp * 0.8f).sp, color = c.ink, textAlign = TextAlign.Center),
+                            maxLines = 1,
+                        )
+                        MushafLine.Type.AYAH -> Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = if (l.centered) Arrangement.Center else Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            l.words.forEach { w -> Text(w, style = style, maxLines = 1, softWrap = false) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** عنوان السورة في شريط مذهّب. */
+@Composable
+private fun SurahBand(surah: Int, height: androidx.compose.ui.unit.Dp) {
+    val c = Wird.colors
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = height * 0.1f)
+            .fillMaxHeight()
+            .border(1.2.dp, c.gold, RoundedCornerShape(50))
+            .padding(2.5.dp)
+            .border(0.6.dp, c.gold.copy(alpha = 0.6f), RoundedCornerShape(50)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "سورة ${MushafText.surahName(surah)}",
+            style = TextStyle(fontFamily = Amiri, fontSize = (height.value * 0.42f).sp, color = c.ink),
+            maxLines = 1,
+        )
+    }
+}
