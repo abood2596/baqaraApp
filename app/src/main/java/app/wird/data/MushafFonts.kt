@@ -34,6 +34,16 @@ object MushafFonts {
     /** تقدّم تنزيل المصحف كاملًا: عدد الصفحات المنزّلة، أو null إن لم يكن جاريًا. */
     val bulk = MutableStateFlow<Int?>(null)
 
+    /** تقدّم تنزيل كل صفحة جارٍ تنزيلها، من 0 إلى 1. */
+    val progress = MutableStateFlow<Map<Int, Float>>(emptyMap())
+
+    /** هل في اتصال بالنت الآن؟ */
+    fun online(context: Context): Boolean = runCatching {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(true)
+
     /** في الاختبارات نمنع النت، فلا تنزل الخطوط إلا مما يُوفَّر يدويًا. */
     @Volatile var allowNetwork = true
 
@@ -77,7 +87,9 @@ object MushafFonts {
         if (inFlight.putIfAbsent(page, true) != null) return@withContext false
         try {
             val tmp = File(f.parentFile, "p$page.part")
-            val ok = runCatching { fetch("$BASE/p$page.ttf", tmp) }.getOrDefault(false)
+            val ok = runCatching {
+                fetch("$BASE/p$page.ttf", tmp) { f -> progress.value = progress.value + (page to f) }
+            }.getOrDefault(false)
             if (ok && tmp.length() > 1024 && tmp.renameTo(f)) {
                 _have.value = _have.value + page
                 true
@@ -87,6 +99,7 @@ object MushafFonts {
             }
         } finally {
             inFlight.remove(page)
+            progress.value = progress.value - page
         }
     }
 
@@ -96,25 +109,41 @@ object MushafFonts {
         val done = AtomicInteger(Mushaf.TOTAL - missing.size)
         bulk.value = done.get()
         val gate = Semaphore(4)
-        val results = missing.map { p ->
-            async {
-                gate.withPermit {
-                    val ok = ensure(context, p)
-                    if (ok) bulk.value = done.incrementAndGet()
-                    ok
+        try {
+            val results = missing.map { p ->
+                async {
+                    gate.withPermit {
+                        val ok = ensure(context, p)
+                        if (ok) bulk.value = done.incrementAndGet()
+                        ok
+                    }
                 }
-            }
-        }.awaitAll()
-        bulk.value = null
-        results.all { it }
+            }.awaitAll()
+            results.all { it }
+        } finally {
+            // عند الإيقاف المؤقت أو الانتهاء
+            bulk.value = null
+        }
     }
+
+    /** يفحص كل الصفحات على الجهاز، ويحذف التالف منها ليُنزَّل من جديد. يعيد عدد ما حُذف. */
+    suspend fun repair(context: Context): Int = withContext(Dispatchers.IO) {
+        scan(context)
+        val before = _have.value
+        before.forEach { p -> if (file(context, p).length() <= 1024 || typeface(context, p) == null) { file(context, p).delete() } }
+        scan(context)
+        (before - _have.value).size
+    }
+
+    /** الحجم التقريبي لصفحة واحدة بالميغا. */
+    const val PAGE_MB = 0.33
 
     fun deleteAll(context: Context) {
         dir(context).listFiles()?.forEach { it.delete() }
         _have.value = emptySet()
     }
 
-    private fun fetch(url: String, to: File): Boolean {
+    private fun fetch(url: String, to: File, onProgress: (Float) -> Unit = {}): Boolean {
         var u = URL(url)
         repeat(5) {
             val c = u.openConnection() as HttpURLConnection
@@ -128,7 +157,20 @@ object MushafFonts {
                         u = URL(u, next)
                     }
                     200 -> {
-                        c.inputStream.use { input -> to.outputStream().use { input.copyTo(it) } }
+                        val total = c.contentLengthLong.takeIf { it > 0 }
+                        c.inputStream.use { input ->
+                            to.outputStream().use { out ->
+                                val buf = ByteArray(16 * 1024)
+                                var got = 0L
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    got += n
+                                    if (total != null) onProgress((got.toFloat() / total).coerceIn(0f, 1f))
+                                }
+                            }
+                        }
                         return true
                     }
                     else -> return false

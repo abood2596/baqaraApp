@@ -54,6 +54,16 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
         System.getenv("MUSHAF_FONTS")?.let { java.io.File(it) }?.listFiles()?.forEach { f ->
             f.copyTo(app.wird.data.MushafFonts.file(rule.activity, f.nameWithoutExtension.removePrefix("p").toInt()), overwrite = true)
         }
+        // شكل صفحة المصحف للقطات المقارنة
+        rule.activity.getSharedPreferences("wird_ui", android.content.Context.MODE_PRIVATE).edit()
+            .putString("page_style", if (name == "mushaf-framed") "framed" else "open").commit()
+        app.wird.ui.screens.readerChromeOnOpen = name !in setOf("mushaf", "mushaf-open", "mushaf-framed")
+        app.wird.ui.screens.readerStartSheet = if (name == "mushaf-library") "more" else null
+        if (name == "mushaf-loading") {
+            // نثبّت لحظة التنزيل: التقدّم عند منتصفه تقريبًا والساعة متوقفة
+            rule.mainClock.autoAdvance = false
+            app.wird.data.MushafFonts.progress.value = mapOf(3 to 0.42f)
+        }
         rule.setContent {
             WirdTheme(dark = dark) {
                 WirdContent(
@@ -80,6 +90,8 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "mushaf" -> 2
                         "mushaf-mid" -> 250
                         "mushaf-baqara" -> 20
+                        "mushaf-open", "mushaf-framed", "mushaf-library" -> 250
+                        "mushaf-loading" -> 3
                         else -> null
                     },
                     startBaqara = name == "mushaf-baqara",
@@ -87,7 +99,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                 )
             }
         }
-        rule.waitForIdle()
+        if (name == "mushaf-loading") rule.mainClock.advanceTimeBy(800) else rule.waitForIdle()
         // captureToImage ينتظر رسمًا بالعتاد لا يحدث في Robolectric، فنرسم العرض مباشرة
         val view = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -102,13 +114,13 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
 /** لقطات بحجم هاتف عادي، في الوضعين. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-hdpi")
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-hdpi")
 class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "") {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara")
+            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }

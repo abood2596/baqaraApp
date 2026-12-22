@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -90,23 +91,54 @@ fun MushafLines(page: Int, lines: List<MushafLine>, typeface: android.graphics.T
     }
 }
 
-/** عنوان السورة في شريط مذهّب. */
+/** عنوان السورة في لوحة مذهّبة: أرضية ذهبية خفيفة، وإطار مزدوج، ومعيّنان عند الطرفين. */
 @Composable
 private fun SurahBand(surah: Int, height: androidx.compose.ui.unit.Dp) {
     val c = Wird.colors
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = height * 0.1f)
-            .fillMaxHeight()
-            .border(1.2.dp, c.gold, RoundedCornerShape(50))
-            .padding(2.5.dp)
-            .border(0.6.dp, c.gold.copy(alpha = 0.6f), RoundedCornerShape(50)),
+            .padding(vertical = height * 0.08f)
+            .fillMaxHeight(),
         contentAlignment = Alignment.Center,
     ) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val r = size.height / 2
+            val inset = 3.dp.toPx()
+            val cr = androidx.compose.ui.geometry.CornerRadius(r)
+            drawRoundRect(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(c.gold.copy(alpha = 0.10f), c.gold.copy(alpha = 0.30f), c.gold.copy(alpha = 0.10f)),
+                ),
+                cornerRadius = cr,
+            )
+            drawRoundRect(c.gold, cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
+            drawRoundRect(
+                c.gold.copy(alpha = 0.7f),
+                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r - inset),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(0.7.dp.toPx()),
+            )
+            // معيّن عند كل طرف
+            val d = size.height * 0.22f
+            listOf(r, size.width - r).forEach { x ->
+                val y = size.height / 2
+                drawPath(
+                    androidx.compose.ui.graphics.Path().apply { moveTo(x, y - d); lineTo(x + d, y); lineTo(x, y + d); lineTo(x - d, y); close() },
+                    c.gold,
+                )
+                drawCircle(c.paper, radius = d * 0.3f, center = androidx.compose.ui.geometry.Offset(x, y))
+            }
+        }
         Text(
             "سورة ${MushafText.surahName(surah)}",
-            style = TextStyle(fontFamily = Amiri, fontSize = (height.value * 0.42f).sp, color = c.ink),
+            style = TextStyle(
+                fontFamily = Amiri,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontSize = (height.value * 0.44f).sp,
+                color = c.ink,
+            ),
             maxLines = 1,
         )
     }
