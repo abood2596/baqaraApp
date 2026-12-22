@@ -51,7 +51,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
     @Test
     fun capture() {
         val state = sampleState(blank = name == "empty").let {
-            if (name == "dhikr" || name.startsWith("isg") || name.startsWith("pace")) isgSample(it, paced = name != "pace-first") else it
+            if (name == "dhikr" || name.startsWith("isg") || name.startsWith("pace")) isgSample(it, name) else it
         }
         // جلسة «بلا لمس» في كل حالاتها
         app.wird.ui.screens.paceStartMeasuring = name == "pace-measure"
@@ -89,8 +89,8 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                     startTab = when (name) {
                         "khatma" -> Tab.KHATMA
                         "ledger", "trace" -> Tab.TRACE
-                        "dhikr", "isg-counter", "isg-reports", "isg-log" -> Tab.DHIKR
-                        "pace-setup", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done" -> Tab.DHIKR
+                        "dhikr", "isg-counter", "isg-reports", "isg-log", "isg-speed" -> Tab.DHIKR
+                        "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done" -> Tab.DHIKR
                         "settings" -> Tab.SETTINGS
                         else -> Tab.TODAY
                     },
@@ -101,6 +101,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "isg-counter" -> "counter:0"
                         "isg-reports" -> "reports"
                         "isg-log" -> "log"
+                        "isg-speed" -> "speed"
                         else -> if (name.startsWith("pace")) "pace:2" else null
                     },
                     startMushaf = when (name) {
@@ -137,7 +138,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "pace-setup", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
+            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
@@ -233,7 +234,7 @@ private fun sampleState(blank: Boolean): WirdState {
 }
 
 /** أسبوعان من الاستغفار بنظام الـ 5,000، واليوم في منتصف ورده. */
-private fun isgSample(st: WirdState, paced: Boolean = true): WirdState {
+private fun isgSample(st: WirdState, shot: String): WirdState {
     val rows = mutableMapOf<String, Map<String, Int>>()
     for (i in 13 downTo 1) {
         val k = Fmt.key(st.today.minusDays(i.toLong()))
@@ -254,12 +255,12 @@ private fun isgSample(st: WirdState, paced: Boolean = true): WirdState {
         isg = app.wird.domain.IsgData(
             settings = app.wird.domain.IsgSettings(start = Fmt.key(st.today.minusDays(13))),
             notes = mapOf(Fmt.key(st.today.minusDays(1)) to "اليوم كان هادئًا"),
-            tests = listOf(
+            tests = if (shot == "pace-first") emptyList() else listOf(
                 app.wird.domain.SpeedTest("2026-12-10T15:00:00", 60, 63_260),
                 app.wird.domain.SpeedTest("2026-12-10T15:05:00", 62, 60_700),
             ),
             pace = app.wird.domain.PaceSettings(
-                measure = if (paced) app.wird.domain.PaceMeasure("2026-12-10T15:00:00", listOf(46.2, 47.6, 49.1)) else null,
+                measure = if (shot !in setOf("pace-first", "pace-tests")) app.wird.domain.PaceMeasure("2026-12-10T16:00:00", listOf(46.2, 47.6, 49.1)) else null,
             ),
         ),
     )

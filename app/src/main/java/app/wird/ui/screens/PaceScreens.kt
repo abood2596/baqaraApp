@@ -144,7 +144,8 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
     val c = Wird.colors
     val ctx = LocalContext.current
     val p = state.isg.pace
-    val rate = p.perMinute
+    val base = Pace.base(state.isg)
+    val rate = Pace.rate(state.isg)
     val today = state.isgToday
     var goal by rememberSaveable(slot) {
         mutableIntStateOf(
@@ -173,7 +174,7 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
             begin()
         }
     }
-    fun hear(set: PaceSet, settings: PaceSettings = p) = PaceAudio.sample(ctx, set, settings.perMinute ?: 50.0, settings.volume / 100f)
+    fun hear(set: PaceSet, settings: PaceSettings = p) = PaceAudio.sample(ctx, set, rate ?: 50.0, settings.volume / 100f)
 
     Page("جلسة بلا لمس", onClose) {
         Spacer(Modifier.height(14.dp))
@@ -198,8 +199,7 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                             )
                         }
                         Column(Modifier.weight(1f)) {
-                            val m = p.measure
-                            if (m == null) {
+                            if (base == null) {
                                 Text("لم نقس سرعتك بعد", style = WirdType.section.copy(fontSize = 18.sp), color = VELLUM)
                                 Text(
                                     "ثلاث جولات، كل جولة 30 ثانية، ونأخذ الوسط. من دونها يكون العدد تخمينًا.",
@@ -207,15 +207,23 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                                 )
                             } else {
                                 Text(
-                                    if (p.tuned == null) "سرعتك المقيسة في الدقيقة" else "سرعة ضبطتَها أنت",
+                                    if (p.tuned != null) "سرعة ضبطتَها أنت" else if (base.fromTests) "سرعتك من اختباراتك" else "سرعتك المقيسة في الدقيقة",
                                     style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = VELLUM,
                                 )
-                                Text("الجولات: " + m.rounds.joinToString("، ") { Pace.label(it) }, style = WirdType.small, color = SAND)
                                 Text(
-                                    if (p.tuned == null) "الوسط هو المعتمد" else "قياسك ${Pace.label(m.perMinute)}",
+                                    (if (base.fromTests) "آخر الاختبارات: " else "الجولات: ") + base.parts.takeLast(3).joinToString("، ") { Pace.label(it) },
                                     style = WirdType.small, color = SAND,
                                 )
-                                runCatching { Fmt.date(LocalDateTime.parse(m.at).toLocalDate()) }.getOrNull()?.let {
+                                Text(
+                                    when {
+                                        p.tuned != null -> "قياسك ${Pace.label(base.perMinute)}"
+                                        base.spread > Pace.WIDE_SPREAD -> "بينها فرق واضح، والأدق أن تعيد القياس"
+                                        base.fromTests -> "متوسطها هو المعتمد"
+                                        else -> "الوسط هو المعتمد"
+                                    },
+                                    style = WirdType.small, color = SAND,
+                                )
+                                runCatching { Fmt.date(LocalDateTime.parse(base.at).toLocalDate()) }.getOrNull()?.let {
                                     Text("قيست $it", style = WirdType.small, color = SAND)
                                 }
                             }
@@ -227,7 +235,7 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                     } else {
                         VellumButton("ابدأ الجلسة", ::start)
                         Spacer(Modifier.height(10.dp))
-                        DarkButton("أعد القياس", Modifier.fillMaxWidth(), onClick = onMeasure)
+                        DarkButton(if (base?.fromTests == true) "قِس من جديد بثلاث جولات" else "أعد القياس", Modifier.fillMaxWidth(), onClick = onMeasure)
                     }
                 }
             }
@@ -241,9 +249,9 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                 onLess = { vm.isgPace(p.copy(tuned = Pace.step(rate, -1))) },
                 onMore = { vm.isgPace(p.copy(tuned = Pace.step(rate, 1))) },
             )
-            if (p.tuned != null && p.measure != null) {
+            if (p.tuned != null && base != null) {
                 Text(
-                    "ارجع إلى قياسك ${Pace.label(p.measure.perMinute)}",
+                    "ارجع إلى قياسك ${Pace.label(base.perMinute)}",
                     style = WirdType.label,
                     color = c.accent,
                     modifier = Modifier

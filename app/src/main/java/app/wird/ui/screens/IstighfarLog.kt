@@ -191,6 +191,13 @@ internal fun SpeedPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
                 ),
             )
             Note("المتوسط موزون من كل الاختبارات. التقدير حسابي، والتعب والراحة يزيدان المدة.")
+            // رقم واحد معتمد في التطبيق كله: نقول هنا على أي سرعة تسير «بلا لمس» ومن أين جاءت
+            app.wird.domain.Pace.base(state.isg)?.let { b ->
+                Note(
+                    "جلسة «بلا لمس» تعتمد ${app.wird.domain.Pace.label(b.perMinute)} في الدقيقة، " +
+                        if (b.fromTests) "من هذه الاختبارات." else "من آخر قياس بثلاث جولات.",
+                )
+            }
             Spacer(Modifier.height(6.dp))
             tests.withIndex().reversed().forEach { (i, t) ->
                 Column(Modifier.padding(horizontal = Gutter)) {
