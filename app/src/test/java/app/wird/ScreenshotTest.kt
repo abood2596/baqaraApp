@@ -54,8 +54,13 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
             if (name == "dhikr" || name.startsWith("isg") || name.startsWith("pace")) isgSample(it, name) else it
         }.let { st ->
             // دفتر فيه ست قراءات سابقة، وقراءة اليوم دفعتان من ثلاث
-            if (name in setOf("reading-done", "today-reading", "times")) st.copy(acts = readingSample(st.today, name == "reading-done")) else st
+            if (name in setOf("reading-done", "today-reading", "times")) st.copy(acts = readingSample(st.today, name == "reading-done"))
+            else if (name.startsWith("book")) bookSample(isgSample(st, name), heavy = name == "book-heavy") else st
         }
+        app.wird.ui.screens.sittingStart = if (name == "book-sitting") state.acts.last { it.kind == "isg" && it.trust == "measured" } else null
+        // جمل اليوم تبدأ من جديد في كل لقطة
+        rule.activity.getSharedPreferences("wird_ui", android.content.Context.MODE_PRIVATE).edit().remove("insights_said").commit()
+        if (name.startsWith("book")) app.wird.ui.screens.MushafPrefs.saveBaqara(rule.activity, 37)
         app.wird.ui.screens.paperStart = if (name == "paper-run") app.wird.data.PaperClock(1_797_940_000_000, 1_334_000) else null
         // جلسة «بلا لمس» في كل حالاتها
         app.wird.ui.screens.paceStartMeasuring = name == "pace-measure"
@@ -97,8 +102,8 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                     vm = NoActions,
                     startTab = when (name) {
                         "khatma" -> Tab.KHATMA
-                        "ledger", "trace", "times" -> Tab.TRACE
-                        "dhikr", "isg-counter", "isg-reports", "isg-log", "isg-speed" -> Tab.DHIKR
+                        "ledger", "trace", "times", "book-athar" -> Tab.TRACE
+                        "dhikr", "book-dhikr", "isg-counter", "isg-reports", "isg-log", "isg-speed" -> Tab.DHIKR
                         "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over" -> Tab.DHIKR
                         "settings" -> Tab.SETTINGS
                         else -> Tab.TODAY
@@ -110,7 +115,10 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "isg-counter" -> "counter:0"
                         "isg-reports" -> "reports"
                         "isg-log" -> "log"
-                        "isg-speed" -> "speed"
+                        "isg-speed", "book-speed" -> "speed"
+                        "book-log" -> "log"
+                        "book-pace" -> "pace:3"
+                        "book-sitting" -> "counter:2"
                         else -> if (name.startsWith("pace")) "pace:2" else null
                     },
                     startMushaf = when (name) {
@@ -124,6 +132,12 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                     },
                     startBaqara = name == "mushaf-baqara" || name == "reading-done",
                     startPaper = name == "paper" || name == "paper-run",
+                    startDay = when (name) {
+                        "book-day" -> state.today
+                        "book-yesterday" -> state.today.minusDays(1)
+                        "book-old" -> state.today.minusDays(12)
+                        else -> null
+                    },
                     glass = false,
                 )
             }
@@ -149,7 +163,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
+            listOf("today", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
@@ -163,7 +177,7 @@ class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> =
-            listOf("today", "today-reading", "reading-done", "times", "khatma", "dhikr", "isg-reports", "isg-log", "pace-setup", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
+            listOf("today", "book-today", "book-athar", "book-day", "book-yesterday", "book-old", "book-dhikr", "book-log", "book-speed", "book-pace", "book-sitting", "today-reading", "reading-done", "times", "khatma", "dhikr", "isg-reports", "isg-log", "pace-setup", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
     }
 }
 

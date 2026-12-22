@@ -12,6 +12,7 @@ import app.wird.data.Snapshots
 import app.wird.data.WirdDatabase
 import app.wird.data.WirdRepository
 import app.wird.domain.ActKind
+import app.wird.domain.Istighfar
 import app.wird.domain.Marks
 import app.wird.domain.Readings
 import app.wird.domain.Trust
@@ -109,6 +110,27 @@ class LedgerDbTest {
         assertEquals(5, k.amount)
         repo.undoLast(setOf(day))
         assertEquals(ActKind.READ.key, repo.acts().single().kind)
+    }
+
+    @Test
+    fun deletingASittingTakesItsNumbersToo() = runBlocking<Unit> {
+        val repo = freshRepo()
+        repo.istighfar(day, 2, 700, 5000)
+        repo.addDhikr(day, Istighfar.SECONDS, 720)
+        val a = act(700, 2..3, 0).copy(kind = ActKind.ISTIGHFAR.key, fromPage = 0, toPage = 0, amount = 500, activeSec = 510, slot = 2, marks = "")
+        repo.saveAct(a)
+        repo.deleteAct(a)
+        repo.deleteAct(a) // مرة ثانية لا تنقص شيئًا
+        assertEquals(200, repo.dhikrCount(day, Istighfar.TOTAL))
+        assertEquals(200, repo.dhikrCount(day, Istighfar.slotKey(2)))
+        assertEquals(210, repo.dhikrCount(day, Istighfar.SECONDS))
+        // القراءة يُحذف وقتها وحده
+        repo.saveAct(act(100, 2..49, 100))
+        val s = repo.saveSession(day, 1, true, 0, "15:00")!!
+        repo.closeReading(100, false, s)
+        repo.deleteAct(repo.acts().single())
+        assertTrue(repo.acts().isEmpty())
+        assertEquals(1, repo.day(day)!!.baqara)
     }
 
     @Test
