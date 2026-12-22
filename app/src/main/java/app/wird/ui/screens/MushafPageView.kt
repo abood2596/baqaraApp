@@ -59,7 +59,8 @@ enum class PageStyle(val key: String, val title: String) {
     FRAMED("framed", "إطار مذهّب");
 
     companion object {
-        fun of(key: String?): PageStyle = entries.firstOrNull { it.key == key } ?: FRAMED
+        // اختيارك: الصفحة المفتوحة هي الأساس
+        fun of(key: String?): PageStyle = entries.firstOrNull { it.key == key } ?: OPEN
     }
 }
 
@@ -88,7 +89,7 @@ internal fun MushafPageView(n: Int, text: MushafText, style: PageStyle, modifier
             Modifier
                 .fillMaxSize()
                 .then(if (frame) Modifier.padding(horizontal = 8.dp, vertical = 8.dp).drawBehind { illuminatedFrame(c.gold, c.ink) } else Modifier)
-                .padding(horizontal = if (frame) 16.dp else 20.dp, vertical = if (frame) 14.dp else 10.dp),
+                .padding(horizontal = if (frame) 22.dp else 24.dp, vertical = if (frame) 18.dp else 12.dp),
         ) {
             PageHead(n, text, frame)
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
@@ -103,13 +104,13 @@ internal fun MushafPageView(n: Int, text: MushafText, style: PageStyle, modifier
 @Composable
 private fun PageHead(n: Int, text: MushafText, frame: Boolean) {
     val c = Wird.colors
-    val label = WirdType.small.copy(fontFamily = Amiri, fontSize = 13.sp)
+    val label = WirdType.small.copy(fontFamily = Amiri, fontSize = 14.sp)
     Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("سورة ${MushafText.surahName(text.surahOf(n))}", style = label, color = c.ink.copy(alpha = 0.78f))
         Spacer(Modifier.weight(1f))
         Text("الجزء ${arabicDigits(Mushaf.juzOf(n))}", style = label, color = c.ink.copy(alpha = 0.78f))
     }
-    if (!frame) OrnateRule()
+    if (!frame) HeadRule()
 }
 
 /** ذيل الصفحة: رقمها بالأرقام المشرقية بين جناحين ذهبيين. */
@@ -249,18 +250,23 @@ private fun PageSkeleton(n: Int, text: MushafText, failed: Boolean, onRetry: () 
 /** عمق الورق: ظل خفيف عند الكعب، وأطراف أوراق رفيعة عند الحافة الخارجية. */
 private fun DrawScope.paperDepth(ink: Color, spineLeft: Boolean) {
     val w = size.width
-    val shade = 22.dp.toPx()
+    // ضوء دافئ على وسط الورقة، وظلال ناعمة عند الرأس والذيل
+    drawRect(Brush.verticalGradient(listOf(ink.copy(alpha = 0.06f), Color.Transparent, Color.Transparent, ink.copy(alpha = 0.07f))))
+    // الكعب: ظل أعمق قرب الخياطة، يذوب نحو الداخل
+    val shade = 40.dp.toPx()
+    val dark = ink.copy(alpha = 0.16f)
+    val mid = ink.copy(alpha = 0.05f)
     val spine = Brush.horizontalGradient(
-        if (spineLeft) listOf(ink.copy(alpha = 0.07f), Color.Transparent) else listOf(Color.Transparent, ink.copy(alpha = 0.07f)),
+        if (spineLeft) listOf(dark, mid, Color.Transparent) else listOf(Color.Transparent, mid, dark),
         startX = if (spineLeft) 0f else w - shade,
         endX = if (spineLeft) shade else w,
     )
     drawRect(spine, topLeft = Offset(if (spineLeft) 0f else w - shade, 0f), size = Size(shade, size.height))
-    // حافة الأوراق: خطوط شعرية متتالية في الطرف المقابل للكعب
-    val edgeX = if (spineLeft) w - 1.dp.toPx() else 1.dp.toPx()
-    for (i in 0 until 3) {
-        val x = if (spineLeft) edgeX - i * 1.6.dp.toPx() else edgeX + i * 1.6.dp.toPx()
-        drawLine(ink.copy(alpha = 0.10f - i * 0.025f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 0.6.dp.toPx())
+    // حافة الأوراق: خمس ورقات رفيعة متراصّة في الطرف المقابل للكعب
+    val edgeX = if (spineLeft) w - 0.8.dp.toPx() else 0.8.dp.toPx()
+    for (i in 0 until 5) {
+        val x = if (spineLeft) edgeX - i * 1.8.dp.toPx() else edgeX + i * 1.8.dp.toPx()
+        drawLine(ink.copy(alpha = 0.20f - i * 0.035f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 0.7.dp.toPx())
     }
 }
 
@@ -295,5 +301,27 @@ private fun DrawScope.illuminatedFrame(gold: Color, ink: Color) {
     listOf(Offset(size.width / 2, outer + band / 2), Offset(size.width / 2, size.height - outer - band / 2)).forEach { m ->
         val d = 4.dp.toPx()
         drawPath(Path().apply { moveTo(m.x, m.y - d); lineTo(m.x + d * 1.6f, m.y); lineTo(m.x, m.y + d); lineTo(m.x - d * 1.6f, m.y); close() }, gold)
+    }
+}
+
+/** خط الرأس: شريطان ذهبيان رفيعان بينهما ثلاث معيّنات، أوضح من الفاصل العادي. */
+@Composable
+private fun HeadRule() {
+    val gold = Wird.colors.gold
+    Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+        val y = size.height / 2
+        val m = size.width / 2
+        val gap = 22.dp.toPx()
+        val fadeL = Brush.horizontalGradient(listOf(gold.copy(alpha = 0.1f), gold), endX = m - gap)
+        val fadeR = Brush.horizontalGradient(listOf(gold, gold.copy(alpha = 0.1f)), startX = m + gap, endX = size.width)
+        drawLine(fadeL, Offset(0f, y - 1.5.dp.toPx()), Offset(m - gap, y - 1.5.dp.toPx()), strokeWidth = 1.dp.toPx())
+        drawLine(fadeL, Offset(0f, y + 1.5.dp.toPx()), Offset(m - gap, y + 1.5.dp.toPx()), strokeWidth = 0.5.dp.toPx())
+        drawLine(fadeR, Offset(m + gap, y - 1.5.dp.toPx()), Offset(size.width, y - 1.5.dp.toPx()), strokeWidth = 1.dp.toPx())
+        drawLine(fadeR, Offset(m + gap, y + 1.5.dp.toPx()), Offset(size.width, y + 1.5.dp.toPx()), strokeWidth = 0.5.dp.toPx())
+        listOf(-12f, 0f, 12f).forEach { dx ->
+            val r = (if (dx == 0f) 4.5f else 2.5f).dp.toPx()
+            val cx = m + dx.dp.toPx()
+            drawPath(Path().apply { moveTo(cx, y - r); lineTo(cx + r, y); lineTo(cx, y + r); lineTo(cx - r, y); close() }, gold)
+        }
     }
 }

@@ -109,18 +109,34 @@ object MushafFonts {
         val done = AtomicInteger(Mushaf.TOTAL - missing.size)
         bulk.value = done.get()
         val gate = Semaphore(4)
-        val results = missing.map { p ->
-            async {
-                gate.withPermit {
-                    val ok = ensure(context, p)
-                    if (ok) bulk.value = done.incrementAndGet()
-                    ok
+        try {
+            val results = missing.map { p ->
+                async {
+                    gate.withPermit {
+                        val ok = ensure(context, p)
+                        if (ok) bulk.value = done.incrementAndGet()
+                        ok
+                    }
                 }
-            }
-        }.awaitAll()
-        bulk.value = null
-        results.all { it }
+            }.awaitAll()
+            results.all { it }
+        } finally {
+            // عند الإيقاف المؤقت أو الانتهاء
+            bulk.value = null
+        }
     }
+
+    /** يفحص كل الصفحات على الجهاز، ويحذف التالف منها ليُنزَّل من جديد. يعيد عدد ما حُذف. */
+    suspend fun repair(context: Context): Int = withContext(Dispatchers.IO) {
+        scan(context)
+        val before = _have.value
+        before.forEach { p -> if (file(context, p).length() <= 1024 || typeface(context, p) == null) { file(context, p).delete() } }
+        scan(context)
+        (before - _have.value).size
+    }
+
+    /** الحجم التقريبي لصفحة واحدة بالميغا. */
+    const val PAGE_MB = 0.33
 
     fun deleteAll(context: Context) {
         dir(context).listFiles()?.forEach { it.delete() }

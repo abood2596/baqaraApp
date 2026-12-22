@@ -365,6 +365,7 @@ private fun MushafMore(style: PageStyle, onStyle: (PageStyle) -> Unit, onClose: 
     val have by MushafFonts.have.collectAsState()
     val bulk by MushafFonts.bulk.collectAsState()
     var result by remember { mutableStateOf<String?>(null) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     Box(Modifier.fillMaxSize().background(c.ink.copy(alpha = 0.35f)).press(label = "إغلاق", onClick = onClose)) {
         Column(
             Modifier
@@ -380,35 +381,66 @@ private fun MushafMore(style: PageStyle, onStyle: (PageStyle) -> Unit, onClose: 
             Segments(PageStyle.entries.map { it.title }, style.ordinal, { onStyle(PageStyle.entries[it]) }, Modifier.padding(horizontal = Gutter))
             Spacer(Modifier.height(18.dp))
             Text("مكتبة المصحف", style = WirdType.section, color = c.ink, modifier = Modifier.padding(horizontal = Gutter))
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "${have.size} من ${Mushaf.TOTAL} صفحة على جهازك",
-                style = WirdType.body,
-                color = c.muted,
-                modifier = Modifier.padding(horizontal = Gutter),
-            )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
+            // بطاقة الحالة: كم صفحة على الجهاز، وكم تأخذ، وكم بقي
+            val onPhone = have.size
+            val left = Mushaf.TOTAL - onPhone
+            Row(
+                Modifier
+                    .padding(horizontal = Gutter)
+                    .fillMaxWidth()
+                    .border(0.8.dp, c.gold.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("${arabicDigits(onPhone)} من ${arabicDigits(Mushaf.TOTAL)}", style = WirdType.section.copy(fontFamily = Amiri), color = c.ink)
+                    Text(
+                        if (left == 0) "المصحف كامل على جهازك، يقرأ بلا نت" else "صفحة على جهازك، وباقي حوالي ${(left * MushafFonts.PAGE_MB).toInt()} ميغا",
+                        style = WirdType.small,
+                        color = c.muted,
+                    )
+                }
+                ShamsaMark(size = 34.dp)
+            }
+            Spacer(Modifier.height(10.dp))
+            GoldProgress((bulk ?: onPhone) / Mushaf.TOTAL.toFloat(), Modifier.padding(horizontal = Gutter))
+            Spacer(Modifier.height(14.dp))
             val b = bulk
             if (b != null) {
-                Box(Modifier.padding(horizontal = Gutter).fillMaxWidth().height(4.dp).background(c.line)) {
-                    Box(Modifier.fillMaxWidth(b / Mushaf.TOTAL.toFloat()).height(4.dp).background(c.accent))
+                Note("بنزّل… ${arabicDigits(b)} من ${arabicDigits(Mushaf.TOTAL)}. خلّي هالنافذة مفتوحة، ولو انقطع النت بيكمل من مكانه.")
+                LineButton("إيقاف مؤقت", Modifier.padding(horizontal = Gutter).fillMaxWidth(), minHeight = 50.dp) {
+                    job?.cancel()
+                    job = null
+                    result = "وقّفت التنزيل. اكبس «كمّل التنزيل» وبيكمل من مكانه."
                 }
-                Note("بنزّل… $b من ${Mushaf.TOTAL}. خلّي الشاشة مفتوحة، ولو انقطع النت بكمل من مكانه.")
-            } else if (have.size < Mushaf.TOTAL) {
+            } else if (left > 0) {
                 LineButton(
-                    "نزّل المصحف كاملًا للقراءة بلا نت",
+                    if (onPhone > 3) "كمّل التنزيل" else "نزّل المصحف كاملًا للقراءة بلا نت",
                     Modifier.padding(horizontal = Gutter).fillMaxWidth(),
                     minHeight = 52.dp,
                 ) {
-                    scope.launch {
+                    result = null
+                    job = scope.launch {
                         val ok = MushafFonts.downloadAll(ctx)
-                        result = if (ok) "صار المصحف كاملًا على جهازك." else "وقف التنزيل قبل ما يخلص. اكبس مرة تانية وبكمل من مكانه."
+                        result = if (ok) "صار المصحف كاملًا على جهازك." else "وقف التنزيل قبل ما يخلص. اكبس مرة تانية وبيكمل من مكانه."
                     }
                 }
-                Note("حوالي ${MushafFonts.TOTAL_MB} ميغا على الجهاز. الأفضل على نت سريع.")
-            } else {
-                LineButton("احذف خطوط المصحف من جهازي", Modifier.padding(horizontal = Gutter).fillMaxWidth(), minHeight = 52.dp) {
-                    MushafFonts.deleteAll(ctx)
+                Note("الأفضل على نت سريع.")
+            }
+            if (b == null && onPhone > 0) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.padding(horizontal = Gutter).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LineButton("افحص وصلّح", Modifier.weight(1f), minHeight = 46.dp) {
+                        scope.launch {
+                            val n = MushafFonts.repair(ctx)
+                            result = if (n == 0) "كل الصفحات سليمة." else "صلّحت ${arabicDigits(n)} صفحة، بتنزل من جديد لما تفتحها."
+                        }
+                    }
+                    LineButton("احذف من جهازي", Modifier.weight(1f), minHeight = 46.dp) {
+                        MushafFonts.deleteAll(ctx)
+                        result = "حذفت خطوط المصحف من جهازك."
+                    }
                 }
             }
             result?.let { Note(it) }

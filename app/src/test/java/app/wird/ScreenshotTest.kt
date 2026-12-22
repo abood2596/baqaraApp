@@ -56,8 +56,8 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
         }
         // شكل صفحة المصحف للقطات المقارنة
         rule.activity.getSharedPreferences("wird_ui", android.content.Context.MODE_PRIVATE).edit()
-            .putString("page_style", if (name == "mushaf-open") "open" else "framed").commit()
-        app.wird.ui.screens.readerChromeOnOpen = name !in setOf("mushaf-open", "mushaf-framed")
+            .putString("page_style", if (name == "mushaf-framed") "framed" else "open").commit()
+        app.wird.ui.screens.readerChromeOnOpen = name !in setOf("mushaf", "mushaf-open", "mushaf-framed")
         if (name == "mushaf-loading") {
             // نثبّت لحظة التنزيل: التقدّم عند منتصفه تقريبًا والساعة متوقفة
             rule.mainClock.autoAdvance = false
