@@ -252,3 +252,18 @@ private fun MushafDoor(title: String, line: String, fraction: Float, modifier: M
         GoldProgress(fraction, track = c.paper.copy(alpha = 0.14f))
     }
 }
+
+/** شريطة العلامة: محدّدة بالذهبي، وممتلئة بالبرتقالي حين تكون الصفحة معلّمة. */
+@Composable
+internal fun BookmarkGlyph(on: Boolean) {
+    val c = Wird.colors
+    Canvas(Modifier.size(width = 16.dp, height = 22.dp)) {
+        val w = size.width
+        val h = size.height
+        val p = Path().apply {
+            moveTo(0f, 0f); lineTo(w, 0f); lineTo(w, h); lineTo(w / 2, h * 0.74f); lineTo(0f, h); close()
+        }
+        if (on) drawPath(p, c.accent)
+        else drawPath(p, c.ink.copy(alpha = 0.75f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+    }
+}

@@ -158,6 +158,8 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             val now = LocalDateTime.now()
             val before = state.value.baqaraTotal
             val saved = repo.saveSession(todayKey(), slot.ordinal, withBaqara, toPage, Fmt.time(now.hour * 60 + now.minute))
+            // بقرة سُجّلت (من المصحف أو من الجلسة): القراءة التالية من المصحف تبدأ من أولها
+            if (saved != null && withBaqara) app.wird.ui.screens.MushafPrefs.saveBaqara(getApplication(), app.wird.domain.Mushaf.BAQARA_FIRST)
             // قراءة البقرة تزيد المجموع واحدًا، فإن عبر منزلة نهنّئه بها
             val reached = if (saved != null && withBaqara) Faith.milestoneCrossed(before, before + 1) else null
             when {
