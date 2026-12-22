@@ -58,6 +58,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
         rule.activity.getSharedPreferences("wird_ui", android.content.Context.MODE_PRIVATE).edit()
             .putString("page_style", if (name == "mushaf-framed") "framed" else "open").commit()
         app.wird.ui.screens.readerChromeOnOpen = name !in setOf("mushaf", "mushaf-open", "mushaf-framed")
+        app.wird.ui.screens.readerStartSheet = if (name == "mushaf-library") "more" else null
         if (name == "mushaf-loading") {
             // نثبّت لحظة التنزيل: التقدّم عند منتصفه تقريبًا والساعة متوقفة
             rule.mainClock.autoAdvance = false
@@ -89,7 +90,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "mushaf" -> 2
                         "mushaf-mid" -> 250
                         "mushaf-baqara" -> 20
-                        "mushaf-open", "mushaf-framed" -> 250
+                        "mushaf-open", "mushaf-framed", "mushaf-library" -> 250
                         "mushaf-loading" -> 3
                         else -> null
                     },
@@ -119,7 +120,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading")
+            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }

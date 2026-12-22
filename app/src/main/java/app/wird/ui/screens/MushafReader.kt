@@ -95,6 +95,9 @@ object MushafPrefs {
 /** يظهر الشريطان عند الفتح؟ (اللقطات تطفئهما لترى الصفحة كاملة.) */
 internal var readerChromeOnOpen = true
 
+/** نافذة تُفتح مع القارئ (للقطات فقط). */
+internal var readerStartSheet: String? = null
+
 /** ثواني البقاء على صفحة حتى تُحسب مقروءة. */
 private const val DWELL_MS = 12_000L
 
@@ -111,7 +114,7 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     val pager = rememberPagerState(initialPage = (startPage.coerceIn(1, Mushaf.TOTAL) - 1)) { Mushaf.TOTAL }
     val page = pager.currentPage + 1
     var chrome by rememberSaveable { mutableStateOf(readerChromeOnOpen) }
-    var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    var sheet by rememberSaveable { mutableStateOf(readerStartSheet) }
     val read = remember { mutableStateListOf<Int>() }
     val scope = rememberCoroutineScope()
     var marks by remember { mutableStateOf(MushafPrefs.marks(ctx)) }
