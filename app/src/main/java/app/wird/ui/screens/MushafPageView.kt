@@ -175,6 +175,7 @@ private fun PageSkeleton(n: Int, text: MushafText, failed: Boolean, onRetry: () 
     val lines = remember(n) { text.page(n) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val rows = maxOf(lines.size, 8)
+        val rowH = maxHeight / rows
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
             lines.forEachIndexed { i, l ->
                 val w = when (l.type) {
@@ -182,7 +183,7 @@ private fun PageSkeleton(n: Int, text: MushafText, failed: Boolean, onRetry: () 
                     app.wird.domain.MushafLine.Type.BASMALA -> 0.55f
                     else -> if (l.centered) 0.6f else if (i == lines.lastIndex) 0.82f else 1f
                 }
-                Box(Modifier.fillMaxWidth().height(maxHeight / rows), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(rowH), contentAlignment = Alignment.Center) {
                     Box(
                         Modifier
                             .fillMaxWidth(w)
