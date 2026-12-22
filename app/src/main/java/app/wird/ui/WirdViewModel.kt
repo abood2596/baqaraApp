@@ -32,11 +32,16 @@ import app.wird.widget.IstighfarWidget
 import kotlinx.coroutines.Job
 import app.wird.domain.Ledger
 import app.wird.domain.Mushaf
+import app.wird.domain.PacePhase
+import app.wird.domain.PaceSession
+import app.wird.domain.PaceSettings
 import app.wird.domain.Prayer
 import app.wird.domain.ReadWindow
 import app.wird.domain.Stats
 import app.wird.notify.Reminder
 import app.wird.notify.Reminders
+import app.wird.pace.PaceService
+import app.wird.pace.PaceStore
 import app.wird.ui.theme.ThemeMode
 import app.wird.ui.theme.ThemePrefs
 import kotlinx.coroutines.Dispatchers
@@ -424,6 +429,41 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
 
     override fun isgAddTest(t: SpeedTest) {
         saveIsg(_isg.value.copy(tests = _isg.value.tests + t))
+    }
+
+    @Volatile private var savingPace = false
+
+    override fun isgPace(p: PaceSettings) = saveIsg(_isg.value.copy(pace = p))
+
+    override fun isgSavePaced(s: PaceSession, count: Int) {
+        // لا تُحفظ الجلسة مرتين ولو تكرر الضغط
+        if (savingPace || PaceStore.session.value.phase != PacePhase.DONE) return
+        val n = count.coerceIn(0, Istighfar.MAX_DAY)
+        if (n == 0) return PaceService.clear(getApplication())
+        savingPace = true
+        val day = s.day.ifBlank { todayKey() }
+        val set = _isg.value.settings
+        if (set.start == null) saveIsg(_isg.value.copy(settings = set.copy(start = day)))
+        val totalBefore = state.value.isgTotal
+        appScope.launch {
+            writePending()
+            _pending.value = IsgPending()
+            val ok = runCatching { repo.addPaced(day, s.slot, n, s.seconds, set.goal) }
+            val after = ok.getOrNull()
+            // تبقى الجلسة معلّقة حتى تُكتب فعلًا، فلا يضيع عددها إن فشل الحفظ
+            if (after != null) PaceService.clear(getApplication())
+            savingPace = false
+            val crossed = Istighfar.MILESTONES.lastOrNull { totalBefore < it.count && totalBefore + n >= it.count }
+            say(
+                when {
+                    after == null -> "تعذّر الحفظ، والعدد باقٍ. حاول ثانية"
+                    crossed != null -> "بلغتَ «${crossed.title}»: ${Istighfar.num(crossed.count)} استغفار منذ البداية"
+                    after >= set.goal && after - n < set.goal -> Istighfar.DONE
+                    else -> "حُفظت الجلسة: ${Istighfar.num(n)} بالإيقاع"
+                },
+            )
+            refreshWidget()
+        }
     }
 
     override fun isgDeleteTest(index: Int) {

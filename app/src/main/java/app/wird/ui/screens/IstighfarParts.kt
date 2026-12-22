@@ -127,7 +127,8 @@ internal fun Bar(value: Float, height: androidx.compose.ui.unit.Dp = 4.dp, onDar
 fun IsgOverlay(route: String, state: WirdState, vm: WirdActions, onClose: () -> Unit, onOpen: (String) -> Unit) {
     BackHandler(onBack = onClose)
     when {
-        route.startsWith("counter") -> CounterPage(IsgRoute.slotOf(route), state, vm, onClose)
+        route.startsWith("counter") -> CounterPage(IsgRoute.slotOf(route), state, vm, onClose) { onOpen(IsgRoute.pace(IsgRoute.slotOf(route))) }
+        route.startsWith("pace") -> PacePage(IsgRoute.paceSlotOf(route), state, vm, onClose)
         route == IsgRoute.SPEED -> SpeedPage(state, vm, onClose)
         route == IsgRoute.LOG -> LogPage(state, vm, onClose)
         route == IsgRoute.REPORTS -> ReportsPage(state, onClose)

@@ -1,0 +1,681 @@
+package app.wird.ui.screens
+
+import android.Manifest
+import android.os.Build
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wird.domain.Fmt
+import app.wird.domain.Istighfar
+import app.wird.domain.Pace
+import app.wird.domain.PaceMeasure
+import app.wird.domain.PacePhase
+import app.wird.domain.PaceSession
+import app.wird.domain.PaceSet
+import app.wird.domain.PaceSettings
+import app.wird.domain.PaceStop
+import app.wird.notify.Reminders
+import app.wird.pace.PaceAudio
+import app.wird.pace.PaceService
+import app.wird.pace.PaceStore
+import app.wird.ui.WirdActions
+import app.wird.ui.WirdState
+import app.wird.ui.components.ConfirmDialog
+import app.wird.ui.components.Gutter
+import app.wird.ui.components.Hairline
+import app.wird.ui.components.Note
+import app.wird.ui.components.RepeatButton
+import app.wird.ui.components.SectionHeader
+import app.wird.ui.components.Shamsa
+import app.wird.ui.components.fixedScale
+import app.wird.ui.components.interlace
+import app.wird.ui.components.press
+import app.wird.ui.theme.Alexandria
+import app.wird.ui.theme.Amiri
+import app.wird.ui.theme.Wird
+import app.wird.ui.theme.WirdType
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
+import kotlin.math.roundToInt
+
+// «بلا لمس»: الهاتف بجانبك، والنبضة تقودك، والتطبيق يعدّ. قياس، ثم جلسة، ثم مراجعة العدد.
+
+private val GOLD = Color(0xFFE8C77A)
+private val SAND = Color(0xFFCFC6AE)
+
+/** لقطات المراجعة تفتح القياس مباشرة. */
+internal var paceStartMeasuring = false
+
+/** الرقم في قلب الشمسة، أصغر قليلًا من الألف فصاعدًا فلا يلمس الحافة. */
+@Composable
+private fun countStyle(n: Int) =
+    WirdType.stat.copy(fontSize = if (n >= 10_000) 32.sp else if (n >= 1_000) 38.sp else 46.sp, lineHeight = 50.sp).fixedScale()
+
+/** باب الجلسة في لوحة الاستغفار. يعرض الجلسة القائمة أو التي تنتظر الحفظ إن وُجدت. */
+@Composable
+internal fun PaceDoor(onOpen: () -> Unit) {
+    val s by PaceStore.session.collectAsStateWithLifecycle()
+    val text = when (s.phase) {
+        PacePhase.IDLE -> "جلسة بلا لمس"
+        PacePhase.RUNNING -> "الجلسة تعمل: ${Istighfar.num(s.count)}"
+        PacePhase.PAUSED -> "الجلسة متوقفة: ${Istighfar.num(s.count)}"
+        PacePhase.DONE -> "احفظ جلستك: ${Istighfar.num(s.count)}"
+    }
+    DarkButton(text, Modifier.fillMaxWidth(), onClick = onOpen)
+}
+
+@Composable
+internal fun PacePage(slot: Int?, state: WirdState, vm: WirdActions, onClose: () -> Unit) {
+    val s by PaceStore.session.collectAsStateWithLifecycle()
+    var measuring by rememberSaveable { mutableStateOf(paceStartMeasuring) }
+    when {
+        s.active -> PaceRunning(s, state, onClose)
+        s.phase == PacePhase.DONE -> PaceDone(s, vm, onClose)
+        measuring -> {
+            BackHandler { measuring = false }
+            PaceMeasuring(onBack = { measuring = false }) {
+                // قياس جديد يلغي ضبطًا يدويًا قديمًا
+                vm.isgPace(state.isg.pace.copy(measure = it, tuned = null))
+                measuring = false
+            }
+        }
+        else -> PaceSetup(slot, state, vm, onClose) { measuring = true }
+    }
+}
+
+/* ───────────────────────── قبل الجلسة ───────────────────────── */
+
+@Composable
+private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: () -> Unit, onMeasure: () -> Unit) {
+    val c = Wird.colors
+    val ctx = LocalContext.current
+    val p = state.isg.pace
+    val rate = p.perMinute
+    val today = state.isgToday
+    var goal by rememberSaveable(slot) {
+        mutableIntStateOf(
+            Pace.suggestGoal(
+                slotDone = slot?.let { today.slots[it] } ?: 0,
+                slotTarget = slot?.let { state.isgSettings.slots[it] } ?: 0,
+                dayDone = today.count,
+                dayGoal = state.isgSettings.goal,
+                slot = slot,
+            ),
+        )
+    }
+    var editGoal by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { PaceAudio.silence() } }
+
+    fun begin() {
+        PaceAudio.silence()
+        PaceService.begin(ctx, PaceSession(day = state.todayKey, slot = slot, goal = goal, perMinute = rate ?: return))
+    }
+    // الإشعار فيه زر الإيقاف. الجلسة تعمل من دونه أيضًا
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { begin() }
+    fun start() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !Reminders.canNotify(ctx)) {
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            begin()
+        }
+    }
+    fun hear(set: PaceSet, settings: PaceSettings = p) = PaceAudio.sample(ctx, set, settings.perMinute ?: 50.0, settings.volume / 100f)
+
+    Page("جلسة بلا لمس", onClose) {
+        Spacer(Modifier.height(14.dp))
+        Column(
+            Modifier
+                .padding(horizontal = Gutter)
+                .fillMaxWidth()
+                .background(if (c.isDark) c.night else INK_FIELD),
+        ) {
+            Box {
+                Canvas(Modifier.matchParentSize()) {
+                    interlace(Color(0xFFC9A24E).copy(alpha = 0.12f), 34.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
+                }
+                Column(Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Shamsa(size = 116.dp, plate = true, plateRadius = 48f) {
+                            Text(
+                                rate?.let { Pace.label(it) } ?: "؟",
+                                style = WirdType.statSmall.copy(fontSize = 19.sp).fixedScale(),
+                                color = INK_FIELD,
+                                maxLines = 1,
+                            )
+                        }
+                        Column(Modifier.weight(1f)) {
+                            val m = p.measure
+                            if (m == null) {
+                                Text("لم نقس سرعتك بعد", style = WirdType.section.copy(fontSize = 18.sp), color = VELLUM)
+                                Text(
+                                    "ثلاث جولات، كل جولة 30 ثانية، ونأخذ الوسط. من دونها يكون العدد تخمينًا.",
+                                    style = WirdType.small, color = SAND,
+                                )
+                            } else {
+                                Text(
+                                    if (p.tuned == null) "سرعتك المقيسة في الدقيقة" else "سرعة ضبطتَها أنت",
+                                    style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = VELLUM,
+                                )
+                                Text("الجولات: " + m.rounds.joinToString("، ") { Pace.label(it) }, style = WirdType.small, color = SAND)
+                                Text(
+                                    if (p.tuned == null) "الوسط هو المعتمد" else "قياسك ${Pace.label(m.perMinute)}",
+                                    style = WirdType.small, color = SAND,
+                                )
+                                runCatching { Fmt.date(LocalDateTime.parse(m.at).toLocalDate()) }.getOrNull()?.let {
+                                    Text("قيست $it", style = WirdType.small, color = SAND)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    if (rate == null) {
+                        VellumButton("قِس سرعتك", onMeasure)
+                    } else {
+                        VellumButton("ابدأ الجلسة", ::start)
+                        Spacer(Modifier.height(10.dp))
+                        DarkButton("أعد القياس", Modifier.fillMaxWidth(), onClick = onMeasure)
+                    }
+                }
+            }
+        }
+        if (rate != null) {
+            Spacer(Modifier.height(8.dp))
+            ValueRow("عدد الجلسة", Istighfar.num(goal)) { editGoal = true }
+            StepRow(
+                "سرعة النبضة",
+                "${Pace.label(rate)} في الدقيقة",
+                onLess = { vm.isgPace(p.copy(tuned = Pace.step(rate, -1))) },
+                onMore = { vm.isgPace(p.copy(tuned = Pace.step(rate, 1))) },
+            )
+            if (p.tuned != null && p.measure != null) {
+                Text(
+                    "ارجع إلى قياسك ${Pace.label(p.measure.perMinute)}",
+                    style = WirdType.label,
+                    color = c.accent,
+                    modifier = Modifier
+                        .padding(horizontal = Gutter)
+                        .press(label = "ارجع إلى قياسك") { vm.isgPace(p.copy(tuned = null)) }
+                        .padding(vertical = 12.dp),
+                )
+            }
+            Note(
+                "نحو ${Istighfar.durationMinutes((goal / rate).roundToInt().coerceAtLeast(1))}. ضع الهاتف بجانبك واستغفر مع كل نبضة. " +
+                    "تتوقف وحدها عند تمام العدد أو عند الاتصال.",
+            )
+        }
+
+        SectionHeader("الأصوات", "المس لتسمع")
+        SoundRow("النبضة، مع كل استغفار", p.pulseSet) {
+            vm.isgPace(p.copy(pulse = it.key))
+            hear(it)
+        }
+        SoundRow("الرنّة، كل مئة", p.hundredSet) {
+            vm.isgPace(p.copy(hundred = it.key))
+            PaceAudio.play(PaceAudio.clips(ctx, it).hundred)
+        }
+        SoundRow("الختام، عند تمام العدد", p.endSet) {
+            vm.isgPace(p.copy(end = it.key))
+            PaceAudio.play(PaceAudio.clips(ctx, it).end)
+        }
+        StepRow(
+            "علوّ النبضة",
+            "${p.volume}٪",
+            onLess = { p.copy(volume = (p.volume - 5).coerceAtLeast(10)).let { n -> vm.isgPace(n); hear(n.pulseSet, n) } },
+            onMore = { p.copy(volume = (p.volume + 5).coerceAtMost(150)).let { n -> vm.isgPace(n); hear(n.pulseSet, n) } },
+        )
+        Note("الصوت يتبع مستوى الوسائط في هاتفك.")
+        Spacer(Modifier.height(8.dp))
+        Note("إن انقطعت الجلسة والشاشة مطفأة: من إعدادات الهاتف، التطبيقات، وِرد، البطارية، اختر «بلا قيود».")
+    }
+    if (editGoal) {
+        NumberDialog(
+            title = "عدد الجلسة",
+            initial = goal,
+            max = Pace.MAX_GOAL,
+            note = "تتوقف الجلسة وحدها عنده، ويمكنك إيقافها قبله متى شئت.",
+            onDismiss = { editGoal = false },
+        ) {
+            goal = it.coerceAtLeast(Pace.MIN_GOAL)
+            editGoal = false
+        }
+    }
+}
+
+@Composable
+private fun VellumButton(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .background(VELLUM)
+            .press(haptic = true, label = text, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = WirdType.body.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp), color = INK_FIELD)
+    }
+}
+
+/** اختيار طقم من أربعة، ولمسه يُسمعه. */
+@Composable
+private fun SoundRow(title: String, selected: PaceSet, onPick: (PaceSet) -> Unit) {
+    val c = Wird.colors
+    Column(Modifier.padding(horizontal = Gutter)) {
+        Text(title, style = WirdType.body, color = c.ink, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PaceSet.entries.forEach { set ->
+                val on = set == selected
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .background(if (on) c.ink else Color.Transparent)
+                        .border(1.5.dp, c.ink)
+                        .press(role = Role.RadioButton, haptic = true, label = "$title: ${set.title}") { onPick(set) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(set.short, style = WirdType.label.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.paper else c.ink, maxLines = 1)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Hairline()
+    }
+}
+
+@Composable
+private fun StepRow(label: String, value: String, onLess: () -> Unit, onMore: () -> Unit) {
+    val c = Wird.colors
+    Column(Modifier.padding(horizontal = Gutter)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = WirdType.body, color = c.ink)
+                Text(value, style = WirdType.label.copy(fontFamily = Alexandria), color = c.muted)
+            }
+            RepeatButton("−", "$label أقل", onStep = onLess)
+            RepeatButton("+", "$label أكثر", onStep = onMore)
+        }
+        Hairline()
+    }
+}
+
+/* ───────────────────────── الجلسة ───────────────────────── */
+
+/** الإطار الداكن للجلسة، كصفحة المسبحة نفسها. */
+@Composable
+private fun DarkPage(title: String, trailing: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(INK_FIELD)) {
+        Canvas(Modifier.fillMaxSize()) {
+            interlace(Color(0xFFC9A24E).copy(alpha = 0.07f), 40.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .windowInsetsPadding(WindowInsets.navigationBars),
+        ) {
+            PageBar(title, onBack, onDark = true) {
+                Text(trailing, style = WirdType.label.copy(fontFamily = Alexandria), color = SAND)
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun PaceRunning(s: PaceSession, state: WirdState, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val running = s.phase == PacePhase.RUNNING
+    val turn by animateFloatAsState(
+        if (Wird.reducedMotion) 0f else (s.count % 240) * 1.5f,
+        spring(dampingRatio = 0.8f, stiffness = 260f),
+        label = "turn",
+    )
+    DarkPage(s.slot?.let { Istighfar.SLOTS.getOrNull(it) } ?: "بلا لمس", "%d:%02d".format(java.util.Locale.US, s.seconds / 60, s.seconds % 60), onClose) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                state.isgSettings.form,
+                style = WirdType.quran.copy(fontFamily = Amiri, fontSize = 28.sp, lineHeight = 46.sp),
+                color = GOLD,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = Gutter),
+            )
+            Spacer(Modifier.height(14.dp))
+            Shamsa(
+                size = 300.dp,
+                progress = if (s.goal > 0) s.count.toFloat() / s.goal else 0f,
+                plate = true,
+                plateRadius = 52f,
+                rotation = turn,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        Istighfar.num(s.count),
+                        style = countStyle(s.count),
+                        color = INK_FIELD,
+                        maxLines = 1,
+                    )
+                    Text("من ${Istighfar.num(s.goal)}", style = WirdType.small.fixedScale(), color = Color(0xFF5E5B4C))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                when {
+                    running && s.count == 0 -> "ضع الهاتف بجانبك. تبدأ النبضة الآن"
+                    running -> "استغفار مع كل نبضة. يمكنك إطفاء الشاشة"
+                    s.stop == null || s.stop == PaceStop.USER -> "متوقفة. تكمل من العدد نفسه"
+                    else -> s.stop.text + ". تكمل من العدد نفسه"
+                },
+                style = WirdType.label,
+                color = if (running) SAND else GOLD,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = Gutter),
+            )
+        }
+        // إن سبقتك النبضة أو تأخرت: تضبطها وأنت في الجلسة، وقياسك يبقى كما هو
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Gutter),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            DarkButton("أبطأ", Modifier.widthIn(min = 84.dp)) { PaceService.tune(ctx, Pace.step(s.perMinute, -1)) }
+            Column(Modifier.width(128.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(Pace.label(s.perMinute), style = WirdType.statSmall.fixedScale(), color = VELLUM)
+                Text("في الدقيقة", style = WirdType.small, color = SAND)
+            }
+            DarkButton("أسرع", Modifier.widthIn(min = 84.dp)) { PaceService.tune(ctx, Pace.step(s.perMinute, 1)) }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Gutter, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier
+                    .weight(2f)
+                    .heightIn(min = 52.dp)
+                    .background(VELLUM)
+                    .press(haptic = true, label = if (running) "إيقاف" else "متابعة") {
+                        if (running) PaceService.pause(ctx) else PaceService.resume(ctx)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (running) "إيقاف" else "متابعة", style = WirdType.body.copy(fontWeight = FontWeight.Bold), color = INK_FIELD)
+            }
+            DarkButton("إنهاء", Modifier.weight(1f)) { PaceService.finish(ctx) }
+        }
+    }
+}
+
+/* ───────────────────────── بعد الجلسة ───────────────────────── */
+
+@Composable
+private fun PaceDone(s: PaceSession, vm: WirdActions, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    var count by rememberSaveable(s.count) { mutableIntStateOf(s.count) }
+    var editing by remember { mutableStateOf(false) }
+    var dropping by remember { mutableStateOf(false) }
+    DarkPage("راجع العدد", "", onClose) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(s.stop?.text ?: "انتهت الجلسة", style = WirdType.section, color = GOLD, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = Gutter))
+            Spacer(Modifier.height(16.dp))
+            Shamsa(size = 280.dp, plate = true, plateRadius = 54f) {
+                Column(
+                    Modifier.press(haptic = true, label = "عدّل العدد: $count") { editing = true },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(Istighfar.num(count), style = countStyle(count), color = INK_FIELD, maxLines = 1)
+                    Text("المس لتكتبه", style = WirdType.small.fixedScale(), color = Color(0xFF5E5B4C))
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(-10, -1, 1, 10).forEach { d ->
+                    DarkButton("\u200E" + if (d > 0) "+$d" else "−${-d}", Modifier.width(66.dp)) { count = (count + d).coerceIn(0, Istighfar.MAX_DAY) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "${Istighfar.duration(s.seconds)} على إيقاع ${Pace.label(s.perMinute)} في الدقيقة. إن سبقتك النبضة أو سبقتَها، فعدّل العدد بما تعرفه.",
+                style = WirdType.label,
+                color = SAND,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
+        }
+        Column(Modifier.padding(horizontal = Gutter, vertical = 14.dp)) {
+            VellumButton(if (count > 0) "احفظ ${Istighfar.num(count)}" else "أغلق بلا حفظ") { vm.isgSavePaced(s, count) }
+            Spacer(Modifier.height(10.dp))
+            DarkButton("لا تحفظها", Modifier.fillMaxWidth()) { dropping = true }
+        }
+    }
+    if (editing) {
+        NumberDialog(
+            title = "عدد الجلسة",
+            initial = count,
+            max = Istighfar.MAX_DAY,
+            note = "العدد الذي سيُضاف إلى ورد اليوم.",
+            onDismiss = { editing = false },
+        ) {
+            count = it
+            editing = false
+        }
+    }
+    if (dropping) {
+        ConfirmDialog(
+            "ترك الجلسة",
+            "لن يُضاف ${Istighfar.num(s.count)} استغفار إلى وردك، ولا يمكن استعادتها.",
+            "اتركها",
+            onDismiss = { dropping = false },
+        ) {
+            dropping = false
+            PaceService.clear(ctx)
+        }
+    }
+}
+
+/* ───────────────────────── القياس ───────────────────────── */
+
+/**
+ * ثلاث جولات، كل جولة 30 ثانية تبدأ مع أول لمسة. السرعة من أزمنة اللمسات نفسها، والمعتمد هو الوسط،
+ * فلا تفسده جولة أسرعتَ فيها أو سهوت.
+ */
+@Composable
+private fun PaceMeasuring(onBack: () -> Unit, onDone: (PaceMeasure) -> Unit) {
+    var rounds by remember { mutableStateOf(listOf<Double>()) }
+    var taps by remember { mutableStateOf(listOf<Long>()) }
+    var open by remember { mutableStateOf(true) } // الجولة تنتظر اللمس أو تعمل
+    var weak by remember { mutableStateOf(false) }
+    var now by remember { mutableLongStateOf(0L) }
+    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+    val all = rounds.size == Pace.ROUNDS
+    val started = taps.isNotEmpty()
+
+    DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    LaunchedEffect(open, started) {
+        if (!open || !started) return@LaunchedEffect
+        val first = taps.first()
+        while (true) {
+            now = SystemClock.uptimeMillis() - first
+            if (now >= Pace.ROUND_MS) break
+            delay(50)
+        }
+        open = false
+        val r = Pace.perMinute(taps)
+        weak = r == null
+        if (r != null) rounds = rounds + r
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    fun tap() {
+        if (!open) return
+        taps = taps + SystemClock.uptimeMillis()
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+    fun next() {
+        taps = emptyList()
+        now = 0
+        weak = false
+        open = true
+    }
+
+    val round = (rounds.size + if (open || weak) 1 else 0).coerceIn(1, Pace.ROUNDS)
+    DarkPage("قياس السرعة", "$round من ${Pace.ROUNDS}", onBack) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(Unit) { detectTapGestures(onPress = { tap() }) }
+                .semantics {
+                    contentDescription = "المس مع كل استغفار"
+                    role = Role.Button
+                    onClick { tap(); true }
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                when {
+                    all -> "سرعتك"
+                    weak -> "اللمسات قليلة في هذه الجولة"
+                    !open -> "الجولة ${rounds.size}: ${Pace.label(rounds.last())} في الدقيقة"
+                    else -> "الجولة $round"
+                },
+                style = WirdType.section, color = GOLD, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = Gutter),
+            )
+            Spacer(Modifier.height(14.dp))
+            Shamsa(
+                size = 290.dp,
+                progress = if (all) 1f else (now.toFloat() / Pace.ROUND_MS).coerceIn(0f, 1f),
+                plate = true,
+                plateRadius = 52f,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (all) Pace.label(Pace.median(rounds)) else taps.size.toString(),
+                        style = WirdType.stat.copy(fontSize = 46.sp, lineHeight = 50.sp).fixedScale(),
+                        color = INK_FIELD,
+                        maxLines = 1,
+                    )
+                    Text(
+                        when {
+                            all -> "في الدقيقة"
+                            open && !started -> "المس لتبدأ"
+                            open -> "بقي ${((Pace.ROUND_MS - now + 999) / 1000).coerceAtLeast(0)} ث"
+                            else -> "لمسة"
+                        },
+                        style = WirdType.small.fixedScale(), color = Color(0xFF5E5B4C),
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                when {
+                    all && PaceMeasure("", rounds).spread > Pace.WIDE_SPREAD ->
+                        "الجولات: ${rounds.joinToString("، ") { Pace.label(it) }}. بينها فرق واضح، والأدق أن تعيد القياس وأنت هادئ."
+                    all -> "الجولات: ${rounds.joinToString("، ") { Pace.label(it) }}. اعتمدنا الوسط."
+                    weak -> "أعد الجولة، والمس مرة مع كل استغفار."
+                    !open -> "خذ نفسًا، ثم ابدأ التالية حين تستعد."
+                    else -> "استغفر بلسانك بسرعتك المعتادة، والمس الشاشة مرة مع كل استغفار. الجولة 30 ثانية من أول لمسة."
+                },
+                style = WirdType.label, color = SAND, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
+        }
+        Column(Modifier.padding(horizontal = Gutter, vertical = 14.dp).heightIn(min = 118.dp), verticalArrangement = Arrangement.Bottom) {
+            when {
+                all -> {
+                    VellumButton("اعتمد هذه السرعة") { onDone(PaceMeasure(LocalDateTime.now().withNano(0).toString(), rounds)) }
+                    Spacer(Modifier.height(10.dp))
+                    DarkButton("أعد القياس", Modifier.fillMaxWidth()) {
+                        rounds = emptyList()
+                        next()
+                    }
+                }
+                !open -> VellumButton(if (weak) "أعد الجولة" else "الجولة التالية", ::next)
+                else -> Text(
+                    Istighfar.SPEED_NOTE, style = WirdType.small, color = SAND, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}

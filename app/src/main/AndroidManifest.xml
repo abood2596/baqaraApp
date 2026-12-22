@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- جلسة «بلا لمس»: تعدّ بصوتها والشاشة مطفأة، ومعها إشعار للإيقاف -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- لتنزيل خطوط صفحات المصحف فقط، من صفحة إصدارات وِرد على GitHub -->
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -42,6 +47,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_istighfar_info" />
         </receiver>
+
+        <service
+            android:name=".pace.PaceService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <receiver
             android:name=".notify.ReminderReceiver"

@@ -74,6 +74,14 @@ class WirdRepository internal constructor(
         total
     }
 
+    /** جلسة «بلا لمس»: العدد في الكلي والجلسة، ومعه علامة الإيقاع ووقتها، في معاملة واحدة. */
+    suspend fun addPaced(day: String, slot: Int?, count: Int, seconds: Int, goal: Int): Int = db.withTransaction {
+        val total = istighfar(day, slot, count, goal)
+        addDhikr(day, Istighfar.PACED, count)
+        if (seconds > 0) addDhikr(day, Istighfar.SECONDS, seconds)
+        total
+    }
+
     /** يكتب أعداد الاستغفار المتراكمة في الذاكرة دفعة واحدة (قيم نهائية لا فروق). */
     suspend fun saveIstighfar(day: String, values: Map<String, Int>, goal: Int) = db.withTransaction {
         values.forEach { (item, n) ->

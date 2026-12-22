@@ -32,6 +32,8 @@ import app.wird.widget.IstighfarWidget
 import kotlinx.coroutines.Job
 import app.wird.domain.Ledger
 import app.wird.domain.Mushaf
+import app.wird.domain.PaceSession
+import app.wird.domain.PaceSettings
 import app.wird.domain.Prayer
 import app.wird.domain.ReadWindow
 import app.wird.domain.Stats
@@ -175,4 +177,8 @@ interface WirdActions {
     fun isgNote(day: String, text: String)
     fun isgAddTest(t: SpeedTest)
     fun isgDeleteTest(index: Int)
+    /** إعدادات «بلا لمس»: القياس والسرعة والأصوات. */
+    fun isgPace(p: PaceSettings) {}
+    /** يحفظ جلسة «بلا لمس» منتهية بعدد راجعه صاحبها. */
+    fun isgSavePaced(s: PaceSession, count: Int) {}
 }
