@@ -176,7 +176,18 @@ fun WirdContent(
     val ctxRoot = androidx.compose.ui.platform.LocalContext.current
     var lastIsg by remember { mutableStateOf(startIsg ?: IsgRoute.counter(null)) }
     LaunchedEffect(openIsg, state.ready) {
-        if (openIsg != null && state.ready) {
+        if (openIsg != null && state.ready && (openIsg == "baqara" || openIsg.startsWith("mushaf:"))) {
+            // من الإشعارات: البقرة من حيث وصلت، أو سورة بعينها في المصحف
+            tab = Tab.TODAY
+            if (openIsg == "baqara") {
+                mushafBaqara = true
+                mushaf = MushafPrefs.baqara(ctxRoot)
+            } else {
+                mushafBaqara = false
+                mushaf = openIsg.substringAfter(':').toIntOrNull() ?: 1
+            }
+            onOpenedIsg()
+        } else if (openIsg != null && state.ready) {
             tab = Tab.DHIKR
             dhikrStart = 0
             isg = if (openIsg == "next") IsgRoute.counter(isgNextSlot(state)) else openIsg

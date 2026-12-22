@@ -52,6 +52,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notify.BaqaraNudgeReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".notify.BootReceiver"
             android:exported="true">
             <intent-filter>

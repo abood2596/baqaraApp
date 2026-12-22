@@ -95,6 +95,23 @@ fun RemindersSection(s: SettingsEntity, vm: WirdActions) {
             EditorialSwitch(on)
         }
     }
+    // البقرة: بعد العصر بنصف ساعة، إن لم تُسجَّل بقرة اليوم بعد
+    var baqaraOn by remember { mutableStateOf(app.wird.notify.BaqaraNudge.isOn(context)) }
+    ListRow(
+        modifier = Modifier.semantics { stateDescription = if (baqaraOn) "مفعّل" else "متوقف" },
+        role = Role.Switch,
+        onClick = {
+            baqaraOn = !baqaraOn
+            app.wird.notify.BaqaraNudge.setOn(context, baqaraOn)
+            app.wird.notify.BaqaraNudge.schedule(context, s)
+        },
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("سورة البقرة", style = WirdType.body, color = c.ink)
+            Text("بعد العصر بنصف ساعة، إن لم تقرأها بعد", style = WirdType.small, color = c.muted)
+        }
+        EditorialSwitch(baqaraOn)
+    }
 
     val anyOn = Reminder.entries.any { it.isOn(s) }
     if (anyOn && !canNotify) {
