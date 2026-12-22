@@ -15,10 +15,14 @@ import app.wird.domain.DayClock
 import app.wird.domain.Dhikr
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
+import app.wird.domain.PacePhase
+import app.wird.domain.PaceSession
+import app.wird.domain.PaceStop
 import app.wird.domain.Prayer
 import app.wird.domain.PrayerCalc
 import app.wird.domain.ReadWindow
 import app.wird.notify.Reminder
+import app.wird.pace.PaceStore
 import app.wird.ui.Tab
 import app.wird.ui.WirdActions
 import app.wird.ui.WirdContent
@@ -47,8 +51,20 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
     @Test
     fun capture() {
         val state = sampleState(blank = name == "empty").let {
-            if (name == "dhikr" || name.startsWith("isg")) isgSample(it) else it
+            if (name == "dhikr" || name.startsWith("isg") || name.startsWith("pace")) isgSample(it, paced = name != "pace-first") else it
         }
+        // جلسة «بلا لمس» في كل حالاتها
+        app.wird.ui.screens.paceStartMeasuring = name == "pace-measure"
+        val pace = PaceSession(day = state.todayKey, slot = 2, count = 240, goal = 350, perMinute = 47.6, seconds = 302)
+        PaceStore.set(
+            rule.activity,
+            when (name) {
+                "pace-run" -> pace.copy(phase = PacePhase.RUNNING)
+                "pace-call" -> pace.copy(phase = PacePhase.PAUSED, stop = PaceStop.CALL)
+                "pace-done" -> pace.copy(phase = PacePhase.DONE, count = 350, seconds = 441, stop = PaceStop.GOAL)
+                else -> PaceSession()
+            },
+        )
         app.wird.data.MushafFonts.allowNetwork = false
         // خطوط صفحات للمراجعة، إن وفّرها سير اللقطات
         System.getenv("MUSHAF_FONTS")?.let { java.io.File(it) }?.listFiles()?.forEach { f ->
@@ -74,6 +90,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "khatma" -> Tab.KHATMA
                         "ledger", "trace" -> Tab.TRACE
                         "dhikr", "isg-counter", "isg-reports", "isg-log" -> Tab.DHIKR
+                        "pace-setup", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done" -> Tab.DHIKR
                         "settings" -> Tab.SETTINGS
                         else -> Tab.TODAY
                     },
@@ -84,7 +101,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "isg-counter" -> "counter:0"
                         "isg-reports" -> "reports"
                         "isg-log" -> "log"
-                        else -> null
+                        else -> if (name.startsWith("pace")) "pace:2" else null
                     },
                     startMushaf = when (name) {
                         "mushaf" -> 2
@@ -120,7 +137,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
+            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "pace-setup", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
@@ -134,7 +151,7 @@ class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> =
-            listOf("today", "khatma", "dhikr", "isg-reports", "isg-log", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
+            listOf("today", "khatma", "dhikr", "isg-reports", "isg-log", "pace-setup", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
     }
 }
 
@@ -216,7 +233,7 @@ private fun sampleState(blank: Boolean): WirdState {
 }
 
 /** أسبوعان من الاستغفار بنظام الـ 5,000، واليوم في منتصف ورده. */
-private fun isgSample(st: WirdState): WirdState {
+private fun isgSample(st: WirdState, paced: Boolean = true): WirdState {
     val rows = mutableMapOf<String, Map<String, Int>>()
     for (i in 13 downTo 1) {
         val k = Fmt.key(st.today.minusDays(i.toLong()))
@@ -229,6 +246,7 @@ private fun isgSample(st: WirdState): WirdState {
         app.wird.domain.Istighfar.slotKey(1) to 500,
         app.wird.domain.Istighfar.slotKey(2) to 650,
         app.wird.domain.Istighfar.SECONDS to 2_200,
+        app.wird.domain.Istighfar.PACED to 300,
         "t1" to 1,
     )
     return st.copy(
@@ -239,6 +257,9 @@ private fun isgSample(st: WirdState): WirdState {
             tests = listOf(
                 app.wird.domain.SpeedTest("2026-12-10T15:00:00", 60, 63_260),
                 app.wird.domain.SpeedTest("2026-12-10T15:05:00", 62, 60_700),
+            ),
+            pace = app.wird.domain.PaceSettings(
+                measure = if (paced) app.wird.domain.PaceMeasure("2026-12-10T15:00:00", listOf(46.2, 47.6, 49.1)) else null,
             ),
         ),
     )

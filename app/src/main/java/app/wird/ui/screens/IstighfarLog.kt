@@ -260,6 +260,7 @@ internal fun LogPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
                             buildString {
                                 append("${Istighfar.num(d.count)} من ${Istighfar.num(d.goal)}")
                                 if (d.extra > 0) append(" · زيادة ${Istighfar.num(d.extra)}")
+                                if (d.paced > 0) append(" · منها ${Istighfar.num(d.paced)} بالإيقاع")
                                 if (d.sessions > 0) append(" · ${d.sessions} جلسات")
                                 if (d.seconds > 0) append(" · ${Istighfar.duration(d.seconds)}")
                             },

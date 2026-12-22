@@ -109,6 +109,8 @@ object IsgRoute {
     const val REPORTS = "reports"
     const val SETTINGS = "settings"
     fun counter(slot: Int?): String = "counter:${slot ?: -1}"
+    fun pace(slot: Int?): String = "pace:${slot ?: -1}"
+    fun paceSlotOf(route: String): Int? = route.removePrefix("pace:").toIntOrNull()?.takeIf { it in Istighfar.SLOTS.indices }
     fun slotOf(route: String): Int? = route.removePrefix("counter:").toIntOrNull()?.takeIf { it >= 0 }
 }
 
@@ -181,6 +183,8 @@ fun IstighfarHome(state: WirdState, onOpen: (String) -> Unit) {
                 ) {
                     Text("ادخل المسبحة", style = WirdType.body.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp), color = INK_FIELD)
                 }
+                Spacer(Modifier.height(10.dp))
+                PaceDoor { onOpen(IsgRoute.pace(isgNextSlot(state))) }
             }
         }
     }

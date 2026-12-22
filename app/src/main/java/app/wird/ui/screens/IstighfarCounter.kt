@@ -109,7 +109,7 @@ import java.time.LocalDateTime
  * يتوقف الوقت تلقائيًا بعد دقيقة بلا لمس، ولا يُحسب أي لمس أثناء الإيقاف.
  */
 @Composable
-internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose: () -> Unit) {
+internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose: () -> Unit, onPace: () -> Unit = {}) {
     val s = state.isgSettings
     val today = state.isgToday
     val slotCount = slot?.let { today.slots.getOrNull(it) } ?: 0
@@ -265,10 +265,23 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
                     modifier = Modifier.padding(horizontal = Gutter),
                 )
             }
+            // لمن تعبت يده: يكمل من هنا والهاتف بجانبه
+            Text(
+                "أكمل بلا لمس",
+                style = WirdType.label.copy(fontWeight = FontWeight.SemiBold),
+                color = Color(0xFFE8C77A),
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .press(haptic = true, label = "أكمل بلا لمس") {
+                        vm.isgFlush()
+                        onPace()
+                    }
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+            )
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = Gutter, vertical = 14.dp),
+                    .padding(start = Gutter, end = Gutter, bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 DarkButton("تراجع", Modifier.weight(1f), enabled = big > 0) { vm.isgTap(slot, -1) }

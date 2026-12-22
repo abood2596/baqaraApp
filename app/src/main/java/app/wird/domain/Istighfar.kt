@@ -40,6 +40,8 @@ data class IsgData(
     val settings: IsgSettings = IsgSettings(),
     val notes: Map<String, String> = emptyMap(),
     val tests: List<SpeedTest> = emptyList(),
+    /** جلسة «بلا لمس»: القياس والأصوات. */
+    val pace: PaceSettings = PaceSettings(),
 )
 
 /** يوم واحد من سجل الاستغفار. */
@@ -50,6 +52,8 @@ data class IsgDay(
     val slots: List<Int>,
     val seconds: Int,
     val note: String?,
+    /** ما عُدّ من هذا اليوم على إيقاع «بلا لمس»، لا بالنقر. */
+    val paced: Int = 0,
 ) {
     val met: Boolean get() = goal > 0 && count >= goal
     val extra: Int get() = (count - goal).coerceAtLeast(0)
@@ -83,6 +87,9 @@ object Istighfar {
     const val TOTAL = Dhikr.ISTIGHFAR
     const val SECONDS = "isg.sec"
     const val GOAL = "isg.goal"
+
+    /** عدد «بلا لمس» داخل العدد الكلي، ليبقى مميّزًا في السجل. */
+    const val PACED = "isg.paced"
     fun slotKey(i: Int): String = "isg.s$i"
 
     const val DEFAULT_GOAL = 5_000
@@ -129,6 +136,7 @@ object Istighfar {
         slots = List(SLOTS.size) { row?.get(slotKey(it)) ?: 0 },
         seconds = row?.get(SECONDS) ?: 0,
         note = note?.takeIf { it.isNotBlank() },
+        paced = (row?.get(PACED) ?: 0).coerceAtMost(row?.get(TOTAL) ?: 0),
     )
 
     /** كل أيام السجل التي فيها استغفار أو ملاحظة، الأقدم أولًا. */

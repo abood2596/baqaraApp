@@ -1,0 +1,157 @@
+package app.wird
+
+import app.wird.domain.Istighfar
+import app.wird.domain.Pace
+import app.wird.domain.PaceMeasure
+import app.wird.domain.PacePhase
+import app.wird.domain.PaceSession
+import app.wird.domain.PaceSettings
+import app.wird.domain.PaceStop
+import app.wird.pace.PACE_RATE
+import app.wird.pace.PaceBank
+import app.wird.pace.PaceBeat
+import app.wird.pace.PaceClips
+import app.wird.pace.PaceMixer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.abs
+import kotlin.random.Random
+
+/** «بلا لمس»: القياس، ودقة توقيت النبضات، والرنّة والختام، وملفات الأصوات. */
+class PaceTest {
+    private fun clip(n: Int, v: Short) = ShortArray(n) { v }
+    private val clips = PaceClips(List(5) { clip(200, (100 + it).toShort()) }, clip(10, 0), clip(10, 0), clip(300, 5000), clip(4000, 9000))
+    private val bank = PaceBank(clips, clips.hundred, clips.end)
+
+    private fun mixer(rate: Double, goal: Int, count: Int = 0) =
+        PaceMixer(bank, rate, 1f, goal, count, cue = false, lead = 1.5, random = Random(3))
+
+    /** يشغّل المازج حتى ينتهي أو تنقضي المدة، ويعيد النبضات والصوت. */
+    private fun run(m: PaceMixer, seconds: Int, block: Int = PACE_RATE / 20): Pair<List<PaceBeat>, ShortArray> {
+        val out = ShortArray(seconds * PACE_RATE / block * block)
+        val b = ShortArray(block)
+        for (i in 0 until out.size / block) {
+            m.render(b)
+            b.copyInto(out, i * block)
+        }
+        return m.beats.toList() to out
+    }
+
+    @Test
+    fun rateComesFromTapTimesNotFromTheClock() {
+        // 24 فاصلًا، كل فاصل 1.25 ثانية = 48 في الدقيقة، ولو انتهت الجولة بين نقرتين
+        val taps = List(25) { 5_000L + it * 1_250L }
+        assertEquals(48.0, Pace.perMinute(taps)!!, 0.001)
+        assertNull(Pace.perMinute(taps.take(Pace.MIN_TAPS - 1)))
+        assertNull(Pace.perMinute(List(20) { 100L }))
+    }
+
+    @Test
+    fun medianIgnoresOneOddRound() {
+        val m = PaceMeasure("", listOf(47.0, 80.0, 48.0))
+        assertEquals(48.0, m.perMinute, 0.0)
+        assertTrue(m.spread > Pace.WIDE_SPREAD)
+        assertTrue(PaceMeasure("", listOf(47.0, 49.0, 48.0)).spread < Pace.WIDE_SPREAD)
+    }
+
+    @Test
+    fun noAssumedSpeedBeforeMeasuring() {
+        assertNull(PaceSettings().perMinute)
+        assertEquals("47.6", Pace.label(47.6))
+        assertEquals("48", Pace.label(48.0))
+        assertEquals(49.0, Pace.step(47.6, 1), 0.0)
+    }
+
+    @Test
+    fun beatsNeverDrift() {
+        // ساعة كاملة بسرعة لا تقسم العينات بلا باقٍ: النبضة الأخيرة في موضعها بأقل من مللي ثانية
+        val rate = 47.3
+        val m = mixer(rate, goal = 100_000)
+        val b = ShortArray(PACE_RATE)
+        repeat(3_600) { m.render(b) }
+        val beats = m.beats.toList()
+        assertEquals((3_600 - 1.5) * rate / 60, beats.size.toDouble(), 1.0)
+        val ideal = 1.5 * PACE_RATE + (beats.size - 1) * 60.0 * PACE_RATE / rate
+        assertTrue(abs(beats.last().frame - ideal) < PACE_RATE / 1000.0)
+        assertEquals(beats.size, beats.last().count)
+    }
+
+    @Test
+    fun paceChangeStartsFromTheNextBeat() {
+        val m = mixer(60.0, 1_000)
+        run(m, 5)
+        m.perMinute = 30.0
+        run(m, 10)
+        val gaps = m.beats.zipWithNext { a, b -> b.frame - a.frame }
+        assertTrue(gaps.all { abs(it - PACE_RATE) <= 1 || abs(it - 2 * PACE_RATE) <= 1 })
+        assertEquals(gaps.sorted(), gaps)
+    }
+
+    @Test
+    fun chimeOnHundredAndEndOnGoal() {
+        val (beats, out) = run(mixer(120.0, goal = 102, count = 97), 6)
+        assertEquals(listOf(98, 99, 100, 101, 102), beats.map { it.count })
+        fun peak(b: PaceBeat) = (b.frame.toInt() until b.frame.toInt() + 5_000).maxOf { out[it].toInt() }
+        assertTrue(peak(beats[1]) < 200)
+        assertTrue(peak(beats[2]) in 4_900..5_300)
+        assertTrue(peak(beats[4]) in 8_900..9_300)
+    }
+
+    @Test
+    fun stopsAtGoalAndResumesFromSameNumber() {
+        val m = mixer(100.0, goal = 5, count = 3)
+        val (beats, out) = run(m, 10)
+        assertEquals(listOf(4, 5), beats.map { it.count })
+        assertEquals(beats.last().frame + PACE_RATE / 20 + clips.end.size, m.endFrame)
+        assertTrue(out.drop(m.endFrame!!.toInt()).all { it.toInt() == 0 })
+    }
+
+    @Test
+    fun samePulseTakeNeverRepeats() {
+        val m = PaceMixer(bank, 150.0, 1f, 1_000, cue = false, random = Random(1))
+        val (beats, out) = run(m, 60)
+        // مستوى النسخة يتغير قليلًا عشوائيًا، فنقارن الموجة نفسها في نبضتين متتاليتين
+        val seen = beats.dropLast(1).map { out[it.frame.toInt() + 50] }
+        assertTrue(seen.toSet().size > 5)
+        assertNotEquals(seen[0], seen[1])
+    }
+
+    @Test
+    fun bundledSoundsDecode() {
+        for (k in listOf("habba", "qatra", "zaytoun", "nafas")) {
+            val c = PaceClips.read(File("src/main/res/raw/pace_$k.bin").inputStream())
+            assertEquals(5, c.pulses.size)
+            for (p in c.pulses) {
+                assertTrue("$k pulse ${p.size}", p.size in PACE_RATE / 5..PACE_RATE)
+                val top = p.maxOf { abs(it.toInt()) }
+                assertTrue("$k peak $top", top in 4_000..32_000)
+                assertTrue("$k ends quiet", abs(p.last().toInt()) < 200)
+            }
+            assertTrue(c.end.size > c.hundred.size && c.hundred.size > c.start.size)
+        }
+    }
+
+    @Test
+    fun killedSessionKeepsItsCount() {
+        val s = PaceSession(PacePhase.RUNNING, "2026-12-22", 2, 340, 1_000, 48.0, 425)
+        val r = s.recovered()
+        assertEquals(PacePhase.DONE, r.phase)
+        assertEquals(340, r.count)
+        assertEquals(PaceStop.KILLED, r.stop)
+        assertEquals(PaceSession(), s.copy(count = 0).recovered())
+    }
+
+    @Test
+    fun pacedCountStaysMarkedAndNeverExceedsTotal() {
+        val row = mapOf(Istighfar.TOTAL to 500, Istighfar.PACED to 300)
+        assertEquals(300, Istighfar.day("2026-12-22", row, 5_000).paced)
+        assertEquals(100, Istighfar.day("2026-12-22", row + (Istighfar.TOTAL to 100), 5_000).paced)
+        assertEquals(350, Pace.suggestGoal(650, 1_000, 2_150, 5_000, 2))
+        assertEquals(100, Pace.suggestGoal(1_000, 1_000, 2_150, 5_000, 2))
+        assertEquals(1_000, Pace.suggestGoal(0, 0, 2_150, 5_000, null))
+    }
+}

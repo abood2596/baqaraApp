@@ -14,6 +14,7 @@ class WirdApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Reminders.createChannel(this)
+        app.wird.pace.PaceStore.restore(this)
         rescheduleReminders()
         // نسخة احتياطية يومية تلقائية على الجهاز (آخر سبعة أيام)
         scope.launch { runCatching { WirdRepository.get(this@WirdApp).dailySnapshot() } }

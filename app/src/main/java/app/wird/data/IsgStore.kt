@@ -32,5 +32,6 @@ object IsgStore {
         ),
         notes = d.notes.filterValues { it.isNotBlank() }.mapValues { it.value.take(600) },
         tests = d.tests.filter { it.count in 1..10_000 && it.millis in 1..3_600_000 }.takeLast(200),
+        pace = app.wird.domain.Pace.clean(d.pace),
     )
 }
