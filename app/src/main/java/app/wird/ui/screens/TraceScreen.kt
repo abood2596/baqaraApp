@@ -24,12 +24,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +72,7 @@ fun TraceScreen(
     state: WirdState,
     insets: ScreenInsets,
     onToggle: (java.time.LocalDate, Habit) -> Unit = { _, _ -> },
-    onEditDay: (java.time.LocalDate, Int, Set<Habit>) -> Unit = { _, _, _ -> },
+    onDay: (java.time.LocalDate) -> Unit = {},
     onIstighfar: () -> Unit = {},
     pastDays: Boolean = false,
 ) {
@@ -81,8 +83,10 @@ fun TraceScreen(
     val days = Stats.lastDays(state.today, SPAN)
     val counts = days.map { state.days[Fmt.key(it)]?.baqara ?: 0 }
     val best = (since.maxOfOrNull { it.baqara } ?: 0)
-    var editing by remember { mutableStateOf<java.time.LocalDate?>(null) }
-    var showAll by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    var monthY by remember { mutableIntStateOf(0) }
+    // من «سجّل أيامًا سابقة» في اليوم: ننزل إلى الشهر مباشرة
+    LaunchedEffect(pastDays, monthY > 0) { if (pastDays && monthY > 0) scroll.animateScrollTo(monthY) }
 
     val total = state.baqaraTotal
     val pagesAll = total * Mushaf.BAQARA + kTotal
@@ -90,7 +94,7 @@ fun TraceScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(top = insets.top, bottom = insets.bottom),
     ) {
         // منذ 1.9.0: «الأثر» و«الحساب» صفحة واحدة، والرقم الكبير مرة واحدة
@@ -111,63 +115,41 @@ fun TraceScreen(
             ),
         )
 
-        // الاستغفار جزء من أثرك
-        Spacer(Modifier.height(12.dp))
-        IstighfarAtharRow(state, onIstighfar)
+        // ثلاثة أقسام: الجملة، وشهر من الشمسات، والبقرة والاستغفار بالوقت. وما بقي في التفاصيل
+        SectionHeader("ما أعرفه عنك")
+        Spacer(Modifier.height(8.dp))
+        TraceSentence(state)
 
-        AhdLog(state)
-
-        SectionHeader("البقرة يومًا بيوم", "آخر $SPAN يومًا")
-        Spacer(Modifier.height(14.dp))
-        BaqaraBars(days.map { it == state.today }, counts, days.map { Fmt.shortDay(it) }) { i -> editing = days[i] }
+        Column(Modifier.onGloballyPositioned { monthY = it.positionInParent().y.toInt() }) {
+            MonthOfShamsas(state, onDay)
+        }
 
         BaqaraTimes(state)
 
-        var ledgerOpen by rememberFold("athar_ledger", default = false)
-        FoldHeader("حساب اليوم بالصفحات", "${state.ledger.total} ص", ledgerOpen, onToggle = { ledgerOpen = !ledgerOpen })
-        FoldBody(ledgerOpen) { LedgerToday(state) }
+        SectionHeader("الاستغفار", app.wird.domain.Pace.let { p -> app.wird.domain.Sittings.best(state.acts, state.isg)?.let { "${p.label(it)} في الدقيقة" } })
+        DailyBars(state.isgDays, state.today, state.isgSettings.goal)
+        IstighfarAtharRow(state, onIstighfar)
 
-        SectionHeader("ثبات العبادات", "آخر $SPAN يومًا")
-        val tracked = listOf(Habit.FAJR, Habit.DUHA, Habit.ISHA, Habit.QIYAM, Habit.MULK)
-        tracked.forEach { h ->
-            val marks = days.map { state.days[Fmt.key(it)]?.has(h) == true }
-            ConsistencyRow(h.short, marks) { i -> onToggle(days[i], h) }
-        }
-        Note("كل مربع يوم، والأحدث في أقصى اليسار. اضغط على مربع لتسجيل عبادة فاتك تسجيلها في يومها أو إلغائها.")
+        var moreOpen by rememberFold("athar_more", default = false)
+        FoldHeader("التفاصيل", "البقرة يومًا بيوم، والعبادات، والمنازل", moreOpen, onToggle = { moreOpen = !moreOpen }, numeric = false)
+        FoldBody(moreOpen) {
+            SectionHeader("البقرة يومًا بيوم", "آخر $SPAN يومًا")
+            Spacer(Modifier.height(14.dp))
+            BaqaraBars(days.map { it == state.today }, counts, days.map { Fmt.shortDay(it) }) { i -> onDay(days[i]) }
 
-        var logOpen by rememberFold("athar_days", default = false)
-        // من «سجّل أيامًا سابقة» في اليوم: السجل يُفتح مباشرة
-        androidx.compose.runtime.LaunchedEffect(pastDays) { if (pastDays) logOpen = true }
-        FoldHeader("سجلّ الأيام", "اضغط على يوم لتعديله", logOpen, onToggle = { logOpen = !logOpen })
-        FoldBody(logOpen) {
-            val log = days.reversed().let { if (showAll) it else it.take(8) }
-            log.forEach { d -> DayLogRow(d, d == state.today, state.days[Fmt.key(d)]) { editing = d } }
-            if (!showAll) {
-                ListRow(onClick = { showAll = true }, minHeight = 48.dp) {
-                    Text("أيام أقدم", style = WirdType.label, color = c.muted, modifier = Modifier.weight(1f))
-                    Text("↓", style = WirdType.label, color = c.muted)
-                }
+            SectionHeader("ثبات العبادات", "آخر $SPAN يومًا")
+            val tracked = listOf(Habit.FAJR, Habit.DUHA, Habit.ISHA, Habit.QIYAM, Habit.MULK)
+            tracked.forEach { h ->
+                val marks = days.map { state.days[Fmt.key(it)]?.has(h) == true }
+                ConsistencyRow(h.short, marks) { i -> onToggle(days[i], h) }
             }
-            Note("نسيت أن تسجّل أيامًا سابقة، أو كانت مكتوبة في دفتر؟ اضغط على اليوم وأدخل عدد قراءات البقرة وما أدّيته من العبادات.")
-        }
+            Note("كل مربع يوم، والأحدث في أقصى اليسار. اضغط على مربع لتسجيل عبادة فاتك تسجيلها في يومها أو إلغائها.")
 
-        Milestones(total)
+            Milestones(total)
+        }
 
         if (since.isEmpty() && state.sessions.isEmpty()) {
             Note("سيظهر أثرك هنا بعد أول يوم تسجّل فيه وِردك.")
-        }
-
-        editing?.let { d ->
-            DayEditor(
-                date = d,
-                isToday = d == state.today,
-                day = state.days[Fmt.key(d)],
-                onDismiss = { editing = null },
-                onSave = { b, h ->
-                    onEditDay(d, b, h)
-                    editing = null
-                },
-            )
         }
 
         Spacer(Modifier.height(26.dp))
@@ -279,53 +261,6 @@ private fun ConsistencyRow(name: String, marks: List<Boolean>, onTap: (Int) -> U
             )
         }
         Hairline()
-    }
-}
-
-/** صف يوم في السجل: اسم اليوم وتاريخه، ومربعات العبادات، وعدد قراءات البقرة. */
-@Composable
-private fun DayLogRow(date: java.time.LocalDate, isToday: Boolean, day: app.wird.data.DayEntity?, onClick: () -> Unit) {
-    val c = Wird.colors
-    val tracked = Habit.entries.filter { it != Habit.KAHF || app.wird.domain.DayClock.isFriday(date) }
-    val done = tracked.count { day?.has(it) == true }
-    val b = day?.baqara ?: 0
-    ListRow(onClick = onClick, minHeight = 62.dp) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (isToday) "اليوم" else Fmt.dayName(date),
-                style = WirdType.body.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium),
-                color = c.ink,
-            )
-            Text(
-                Fmt.dayMonth(date) + if (day == null || day.isEmpty) " · لم يُسجَّل" else " · $done من ${tracked.size} عبادات",
-                style = WirdType.small,
-                color = c.muted,
-            )
-        }
-        // مربع صغير لكل عبادة
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            tracked.forEach { h ->
-                val on = day?.has(h) == true
-                Box(
-                    Modifier
-                        .size(9.dp)
-                        .background(if (on) (if (isToday) c.accent else c.ink) else Color.Transparent)
-                        .border(1.dp, if (on) (if (isToday) c.accent else c.ink) else c.faint),
-                )
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
-            Text(
-                b.toString(),
-                style = WirdType.statSmall,
-                color = when {
-                    b == 0 -> c.muted
-                    isToday -> c.accent
-                    else -> c.ink
-                },
-            )
-            Text("البقرة", style = WirdType.small.copy(fontSize = 10.sp), color = c.muted)
-        }
     }
 }
 

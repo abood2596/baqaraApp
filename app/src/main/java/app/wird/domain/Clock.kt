@@ -193,6 +193,7 @@ object Fmt {
     fun dayName(d: LocalDate): String = DAYS.getValue(d.dayOfWeek)
     fun shortDay(d: LocalDate): String = SHORT_DAYS.getValue(d.dayOfWeek)
     fun dayMonth(d: LocalDate): String = "${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
+    fun month(d: LocalDate): String = "${MONTHS[d.monthValue - 1]} ${d.year}"
     fun date(d: LocalDate): String = "${dayName(d)} ${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
     fun key(d: LocalDate): String = "${d.year}-${pad(d.monthValue)}-${pad(d.dayOfMonth)}"
 

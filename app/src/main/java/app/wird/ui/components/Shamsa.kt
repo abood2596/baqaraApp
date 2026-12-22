@@ -68,7 +68,7 @@ private fun pt(r: Float, deg: Float): Offset {
 }
 
 /** بتلة رمحية من نصف القطر inner إلى outer، عرضها w، ومتجهة للأعلى. */
-private fun lancet(inner: Float, outer: Float, w0: Float, w: Float): Path = Path().apply {
+internal fun lancet(inner: Float, outer: Float, w0: Float, w: Float): Path = Path().apply {
     val d = outer - inner
     moveTo(-w0, -inner)
     cubicTo(-w, -(inner + d * 0.29f), -w * 0.7f, -(inner + d * 0.71f), 0f, -outer)

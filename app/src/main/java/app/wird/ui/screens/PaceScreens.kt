@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wird.domain.Fmt
 import app.wird.domain.Istighfar
 import app.wird.domain.Pace
+import app.wird.domain.Sittings
 import app.wird.domain.PaceMeasure
 import app.wird.domain.PacePhase
 import app.wird.domain.PaceSession
@@ -252,12 +253,28 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                 { vm.isgPace(p.copy(stopAtGoal = it == 1)); if (it == 1 && goal == 0) goal = 100 },
             )
             ValueRow(if (p.stopAtGoal) "تقف عند" else "رنّة الختام عند", if (goal > 0) Istighfar.num(goal) else "بلا عدد") { editGoal = true }
+            // على قدّ الوقت الباقي قبل الصلاة، من سرعة النبضة نفسها
+            val (prayer, minutes) = state.nextPrayer
+            val fit = Sittings.fit(minutes, rate)
+            if (fit != null && fit != goal) {
+                Text(
+                    "${prayer.title} ${Fmt.inMinutes(minutes)}. على قدّ الوقت: ${Istighfar.num(fit)}",
+                    style = WirdType.label,
+                    color = c.accent,
+                    modifier = Modifier
+                        .padding(horizontal = Gutter)
+                        .press(haptic = true, label = "اجعل العدد $fit") { goal = fit }
+                        .padding(vertical = 13.dp),
+                )
+                Hairline(Modifier.padding(horizontal = Gutter))
+            }
             StepRow(
                 "سرعة النبضة",
                 "${Pace.label(rate)} في الدقيقة",
                 onLess = { vm.isgPace(p.copy(tuned = Pace.step(rate, -1))) },
                 onMore = { vm.isgPace(p.copy(tuned = Pace.step(rate, 1))) },
             )
+            TuneOffer(state, vm)
             if (p.tuned != null && base != null) {
                 Text(
                     "ارجع إلى قياسك ${Pace.label(base.perMinute)}",

@@ -11,6 +11,7 @@ import app.wird.domain.Mushaf
 import app.wird.domain.PrayerCalc
 import app.wird.domain.ActKind
 import app.wird.domain.Marks
+import app.wird.domain.Trust
 import app.wird.domain.isOf
 import app.wird.domain.pageSeconds
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +88,17 @@ class WirdRepository internal constructor(
     }
 
     suspend fun acts(): List<ActEntity> = dao.acts()
+
+    /** يحذف جلسة. الاستغفار ينقص من كلي يومه وجلسته ووقته معها، والقراءة يُحذف وقتها وحده. */
+    suspend fun deleteAct(a: ActEntity) = db.withTransaction {
+        val old = dao.act(a.kind, a.startAt) ?: return@withTransaction
+        dao.deleteAct(old.id)
+        if (old.kind == ActKind.ISTIGHFAR.key) {
+            istighfar(old.day, old.slot.takeIf { it >= 0 }, -old.amount, 0)
+            addDhikr(old.day, Istighfar.SECONDS, -old.activeSec)
+            if (old.trust == Trust.PACED.key) addDhikr(old.day, Istighfar.PACED, -old.amount)
+        }
+    }
 
     /** ما قُرئ من المصحف سُجّل جلسةً في الختمة: ينتقل وقته من «قراءة» إلى «ختمة» بصفحات الجلسة نفسها. */
     suspend fun timeKhatma(a: ActEntity, session: SessionEntity) = db.withTransaction {

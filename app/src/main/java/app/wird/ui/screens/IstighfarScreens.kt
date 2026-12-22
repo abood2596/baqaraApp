@@ -121,7 +121,7 @@ internal val VELLUM = Color(0xFFF6EFDD)
 
 /** نظام الاستغفار في تبويب الذكر: ورد اليوم، والجلسات، والرحلة. */
 @Composable
-fun IstighfarHome(state: WirdState, onOpen: (String) -> Unit) {
+fun IstighfarHome(state: WirdState, vm: WirdActions, onOpen: (String) -> Unit) {
     val c = Wird.colors
     val s = state.isgSettings
     val today = state.isgToday
@@ -189,6 +189,7 @@ fun IstighfarHome(state: WirdState, onOpen: (String) -> Unit) {
         }
     }
 
+    MoveCard(state, vm)
     var slotsOpen by rememberFold("isg_slots")
     FoldHeader("جلسات اليوم", "${Istighfar.num(s.planTotal)} على ${Istighfar.SLOTS.size}", slotsOpen, onToggle = { slotsOpen = !slotsOpen })
     FoldBody(slotsOpen) {

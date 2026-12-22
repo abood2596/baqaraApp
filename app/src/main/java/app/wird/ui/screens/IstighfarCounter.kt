@@ -77,6 +77,7 @@ import app.wird.data.ActEntity
 import app.wird.domain.ActKind
 import app.wird.domain.Istighfar
 import app.wird.domain.Marks
+import app.wird.domain.Sittings
 import app.wird.domain.TapMeter
 import app.wird.domain.Trust
 import app.wird.domain.SpeedTest
@@ -143,6 +144,12 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
     }
     val day = remember(slot) { state.todayKey }
     /** الجلسة في الدفتر، وما زاد من وقتها إلى وقت اليوم. تُكتب كل مئة وعند الخروج، بالصف نفسه. */
+    fun act() = ActEntity(
+        day = day, kind = ActKind.ISTIGHFAR.key, startAt = startAt,
+        endAt = startAt + meter.spanMs,
+        activeSec = meter.activeSec, pausedSec = (meter.pausedMs / 1000).toInt(), pauses = meter.pauses,
+        amount = meter.count, trust = Trust.MEASURED.key, slot = slot ?: -1, marks = Marks.list(meter.hundreds),
+    )
     fun keep() {
         val more = meter.activeSec - reported
         if (more > 0) add(more)
@@ -150,14 +157,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
         pending = 0
         // جلسة تُراجع عنها كلها تبقى بعدد صفر، فلا تظهر في الدفتر
         if (startAt == 0L) return
-        vm.saveAct(
-            ActEntity(
-                day = day, kind = ActKind.ISTIGHFAR.key, startAt = startAt,
-                endAt = startAt + meter.spanMs,
-                activeSec = meter.activeSec, pausedSec = (meter.pausedMs / 1000).toInt(), pauses = meter.pauses,
-                amount = meter.count, trust = Trust.MEASURED.key, slot = slot ?: -1, marks = Marks.list(meter.hundreds),
-            ),
-        )
+        vm.saveAct(act())
     }
     val keepNow by rememberUpdatedState(::keep)
     // الوقت المعروض ثانية بثانية، ويُحفظ كل 15 ثانية وعند الخروج
@@ -210,6 +210,23 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
         seen = today.count
     }
 
+    // عند الخروج: جلسة من مئة فأكثر تقول ما كانت، مرة واحدة
+    var report by remember(slot) { mutableStateOf(sittingStart) }
+    fun leave() {
+        keep()
+        if (report == null && meter.count >= Sittings.MIN_COUNT) {
+            vm.isgFlush()
+            report = act()
+        } else {
+            onClose()
+        }
+    }
+    BackHandler(onBack = ::leave)
+    report?.let {
+        SittingReport(it, state, onClose)
+        return
+    }
+
     val title = slot?.let { Istighfar.SLOTS.getOrNull(it) } ?: "العدّاد الحر"
     val doneDay = today.count >= s.goal
     Box(
@@ -226,7 +243,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .windowInsetsPadding(WindowInsets.navigationBars),
         ) {
-            PageBar(title, onClose, onDark = true) {
+            PageBar(title, ::leave, onDark = true) {
                 Text(
                     Istighfar.duration(today.seconds + pending),
                     style = WirdType.label.copy(fontFamily = Alexandria),

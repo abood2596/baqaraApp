@@ -196,4 +196,6 @@ interface WirdActions {
     fun finishBaqara(slot: ReadWindow, runId: Long, keepStops: Boolean) {}
     /** يسجّل ما قرأه من المصحف جلسةً في الختمة، مع وقتها. */
     fun saveKhatma(slot: ReadWindow, toPage: Int, a: ActEntity) {}
+    /** يحذف جلسة من الدفتر. الاستغفار ينقص من يومه، والقراءة يُحذف وقتها ويبقى عددها. */
+    fun deleteAct(a: ActEntity) {}
 }

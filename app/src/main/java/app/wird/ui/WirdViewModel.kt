@@ -189,6 +189,15 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         }
     }
 
+    override fun deleteAct(a: ActEntity) {
+        isgFlush()
+        appScope.launch {
+            val ok = actLock.withLock { runCatching { repo.deleteAct(a) }.isSuccess }
+            say(if (ok) "حُذفت الجلسة" else "تعذّر الحذف. حاول ثانية")
+            if (ok) refreshWidget()
+        }
+    }
+
     private val actLock = Mutex()
 
     /** يسجّل جلسة قراءة ويقول ما حدث، ويعيد صفّها. */
