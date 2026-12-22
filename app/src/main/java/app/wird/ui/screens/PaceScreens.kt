@@ -100,6 +100,11 @@ private val SAND = Color(0xFFCFC6AE)
 /** لقطات المراجعة تفتح القياس مباشرة. */
 internal var paceStartMeasuring = false
 
+/** الرقم في قلب الشمسة، أصغر قليلًا من الألف فصاعدًا فلا يلمس الحافة. */
+@Composable
+private fun countStyle(n: Int) =
+    WirdType.stat.copy(fontSize = if (n >= 10_000) 32.sp else if (n >= 1_000) 38.sp else 46.sp, lineHeight = 50.sp).fixedScale()
+
 /** باب الجلسة في لوحة الاستغفار. يعرض الجلسة القائمة أو التي تنتظر الحفظ إن وُجدت. */
 @Composable
 internal fun PaceDoor(onOpen: () -> Unit) {
@@ -411,7 +416,7 @@ private fun PaceRunning(s: PaceSession, state: WirdState, onClose: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         Istighfar.num(s.count),
-                        style = WirdType.stat.copy(fontSize = 46.sp, lineHeight = 50.sp).fixedScale(),
+                        style = countStyle(s.count),
                         color = INK_FIELD,
                         maxLines = 1,
                     )
@@ -493,14 +498,14 @@ private fun PaceDone(s: PaceSession, vm: WirdActions, onClose: () -> Unit) {
                     Modifier.press(haptic = true, label = "عدّل العدد: $count") { editing = true },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(Istighfar.num(count), style = WirdType.stat.copy(fontSize = 46.sp, lineHeight = 50.sp).fixedScale(), color = INK_FIELD, maxLines = 1)
+                    Text(Istighfar.num(count), style = countStyle(count), color = INK_FIELD, maxLines = 1)
                     Text("المس لتكتبه", style = WirdType.small.fixedScale(), color = Color(0xFF5E5B4C))
                 }
             }
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(-10, -1, 1, 10).forEach { d ->
-                    DarkButton(if (d > 0) "+$d" else "−${-d}", Modifier.width(66.dp)) { count = (count + d).coerceIn(0, Istighfar.MAX_DAY) }
+                    DarkButton("\u200E" + if (d > 0) "+$d" else "−${-d}", Modifier.width(66.dp)) { count = (count + d).coerceIn(0, Istighfar.MAX_DAY) }
                 }
             }
             Spacer(Modifier.height(14.dp))
