@@ -91,13 +91,13 @@ internal fun ReaderBottom(page: Int, baqara: Boolean, state: WirdState, onKhatma
 
 /** شريط تقدّم رفيع بالذهبي، بطرف برتقالي حيث وصلت. */
 @Composable
-internal fun GoldProgress(fraction: Float, modifier: Modifier = Modifier) {
+internal fun GoldProgress(fraction: Float, modifier: Modifier = Modifier, track: Color = Wird.colors.line) {
     val c = Wird.colors
-    Box(modifier.fillMaxWidth().height(4.dp).background(c.line, RoundedCornerShape(50))) {
+    Box(modifier.fillMaxWidth().height(4.dp).background(track, RoundedCornerShape(50))) {
         val f = fraction.coerceIn(0f, 1f)
         if (f > 0f) {
             Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(c.gold, RoundedCornerShape(50))) {
-                Box(Modifier.align(Alignment.CenterStart).size(4.dp).background(c.accent, CircleShape))
+                Box(Modifier.align(Alignment.CenterEnd).size(4.dp).background(c.accent, CircleShape))
             }
         }
     }
@@ -249,6 +249,6 @@ private fun MushafDoor(title: String, line: String, fraction: Float, modifier: M
         Spacer(Modifier.height(4.dp))
         Text(line, style = WirdType.small, color = c.paper.copy(alpha = 0.7f), minLines = 2, maxLines = 2)
         Spacer(Modifier.height(10.dp))
-        GoldProgress(fraction)
+        GoldProgress(fraction, track = c.paper.copy(alpha = 0.14f))
     }
 }
