@@ -53,7 +53,13 @@ import app.wird.ui.theme.WirdType
 import kotlin.math.roundToInt
 
 @Composable
-fun KhatmaScreen(state: WirdState, insets: ScreenInsets, onOpenSession: () -> Unit, onNewKhatma: () -> Unit) {
+fun KhatmaScreen(
+    state: WirdState,
+    insets: ScreenInsets,
+    onOpenSession: () -> Unit,
+    onNewKhatma: () -> Unit,
+    onOpenMushaf: (Int) -> Unit = {},
+) {
     val c = Wird.colors
     val last = state.last
     val rate = Stats.rate(state.sessions, state.today)
@@ -136,7 +142,9 @@ fun KhatmaScreen(state: WirdState, insets: ScreenInsets, onOpenSession: () -> Un
             )
             LineButton("ابدأ ختمة جديدة", Modifier.padding(horizontal = Gutter).fillMaxWidth(), minHeight = 54.dp, onClick = onNewKhatma)
         } else {
-            CallToAction("سجّل جلسة الآن", "من الصفحة ${state.next}", onClick = onOpenSession)
+            CallToAction("اقرأ من المصحف", "مصحف المدينة · من الصفحة ${state.next}") { onOpenMushaf(state.next) }
+            Spacer(Modifier.height(10.dp))
+            LineButton("سجّل جلسة قرأتها من مصحفك", Modifier.padding(horizontal = Gutter).fillMaxWidth(), minHeight = 54.dp, onClick = onOpenSession)
         }
 
         // سجلّ الختمات المكتملة

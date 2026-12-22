@@ -82,6 +82,7 @@ fun TodayScreen(
     onQuickBaqara: () -> Unit = {},
     ahd: AhdActions? = null,
     onIstighfar: () -> Unit = {},
+    onOpenMushaf: (Int) -> Unit = {},
 ) {
     val c = Wird.colors
     val day = state.day
@@ -117,6 +118,14 @@ fun TodayScreen(
             subtitle = selectedWindow.title + if (state.finished) " · أتممتَ الختمة" else " · من الصفحة ${state.next}",
             onClick = onOpenSession,
         )
+        if (!state.finished) {
+            Spacer(Modifier.height(8.dp))
+            LineButton(
+                "اقرأ من المصحف · الصفحة ${state.next}",
+                Modifier.padding(horizontal = Gutter).fillMaxWidth(),
+                minHeight = 50.dp,
+            ) { onOpenMushaf(state.next) }
+        }
 
         Spacer(Modifier.height(10.dp))
         NudgeLine(Faith.nudge(day.baqara, streak, state.window))

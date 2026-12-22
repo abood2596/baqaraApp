@@ -49,6 +49,11 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
         val state = sampleState(blank = name == "empty").let {
             if (name == "dhikr" || name.startsWith("isg")) isgSample(it) else it
         }
+        app.wird.data.MushafFonts.allowNetwork = false
+        // خطوط صفحات للمراجعة، إن وفّرها سير اللقطات
+        System.getenv("MUSHAF_FONTS")?.let { java.io.File(it) }?.listFiles()?.forEach { f ->
+            f.copyTo(app.wird.data.MushafFonts.file(rule.activity, f.nameWithoutExtension.removePrefix("p").toInt()), overwrite = true)
+        }
         rule.setContent {
             WirdTheme(dark = dark) {
                 WirdContent(
@@ -69,6 +74,11 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "isg-counter" -> "counter:0"
                         "isg-reports" -> "reports"
                         "isg-log" -> "log"
+                        else -> null
+                    },
+                    startMushaf = when (name) {
+                        "mushaf" -> 2
+                        "mushaf-mid" -> 250
                         else -> null
                     },
                     glass = false,
@@ -96,7 +106,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings")
+            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
