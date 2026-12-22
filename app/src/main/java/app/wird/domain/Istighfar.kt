@@ -262,7 +262,13 @@ object Istighfar {
             in 3..10 -> "$h ساعات"
             else -> "$h ساعة"
         }
-        val mp = if (m == 0) "" else "$m دقيقة"
+        val mp = when (m) {
+            0 -> ""
+            1 -> "دقيقة"
+            2 -> "دقيقتان"
+            in 3..10 -> "$m دقائق"
+            else -> "$m دقيقة"
+        }
         return listOf(hp, mp).filter { it.isNotEmpty() }.joinToString(" و").ifEmpty { "0 دقيقة" }
     }
 

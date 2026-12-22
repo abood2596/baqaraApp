@@ -31,16 +31,17 @@ class DhikrTest {
 
         // ننشئ المخطط الحالي ثم نُرجعه إلى شكل النسخة 1
         var db = Room.databaseBuilder(ctx, WirdDatabase::class.java, name)
-            .addMigrations(WirdDatabase.MIGRATION_1_2).build()
+            .addMigrations(WirdDatabase.MIGRATION_1_2, WirdDatabase.MIGRATION_2_3).build()
         db.dao().saveDay(DayEntity(key = "2026-12-10", baqara = 3))
         db.close()
         SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use {
             it.execSQL("DROP TABLE dhikr")
+            it.execSQL("DROP TABLE act")
             it.version = 1
         }
 
         db = Room.databaseBuilder(ctx, WirdDatabase::class.java, name)
-            .addMigrations(WirdDatabase.MIGRATION_1_2).build()
+            .addMigrations(WirdDatabase.MIGRATION_1_2, WirdDatabase.MIGRATION_2_3).build()
         val day = db.dao().day("2026-12-10")
         assertNotNull(day)
         assertEquals(3, day!!.baqara)

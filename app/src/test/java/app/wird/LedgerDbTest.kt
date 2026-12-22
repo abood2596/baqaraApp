@@ -8,6 +8,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import app.wird.data.ActEntity
 import app.wird.data.Backup
 import app.wird.data.SettingsEntity
+import app.wird.data.Snapshots
 import app.wird.data.WirdDatabase
 import app.wird.data.WirdRepository
 import app.wird.domain.ActKind
@@ -30,6 +31,11 @@ import org.robolectric.annotation.Config
 class LedgerDbTest {
     private val ctx: Context get() = RuntimeEnvironment.getApplication()
     private val day = "2026-12-22"
+
+    /** مستودع على قاعدة في الذاكرة، فلا يرث اختبارٌ ما كتبه غيره. */
+    private fun freshRepo() = WirdRepository(
+        Room.inMemoryDatabaseBuilder(ctx, WirdDatabase::class.java).build(), Snapshots(ctx.cacheDir), ctx,
+    )
 
     private fun act(start: Long, pages: IntRange, run: Long, stops: String = "") = ActEntity(
         day = day, kind = ActKind.BAQARA.key, startAt = start, endAt = start + 1_000, activeSec = pages.count() * 60,
@@ -71,7 +77,7 @@ class LedgerDbTest {
 
     @Test
     fun finishingClosesTheReadingAndUndoReopensNothingElse() = runBlocking<Unit> {
-        val repo = WirdRepository.get(ctx)
+        val repo = freshRepo()
         repo.saveAct(act(100, 2..21, 100))
         repo.saveAct(act(100, 2..25, 100)) // الدفعة نفسها كُتبت ثانية
         repo.saveAct(act(900, 26..49, 100, stops = "30:420"))
@@ -93,7 +99,7 @@ class LedgerDbTest {
 
     @Test
     fun khatmaTimeMovesWithItsSession() = runBlocking<Unit> {
-        val repo = WirdRepository.get(ctx)
+        val repo = freshRepo()
         val a = act(5_000, 1..5, 0).copy(kind = ActKind.READ.key)
         repo.saveAct(a)
         val s = repo.saveSession(day, 0, false, 5, "06:00")!!
