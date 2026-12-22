@@ -91,53 +91,32 @@ fun MushafLines(page: Int, lines: List<MushafLine>, typeface: android.graphics.T
     }
 }
 
-/** عنوان السورة في لوحة مذهّبة: أرضية ذهبية خفيفة، وإطار مزدوج، ومعيّنان عند الطرفين. */
+/** عنوان السورة على لوح حبر غامق بإطار ذهب معدني، وعلى طرفيه وردتان بقلب برتقالي، والاسم بالذهب. */
 @Composable
 private fun SurahBand(surah: Int, height: androidx.compose.ui.unit.Dp) {
     val c = Wird.colors
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = height * 0.08f)
+            .padding(vertical = height * 0.06f)
             .fillMaxHeight(),
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val r = size.height / 2
-            val inset = 3.dp.toPx()
-            val cr = androidx.compose.ui.geometry.CornerRadius(r)
-            drawRoundRect(
-                androidx.compose.ui.graphics.Brush.horizontalGradient(
-                    listOf(c.gold.copy(alpha = 0.10f), c.gold.copy(alpha = 0.30f), c.gold.copy(alpha = 0.10f)),
-                ),
-                cornerRadius = cr,
-            )
-            drawRoundRect(c.gold, cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx()))
-            drawRoundRect(
-                c.gold.copy(alpha = 0.7f),
-                topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-                size = androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r - inset),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(0.7.dp.toPx()),
-            )
-            // معيّن عند كل طرف
-            val d = size.height * 0.22f
-            listOf(r, size.width - r).forEach { x ->
-                val y = size.height / 2
-                drawPath(
-                    androidx.compose.ui.graphics.Path().apply { moveTo(x, y - d); lineTo(x + d, y); lineTo(x, y + d); lineTo(x - d, y); close() },
-                    c.gold,
-                )
-                drawCircle(c.paper, radius = d * 0.3f, center = androidx.compose.ui.geometry.Offset(x, y))
+            gildedCapsule(androidx.compose.ui.geometry.Offset.Zero, size, c.paper, c.ink, c.gold, dark = true)
+            val rr = size.height * 0.26f
+            val y = size.height / 2
+            listOf(size.height * 0.62f, size.width - size.height * 0.62f).forEach { x ->
+                gildedRosette(androidx.compose.ui.geometry.Offset(x, y), rr, c.paper, c.ink, jewel = c.accent)
             }
         }
         Text(
             "سورة ${MushafText.surahName(surah)}",
             style = TextStyle(
+                color = androidx.compose.ui.graphics.Color(0xFFEBC777),
                 fontFamily = Amiri,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                fontSize = (height.value * 0.44f).sp,
-                color = c.ink,
+                fontSize = (height.value * 0.5f).sp,
             ),
             maxLines = 1,
         )
