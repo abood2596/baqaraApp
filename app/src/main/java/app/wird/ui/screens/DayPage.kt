@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -71,7 +70,6 @@ import app.wird.ui.components.LineButton
 import app.wird.ui.components.ListRow
 import app.wird.ui.components.Note
 import app.wird.ui.components.SectionHeader
-import app.wird.ui.components.ShamsaMark
 import app.wird.ui.components.fixedScale
 import app.wird.ui.components.interlace
 import app.wird.ui.components.press
@@ -81,6 +79,8 @@ import app.wird.ui.theme.WirdType
 import java.time.LocalDate
 
 // شمسة اليوم: بطاقتها في «اليوم»، وشبكة الشهر في «الأثر»، وصفحة اليوم كاملًا. ومعها الجملة الواحدة.
+
+private val GOLD_ON_INK = Color(0xFFE8C77A)
 
 internal fun WirdState.record(d: LocalDate): DayRecord {
     val k = Fmt.key(d)
@@ -95,36 +95,6 @@ private fun summary(r: DayRecord): String = listOfNotNull(
     if (r.istighfar > 0) "${Istighfar.num(r.istighfar)} استغفار" else null,
     if (r.seconds >= 60) Istighfar.duration(r.seconds) else null,
 ).joinToString(" · ")
-
-/* ───────────────────────── اليوم ───────────────────────── */
-
-/** بطاقة شمسة اليوم في الشاشة الأولى: ترتسم مع كل جلسة، وتفتح تفاصيلها. */
-@Composable
-internal fun TodayShamsaCard(state: WirdState, onOpen: () -> Unit) {
-    val c = Wird.colors
-    val r = remember(state.days, state.sessions, state.acts, state.dhikr, state.today) { state.record(state.today) }
-    Column(Modifier.padding(horizontal = Gutter)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .press(haptic = true, label = "شمسة اليوم، افتح تفاصيله", onClick = onOpen)
-                .border(1.dp, c.line)
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            DayShamsa(r, state.times, size = 84.dp, status = state.ahd(state.today))
-            Column(Modifier.weight(1f)) {
-                Text("شمسة اليوم", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
-                Text(
-                    if (r.empty) "ترتسم مع أول جلسة: بتلة للقراءة، وحبّة للاستغفار." else summary(r),
-                    style = WirdType.small, color = c.muted,
-                )
-            }
-            Text("←", style = WirdType.value, color = c.accent)
-        }
-    }
-}
 
 /* ───────────────────────── الجملة ───────────────────────── */
 
@@ -163,41 +133,47 @@ private fun WirdState.facts(ctx: Context): Facts {
  * تُحسب كل دقيقة من جلساتك على هاتفك.
  */
 @Composable
-internal fun DaySentence(state: WirdState, onDo: (InsightDo) -> Unit) {
+internal fun DaySentence(state: WirdState, onOpenDay: () -> Unit, onDo: (InsightDo) -> Unit) {
     val c = Wird.colors
     val ctx = LocalContext.current
     val minute = state.now.hour * 60 + state.now.minute
+    val r = remember(state.days, state.sessions, state.acts, state.dhikr, state.today) { state.record(state.today) }
     val f = remember(state.acts, state.days, state.dhikr, state.isg, state.today, minute) { state.facts(ctx) }
     val i = remember(f) { Insights.pick(f, SaidPrefs.load(ctx)) }
     val left = remember(f) { if (f.minimum) null else Insights.remaining(f)?.takeIf { it.total > 0 } }
     LaunchedEffect(i?.id) { if (i != null && i.once && SaidPrefs.load(ctx)[i.id] != f.key) SaidPrefs.say(ctx, i.id, f.key) }
-    if (i == null && left == null) return
-    Row(
+    Column(
         Modifier
             .padding(horizontal = Gutter)
             .fillMaxWidth()
             .background(c.gold.copy(alpha = 0.10f))
             .border(1.dp, c.gold.copy(alpha = 0.35f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(12.dp),
     ) {
-        ShamsaMark(size = 20.dp)
-        Column(Modifier.weight(1f)) {
-            if (i != null) Text(i.text, style = WirdType.label.copy(fontWeight = FontWeight.Medium), color = c.ink)
-            if (left != null) {
-                val parts = listOfNotNull(
-                    if (left.baqara > 0) "البقرة ${left.baqara}" else null,
-                    if (left.istighfar > 0) "الاستغفار ${left.istighfar}" else null,
-                )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // شمسة اليوم ترتسم مع كل جلسة، ولمسها يفتح اليوم كاملًا
+            Box(Modifier.press(haptic = true, label = "شمسة اليوم: ${summary(r).ifEmpty { "لا شيء بعد" }}. افتح تفاصيله", onClick = onOpenDay)) {
+                DayShamsa(r, state.times, size = 78.dp, status = state.ahd(state.today))
+            }
+            Column(Modifier.weight(1f)) {
                 Text(
-                    "باقي ليومك نحو ${Istighfar.durationMinutes(left.total)}" + if (parts.size > 1) ": ${parts.joinToString("، و")}." else ".",
-                    style = WirdType.small, color = c.muted,
+                    i?.text ?: if (r.empty) "شمسة اليوم ترتسم مع أول جلسة." else "${summary(r)}.",
+                    style = WirdType.label.copy(fontWeight = FontWeight.Medium), color = c.ink,
                 )
+                if (left != null) {
+                    val parts = listOfNotNull(
+                        if (left.baqara > 0) "البقرة ${left.baqara}" else null,
+                        if (left.istighfar > 0) "الاستغفار ${left.istighfar}" else null,
+                    )
+                    Text(
+                        "باقي ليومك نحو ${Istighfar.durationMinutes(left.total)}" + if (parts.size > 1) ": ${parts.joinToString("، و")}." else ".",
+                        style = WirdType.small, color = c.muted, modifier = Modifier.padding(top = 3.dp),
+                    )
+                }
             }
         }
         if (i != null && i.action != InsightDo.NONE) {
-            LineButton(i.label, color = c.ink, minHeight = 44.dp) { onDo(i.action) }
+            LineButton(i.label, Modifier.fillMaxWidth().padding(top = 10.dp), minHeight = 46.dp) { onDo(i.action) }
         }
     }
 }
@@ -337,8 +313,7 @@ internal fun DayPage(date: LocalDate, state: WirdState, vm: WirdActions, onDay: 
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().background(c.paper).statusBarsPadding()) {
         PageBar(if (today) "اليوم" else Fmt.date(date), onClose) {
-            Arrow("→", "اليوم السابق", true) { onDay(date.minusDays(1)) }
-            Arrow("←", "اليوم التالي", !today) { onDay(date.plusDays(1)) }
+            if (today) Text(Fmt.date(date), style = WirdType.small, color = c.muted)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Box(
@@ -349,6 +324,9 @@ internal fun DayPage(date: LocalDate, state: WirdState, vm: WirdActions, onDay: 
                 Canvas(Modifier.matchParentSize()) {
                     interlace(Color(0xFFC9A24E).copy(alpha = 0.10f), 40.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
                 }
+                // الأيام كما تُقرأ العربية: السابق يمينًا، والتالي يسارًا
+                Box(Modifier.align(Alignment.BottomStart).padding(start = 4.dp)) { Arrow("→", "اليوم السابق", true, GOLD_ON_INK) { onDay(date.minusDays(1)) } }
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 4.dp)) { Arrow("←", "اليوم التالي", !today, GOLD_ON_INK) { onDay(date.plusDays(1)) } }
                 DayShamsa(r, times, size = 272.dp, status = state.ahd(date), names = true) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val n = if (r.pages > 0) r.pages else r.istighfar
@@ -366,7 +344,7 @@ internal fun DayPage(date: LocalDate, state: WirdState, vm: WirdActions, onDay: 
                 listOf(
                     r.pages.toString() to (if (r.baqara > 0) "صفحة، منها البقرة ×${r.baqara}" else "صفحة"),
                     Istighfar.num(r.istighfar) to "استغفار",
-                    Istighfar.durationShort(r.seconds) to "الوقت المقيس",
+                    "${(r.seconds + 30) / 60}" to "دقيقة مقيسة",
                 ),
             )
             if (r.empty) {
@@ -427,7 +405,6 @@ internal fun EntryRow(e: DayEntry, onDelete: (() -> Unit)? = null) {
     val c = Wird.colors
     ListRow(minHeight = 62.dp) {
         EntryMark(e.reading, e.trust)
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title(e), style = WirdType.body, color = c.ink)
             Text(
@@ -436,8 +413,8 @@ internal fun EntryRow(e: DayEntry, onDelete: (() -> Unit)? = null) {
                     if (!e.reading) (if (e.slot >= 0) Istighfar.SLOTS[e.slot] else if (e.act != null) "العدّاد الحر" else null) else null,
                     if (e.kind == ActKind.BAQARA && e.act == null) null else if (e.reading) "ص ${e.fromPage}" + if (e.toPage != e.fromPage) " إلى ${e.toPage}" else "" else null,
                     if (e.seconds > 0) Istighfar.duration(e.seconds) else null,
-                    e.act?.takeIf { !e.reading && e.seconds >= 30 }?.let { "${Pace.label(it.perMinute)} في الدقيقة" },
-                    if (e.act == null) (if (e.trust == Trust.PACED) "بالإيقاع، بلا تفاصيل" else "بلا وقت") else if (e.trust != Trust.MEASURED) e.trust.title else null,
+                    e.act?.takeIf { !e.reading && e.seconds >= 30 }?.let { "${Pace.label(it.perMinute)} بالدقيقة" },
+                    if (e.act == null) (if (e.trust == Trust.PACED) "بالإيقاع، بلا تفاصيل" else if (e.reading && e.minute != null) "كُتبت باليد" else "بلا وقت") else if (e.trust != Trust.MEASURED) e.trust.title else null,
                 ).joinToString(" · "),
                 style = WirdType.small, color = c.muted,
             )

@@ -40,14 +40,16 @@ import kotlin.math.sqrt
 // شمسة اليوم: الدورة يوم كامل يبدأ بالفجر من أعلاها. البتلات قراءة، والحبّات استغفار،
 // وطول البتلة صفحاتها، وحجم الحبّة عددها. والمرسوم كاملًا مقيس، والمفرّغ بالإيقاع أو باليد.
 
-private const val PETAL_GAP = 13f
+private const val PETAL_GAP = 21f
 private const val BEAD_GAP = 11f
+
+private val GHOST = lancet(33f, 64f, 2.2f, 5.6f)
 
 /** لون الحُمرة على أرضية الحبر، أفتح قليلًا فلا يغيب. */
 private val EMBER = Color(0xFFFF7A3D)
 
-private fun petalLength(pages: Int, mini: Boolean) = (if (mini) 20f else 12f) + 24f * sqrt((pages / 48f).coerceIn(0f, 1f))
-private fun petalWidth(pages: Int, mini: Boolean) = (if (mini) 9f else 4.5f) + 5f * sqrt((pages / 48f).coerceIn(0f, 1f))
+private fun petalLength(pages: Int, mini: Boolean) = (if (mini) 24f else 16f) + 20f * sqrt((pages / 48f).coerceIn(0f, 1f))
+private fun petalWidth(pages: Int, mini: Boolean) = (if (mini) 12f else 7f) + 6f * sqrt((pages / 48f).coerceIn(0f, 1f))
 private fun beadRadius(n: Int, mini: Boolean) = (sqrt(n.toFloat()) * 0.17f).coerceIn(2.4f, 7.5f) * if (mini) 1.55f else 1f
 
 /** بتلة قراءة في مكانها، بدرجة صدقها. */
@@ -56,10 +58,17 @@ internal fun DrawScope.drawPetal(p: ShamsaPalette, pages: Int, trust: Trust, clo
     val w = petalWidth(pages, mini)
     val path = lancet(inner, inner + len, w * 0.36f, w)
     when (trust) {
-        Trust.MEASURED -> drawPath(path, p.gold)
+        Trust.MEASURED -> {
+            drawPath(path, p.gold)
+            if (!mini) {
+                // وريد البتلة، كبتلات الشمسة الأم
+                drawLine(p.field.copy(alpha = 0.75f), Offset(0f, -(inner + len * 0.22f)), Offset(0f, -(inner + len * 0.78f)), 0.9f, StrokeCap.Round)
+                drawCircle(EMBER, 1.5f, Offset(0f, -(inner + len * 0.2f)))
+            }
+        }
         Trust.CLOCKED -> {
             drawPath(path, p.gold)
-            if (!mini) drawPath(lancet(inner + len * 0.2f, inner + len * 0.8f, w * 0.12f, w * 0.44f), p.field)
+            if (!mini) drawPath(lancet(inner + len * 0.18f, inner + len * 0.84f, w * 0.18f, w * 0.56f), p.field)
         }
         else -> {
             drawPath(path, p.goldLine.copy(alpha = 0.16f))
@@ -67,14 +76,17 @@ internal fun DrawScope.drawPetal(p: ShamsaPalette, pages: Int, trust: Trust, clo
         }
     }
     // نقطة الحُمرة على رأس البتلة التي أُتمّت بها السورة
-    if (closed && !mini) drawCircle(EMBER, 2.1f, Offset(0f, -(inner + len + 4.2f)))
+    if (closed && !mini) drawCircle(EMBER, 2.1f, Offset(0f, -(inner + len + 3f)))
 }
 
 /** حبّة استغفار بدرجة صدقها. */
 internal fun DrawScope.drawBead(n: Int, trust: Trust, at: Offset, mini: Boolean) {
     val r = beadRadius(n, mini)
     when (trust) {
-        Trust.MEASURED, Trust.CLOCKED -> drawCircle(EMBER, r, at)
+        Trust.MEASURED, Trust.CLOCKED -> {
+            drawCircle(EMBER, r, at)
+            if (!mini) drawCircle(Color(0xFFFFD9B8).copy(alpha = 0.55f), r * 0.28f, Offset(at.x - r * 0.3f, at.y - r * 0.3f))
+        }
         Trust.PACED -> {
             drawCircle(EMBER.copy(alpha = 0.22f), r, at)
             drawCircle(EMBER, r - 0.8f, at, style = Stroke(if (mini) 3f else 1.8f))
@@ -103,11 +115,25 @@ private fun DrawScope.drawDay(p: ShamsaPalette, r: DayRecord, t: DayTimes, statu
             drawCircle(p.goldLine, if (mini) 86f else 91f, Offset.Zero, style = Stroke(if (mini) 2f else 0.7f))
         }
         else -> {
-            drawCircle(p.field, 96f, Offset.Zero)
-            drawCircle(p.goldLine.copy(alpha = 0.5f), 95f, Offset.Zero, style = Stroke(if (mini) 2.5f else 0.9f))
+            if (!mini) {
+                // الحافة نفسها قبل أن تُذهَّب
+                for (i in 0 until 32) {
+                    val o = polar(89f, i * 11.25f)
+                    drawCircle(p.field, 7.5f, o)
+                    drawCircle(p.goldLine.copy(alpha = 0.42f), 7.5f, o, style = Stroke(1.2f))
+                }
+                drawCircle(p.field, 89f, Offset.Zero)
+            } else {
+                drawCircle(p.field, 96f, Offset.Zero)
+                drawCircle(p.goldLine.copy(alpha = 0.5f), 95f, Offset.Zero, style = Stroke(2.5f))
+            }
         }
     }
     if (!mini) {
+        // بتلات لم تُرسم بعد: مكان ما يمكن أن يكون
+        for (i in 0 until 24) rotate(i * 15f, pivot = Offset.Zero) {
+            drawPath(GHOST, p.goldLine.copy(alpha = 0.16f), style = Stroke(0.7f))
+        }
         // قوس الليل من المغرب إلى الفجر، وعلامة عند كل صلاة
         val from = DayBook.angle(t.maghrib, t.fajr)
         drawArc(p.goldLine.copy(alpha = 0.28f), from - 90f, 360f - from, false, Offset(-83f, -83f), Size(166f, 166f), style = Stroke(4.2f))
@@ -118,9 +144,9 @@ private fun DrawScope.drawDay(p: ShamsaPalette, r: DayRecord, t: DayTimes, statu
             drawLine(p.goldLine, polar(79f, a), polar(87f, a), 1.6f, StrokeCap.Round)
         }
     }
-    val inner = if (mini) 20f else 31f
+    val inner = if (mini) 15f else 31f
     val reads = r.entries.filter { it.reading && it.minute != null }
-    DayBook.spread(reads.map { DayBook.angle(it.minute!!, t.fajr) }, if (mini) 24f else PETAL_GAP).forEachIndexed { i, a ->
+    DayBook.spread(reads.map { DayBook.angle(it.minute!!, t.fajr) }, if (mini) 30f else PETAL_GAP).forEachIndexed { i, a ->
         rotate(a, pivot = Offset.Zero) { drawPetal(p, reads[i].amount, reads[i].trust, reads[i].closed, inner, mini) }
     }
     val beads = r.entries.filter { !it.reading && it.minute != null }

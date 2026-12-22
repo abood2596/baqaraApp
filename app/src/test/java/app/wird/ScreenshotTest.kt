@@ -50,6 +50,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
 
     @Test
     fun capture() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Gaza"))
         val state = sampleState(blank = name == "empty").let {
             if (name == "dhikr" || name.startsWith("isg") || name.startsWith("pace")) isgSample(it, name) else it
         }.let { st ->

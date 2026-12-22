@@ -116,7 +116,7 @@ fun TodayScreen(
 
         // جملة واحدة: ما ينفعك الآن من وقتك وسرعتك
         Spacer(Modifier.height(14.dp))
-        DaySentence(state) {
+        DaySentence(state, onOpenDay) {
             when (it) {
                 InsightDo.BAQARA -> onOpenBaqara()
                 InsightDo.COUNTER -> onIstighfar()
@@ -165,10 +165,6 @@ fun TodayScreen(
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
-        TodayShamsaCard(state, onOpenDay)
-        Spacer(Modifier.height(8.dp))
-
         ListRow(onClick = onPastDays, minHeight = 52.dp) {
             Column(Modifier.weight(1f)) {
                 Text("سجّل أيامًا سابقة", style = WirdType.label.copy(fontWeight = FontWeight.SemiBold), color = c.ink)

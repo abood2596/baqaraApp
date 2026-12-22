@@ -60,7 +60,7 @@ internal fun bookSample(st: WirdState, heavy: Boolean): WirdState {
         Istighfar.SECONDS to 2_600, Istighfar.PACED to 300,
     ) + if (heavy) mapOf(Ahd.MIN_FLAG to 1) else emptyMap()
     val full = Fmt.key(t.minusDays(2))
-    dhikr[full] = dhikr.getValue(full) + Ahd.ALL.associate { it.id to 1 } + (Dhikr.SAYYID.id to 1)
+    dhikr[full] = dhikr.getValue(full) + Ahd.ALL.filter { it.id != "istighfar" }.associate { it.id to 1 } + (Dhikr.SAYYID.id to 1)
     val days = st.days.mapValues { (k, v) ->
         when (k) {
             Fmt.key(t) -> v.copy(baqara = 0)

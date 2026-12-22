@@ -54,7 +54,7 @@ object Sittings {
     /** ما يكفيه الوقت الباقي قبل الصلاة، مقرّبًا لأسفل. null إن ضاق الوقت أو اتسع حتى لا يعني شيئًا. */
     fun fit(minutesLeft: Int, perMinute: Double?): Int? {
         val m = minutesLeft - BEFORE_PRAYER
-        if (perMinute == null || perMinute <= 0 || m < 3 || minutesLeft > 90) return null
+        if (perMinute == null || perMinute <= 0 || m < 3 || minutesLeft > 60) return null
         val n = (m * perMinute).toInt()
         val step = if (n >= 200) 50 else 10
         return (n / step * step).takeIf { it >= 50 }

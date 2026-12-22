@@ -243,7 +243,10 @@ internal fun TimeBars(values: List<Int>, labels: List<String>, usual: Usual?) {
                 Box(Modifier.width(18.dp).height(8.dp).background(c.gold.copy(alpha = 0.32f)))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "عادتك من ${(usual.low / 60).roundToInt()} إلى ${(usual.high / 60).roundToInt()} دقيقة",
+                    (usual.low / 60).roundToInt().let { a ->
+                        val b = (usual.high / 60).roundToInt()
+                        if (a == b) "عادتك نحو ${Istighfar.durationMinutes(a)}" else "عادتك من $a إلى $b ${minuteWord(b)}"
+                    },
                     style = WirdType.small, color = c.muted,
                 )
             }

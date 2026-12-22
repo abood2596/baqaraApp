@@ -116,7 +116,7 @@ fun TraceScreen(
         )
 
         // ثلاثة أقسام: الجملة، وشهر من الشمسات، والبقرة والاستغفار بالوقت. وما بقي في التفاصيل
-        SectionHeader("ما أعرفه عنك")
+        SectionHeader("ما لاحظه وِرد")
         Spacer(Modifier.height(8.dp))
         TraceSentence(state)
 
