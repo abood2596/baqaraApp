@@ -148,7 +148,8 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
         if (more > 0) add(more)
         reported += more
         pending = 0
-        if (meter.count <= 0) return
+        // جلسة تُراجع عنها كلها تبقى بعدد صفر، فلا تظهر في الدفتر
+        if (startAt == 0L) return
         vm.saveAct(
             ActEntity(
                 day = day, kind = ActKind.ISTIGHFAR.key, startAt = startAt,

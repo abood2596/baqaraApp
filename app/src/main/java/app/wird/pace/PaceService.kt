@@ -71,6 +71,11 @@ class PaceService : Service() {
         main.removeCallbacks(idle)
         main.removeCallbacks(late)
         PaceAudio.silence()
+        // ضغط «متابعة» والصوت ما زال عند غيرنا: نطلبه من جديد بدل أن نعدّ فوق مكالمة
+        if (lostAt > 0) {
+            focus?.let { audio.abandonAudioFocusRequest(it) }
+            focus = null
+        }
         lostAt = 0
         NotificationManagerCompat.from(this).cancel(NOTE_DONE)
         if (focus == null && !takeFocus()) {
@@ -206,8 +211,8 @@ class PaceService : Service() {
                     AudioManager.AUDIOFOCUS_GAIN -> {
                         val s = PaceStore.session.value
                         val back = lostAt > 0 && SystemClock.elapsedRealtime() - lostAt <= BACK_MS
-                        if (back && player == null && s.phase == PacePhase.PAUSED && s.stop == PaceStop.CALL) play(cue = true)
                         lostAt = 0
+                        if (back && player == null && s.phase == PacePhase.PAUSED && s.stop == PaceStop.CALL) play(cue = true)
                     }
                 }
             }, main)

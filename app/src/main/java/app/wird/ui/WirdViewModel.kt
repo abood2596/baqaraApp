@@ -481,7 +481,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         appScope.launch {
             writePending()
             _pending.value = IsgPending()
-            val ok = runCatching { 
+            val ok = runCatching {
                 val act = if (s.startAt <= 0) null else ActEntity(
                     day = day, kind = ActKind.ISTIGHFAR.key, startAt = s.startAt, endAt = maxOf(s.endAt, s.startAt),
                     activeSec = s.seconds, amount = n, trust = Trust.PACED.key, slot = s.slot ?: -1,
