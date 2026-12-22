@@ -24,6 +24,7 @@ jobs:
         run: |
           set +e
           ./gradlew --no-daemon testDebugUnitTest --continue > build.log 2>&1
+          if grep -q "Too Many Requests" build.log; then sleep 30; ./gradlew --no-daemon testDebugUnitTest --continue > build.log 2>&1; fi
           echo "exit $?" >> build.log
       - name: Push screenshots to review branch
         run: |
