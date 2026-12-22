@@ -1,6 +1,8 @@
 package app.wird.ui.screens
 
+import android.os.SystemClock
 import android.view.SoundEffectConstants
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -71,7 +73,12 @@ import androidx.compose.ui.unit.sp
 import app.wird.domain.Fmt
 import app.wird.domain.IsgDay
 import app.wird.domain.IsgSettings
+import app.wird.data.ActEntity
+import app.wird.domain.ActKind
 import app.wird.domain.Istighfar
+import app.wird.domain.Marks
+import app.wird.domain.TapMeter
+import app.wird.domain.Trust
 import app.wird.domain.SpeedTest
 import app.wird.ui.WirdActions
 import app.wird.ui.WirdState
@@ -119,6 +126,10 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
 
     var paused by rememberSaveable { mutableStateOf(false) }
     var lastTap by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // الوقت من فواصل النقرات نفسها، فالسكوت لا يُحسب ذكرًا
+    val meter = remember(slot) { TapMeter() }
+    var startAt by remember(slot) { mutableLongStateOf(0L) }
+    var reported by remember(slot) { mutableIntStateOf(0) }
     var pending by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -130,30 +141,40 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
-    // الوقت: ثانية بثانية ما دام العدّاد يعمل، ويُحفظ كل 15 ثانية وعند الخروج
+    val day = remember(slot) { state.todayKey }
+    /** الجلسة في الدفتر، وما زاد من وقتها إلى وقت اليوم. تُكتب كل مئة وعند الخروج، بالصف نفسه. */
+    fun keep() {
+        val more = meter.activeSec - reported
+        if (more > 0) add(more)
+        reported += more
+        pending = 0
+        if (meter.count <= 0) return
+        vm.saveAct(
+            ActEntity(
+                day = day, kind = ActKind.ISTIGHFAR.key, startAt = startAt,
+                endAt = startAt + meter.spanMs,
+                activeSec = meter.activeSec, pausedSec = (meter.pausedMs / 1000).toInt(), pauses = meter.pauses,
+                amount = meter.count, trust = Trust.MEASURED.key, slot = slot ?: -1, marks = Marks.list(meter.hundreds),
+            ),
+        )
+    }
+    val keepNow by rememberUpdatedState(::keep)
+    // الوقت المعروض ثانية بثانية، ويُحفظ كل 15 ثانية وعند الخروج
     LaunchedEffect(paused) {
         while (!paused) {
             delay(1_000)
             if (System.currentTimeMillis() - lastTap > 60_000) {
                 paused = true
             } else {
-                pending++
-                if (pending >= 15) {
-                    add(pending)
-                    pending = 0
-                }
+                pending = meter.activeSec - reported
+                if (pending >= 15) keepNow()
             }
         }
     }
-    DisposableEffect(Unit) {
-        onDispose { if (pending > 0) add(pending) }
+    LifecycleStartEffect(slot) {
+        onStopOrDispose { keepNow() }
     }
-    LaunchedEffect(paused) {
-        if (paused && pending > 0) {
-            add(pending)
-            pending = 0
-        }
-    }
+    LaunchedEffect(paused) { if (paused) keepNow() }
 
     fun tap() {
         if (paused) {
@@ -163,6 +184,9 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
         }
         lastTap = System.currentTimeMillis()
         vm.isgTap(slot, 1)
+        if (startAt == 0L) startAt = System.currentTimeMillis()
+        meter.tap(SystemClock.elapsedRealtime())
+        if (meter.count % 100 == 0) keep()
         if (s.haptic) {
             val n = today.count + 1
             haptic.performHapticFeedback(if (n % 100 == 0) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
@@ -284,7 +308,10 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
                     .padding(start = Gutter, end = Gutter, bottom = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                DarkButton("تراجع", Modifier.weight(1f), enabled = big > 0) { vm.isgTap(slot, -1) }
+                DarkButton("تراجع", Modifier.weight(1f), enabled = big > 0) {
+                    vm.isgTap(slot, -1)
+                    meter.undo()
+                }
                 DarkButton(if (paused) "متابعة" else "إيقاف", Modifier.weight(1f)) {
                     paused = !paused
                     lastTap = System.currentTimeMillis()

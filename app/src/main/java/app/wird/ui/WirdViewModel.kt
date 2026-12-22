@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.wird.data.ActEntity
 import app.wird.data.BackupException
 import app.wird.data.DayEntity
 import app.wird.data.DhikrPrefs
@@ -15,6 +16,7 @@ import app.wird.data.SnapshotInfo
 import app.wird.data.WirdRepository
 import app.wird.data.appDay
 import app.wird.data.timesFor
+import app.wird.domain.ActKind
 import app.wird.domain.DayClock
 import app.wird.domain.DayPart
 import app.wird.domain.DayTimes
@@ -38,6 +40,7 @@ import app.wird.domain.PaceSettings
 import app.wird.domain.Prayer
 import app.wird.domain.ReadWindow
 import app.wird.domain.Stats
+import app.wird.domain.Trust
 import app.wird.notify.Reminder
 import app.wird.notify.Reminders
 import app.wird.pace.PaceService
@@ -55,6 +58,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -108,7 +113,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         Extras(snaps, pending.over(db), ds, isg)
     }
 
-    val state: StateFlow<WirdState> = combine(repo.settings, repo.days, repo.sessions, clock, extras) { s, days, sessions, now, ex ->
+    val state: StateFlow<WirdState> = combine(repo.settings, repo.days, combine(repo.sessions, repo.acts) { a, b -> a to b }, clock, extras) { s, days, (sessions, acts), now, ex ->
         val (snaps, dhikr, ds, isg) = ex
         val times = s.timesFor(now.toLocalDate())
         val minute = now.hour * 60 + now.minute
@@ -127,6 +132,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             dhikr = dhikr,
             dhikrSettings = ds,
             isg = isg,
+            acts = acts,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WirdState())
 
@@ -159,24 +165,51 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     }
 
     override fun saveSession(slot: ReadWindow, withBaqara: Boolean, toPage: Int) {
-        viewModelScope.launch {
-            val now = LocalDateTime.now()
-            val before = state.value.baqaraTotal
-            val saved = repo.saveSession(todayKey(), slot.ordinal, withBaqara, toPage, Fmt.time(now.hour * 60 + now.minute))
-            // بقرة سُجّلت (من المصحف أو من الجلسة): القراءة التالية من المصحف تبدأ من أولها
-            if (saved != null && withBaqara) app.wird.ui.screens.MushafPrefs.saveBaqara(getApplication(), app.wird.domain.Mushaf.BAQARA_FIRST)
-            // قراءة البقرة تزيد المجموع واحدًا، فإن عبر منزلة نهنّئه بها
-            val reached = if (saved != null && withBaqara) Faith.milestoneCrossed(before, before + 1) else null
-            when {
-                saved == null -> say("لم تسجّل شيئًا في هذه الجلسة")
-                saved.toPage >= Mushaf.TOTAL && saved.pages > 0 -> say("أتممتَ الختمة، تقبّل الله منك")
-                reached != null -> say("بلغتَ منزلة «${reached.title}»، تقبّل الله منك")
-                withBaqara && saved.pages == 0 -> say("حُسبت بقرة جديدة، تقبّل الله منك")
-                else -> say("حُفظت الجلسة. التالية من الصفحة ${Mushaf.nextPage(saved.toPage)}")
-            }
-            // يضمن وجود نسخة تلقائية لكل يوم سُجّلت فيه قراءة، حتى لو بقي التطبيق مفتوحًا أيامًا
-            if (saved != null && runCatching { repo.dailySnapshot() }.isSuccess) refreshSnapshots()
+        viewModelScope.launch { record(slot, withBaqara, toPage) }
+    }
+
+    override fun saveAct(a: ActEntity) {
+        // يكتمل الحفظ ولو أُغلقت الشاشة. الترتيب محفوظ: القفل يخدم من سبق
+        appScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            actLock.withLock { runCatching { repo.saveAct(a) } }
         }
+    }
+
+    override fun finishBaqara(slot: ReadWindow, runId: Long, keepStops: Boolean) {
+        viewModelScope.launch {
+            val saved = record(slot, true, state.value.last) ?: return@launch
+            actLock.withLock { runCatching { repo.closeReading(runId, keepStops, saved) } }
+        }
+    }
+
+    override fun saveKhatma(slot: ReadWindow, toPage: Int, a: ActEntity) {
+        viewModelScope.launch {
+            val saved = record(slot, false, toPage) ?: return@launch
+            actLock.withLock { runCatching { repo.timeKhatma(a, saved) } }
+        }
+    }
+
+    private val actLock = Mutex()
+
+    /** يسجّل جلسة قراءة ويقول ما حدث، ويعيد صفّها. */
+    private suspend fun record(slot: ReadWindow, withBaqara: Boolean, toPage: Int): SessionEntity? {
+        val now = LocalDateTime.now()
+        val before = state.value.baqaraTotal
+        val saved = repo.saveSession(todayKey(), slot.ordinal, withBaqara, toPage, Fmt.time(now.hour * 60 + now.minute))
+        // بقرة سُجّلت (من المصحف أو من الجلسة): القراءة التالية من المصحف تبدأ من أولها
+        if (saved != null && withBaqara) app.wird.ui.screens.MushafPrefs.saveBaqara(getApplication(), app.wird.domain.Mushaf.BAQARA_FIRST)
+        // قراءة البقرة تزيد المجموع واحدًا، فإن عبر منزلة نهنّئه بها
+        val reached = if (saved != null && withBaqara) Faith.milestoneCrossed(before, before + 1) else null
+        when {
+            saved == null -> say("لم تسجّل شيئًا في هذه الجلسة")
+            saved.toPage >= Mushaf.TOTAL && saved.pages > 0 -> say("أتممتَ الختمة، تقبّل الله منك")
+            reached != null -> say("بلغتَ منزلة «${reached.title}»، تقبّل الله منك")
+            withBaqara && saved.pages == 0 -> say("حُسبت بقرة جديدة، تقبّل الله منك")
+            else -> say("حُفظت الجلسة. التالية من الصفحة ${Mushaf.nextPage(saved.toPage)}")
+        }
+        // يضمن وجود نسخة تلقائية لكل يوم سُجّلت فيه قراءة، حتى لو بقي التطبيق مفتوحًا أيامًا
+        if (saved != null && runCatching { repo.dailySnapshot() }.isSuccess) refreshSnapshots()
+        return saved
     }
 
     override fun undoLast() {
@@ -448,7 +481,14 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         appScope.launch {
             writePending()
             _pending.value = IsgPending()
-            val ok = runCatching { repo.addPaced(day, s.slot, n, s.seconds, set.goal) }
+            val ok = runCatching { 
+                val act = if (s.startAt <= 0) null else ActEntity(
+                    day = day, kind = ActKind.ISTIGHFAR.key, startAt = s.startAt, endAt = maxOf(s.endAt, s.startAt),
+                    activeSec = s.seconds, amount = n, trust = Trust.PACED.key, slot = s.slot ?: -1,
+                    pausedSec = ((s.endAt - s.startAt) / 1000 - s.seconds).coerceAtLeast(0).toInt(),
+                )
+                repo.addPaced(day, s.slot, n, s.seconds, set.goal, act)
+            }
             val after = ok.getOrNull()
             // تبقى الجلسة معلّقة حتى تُكتب فعلًا، فلا يضيع عددها إن فشل الحفظ
             if (after != null) PaceService.clear(getApplication())

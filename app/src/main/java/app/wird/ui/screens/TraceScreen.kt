@@ -121,6 +121,8 @@ fun TraceScreen(
         Spacer(Modifier.height(14.dp))
         BaqaraBars(days.map { it == state.today }, counts, days.map { Fmt.shortDay(it) }) { i -> editing = days[i] }
 
+        BaqaraTimes(state)
+
         var ledgerOpen by rememberFold("athar_ledger", default = false)
         FoldHeader("حساب اليوم بالصفحات", "${state.ledger.total} ص", ledgerOpen, onToggle = { ledgerOpen = !ledgerOpen })
         FoldBody(ledgerOpen) { LedgerToday(state) }

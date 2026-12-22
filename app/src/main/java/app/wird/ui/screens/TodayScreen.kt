@@ -84,6 +84,7 @@ fun TodayScreen(
     onIstighfar: () -> Unit = {},
     onOpenMushaf: (Int) -> Unit = {},
     onOpenBaqara: () -> Unit = {},
+    onOpenPaper: () -> Unit = {},
 ) {
     val c = Wird.colors
     val day = state.day
@@ -120,7 +121,7 @@ fun TodayScreen(
             onClick = onOpenSession,
         )
         Spacer(Modifier.height(10.dp))
-        MushafTodayCard(state, onKhatma = { onOpenMushaf(state.next) }, onBaqara = onOpenBaqara)
+        MushafTodayCard(state, onKhatma = { onOpenMushaf(state.next) }, onBaqara = onOpenBaqara, onPaper = onOpenPaper)
 
         Spacer(Modifier.height(10.dp))
         NudgeLine(Faith.nudge(day.baqara, streak, state.window))

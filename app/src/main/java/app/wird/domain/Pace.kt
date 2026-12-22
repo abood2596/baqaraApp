@@ -44,6 +44,8 @@ data class PaceSettings(
     val end: String = PaceSet.ZAYTOUN.key,
     /** علوّ النبضة بالمئة. الرنّة والختام على مستواهما الأصلي. */
     val volume: Int = 30,
+    /** تقف عند العدد؟ وإلا رنّت عنده وأكملت حتى يوقفها صاحبها. */
+    val stopAtGoal: Boolean = false,
 ) {
     val pulseSet: PaceSet get() = PaceSet.of(pulse, PaceSet.QATRA)
     val hundredSet: PaceSet get() = PaceSet.of(hundred, PaceSet.ZAYTOUN)
@@ -55,11 +57,12 @@ enum class PacePhase { IDLE, RUNNING, PAUSED, DONE }
 /** لماذا توقفت الجلسة. */
 enum class PaceStop(val text: String) {
     USER("أوقفتَها أنت"),
-    GOAL("بلغتَ عدد الجلسة"),
-    CALL("أوقفها اتصال أو صوت آخر"),
+    GOAL("بلغتَ العدد الذي حدّدتَه"),
+    CALL("أوقفها اتصال أو صوت تطبيق آخر"),
     HEADSET("انفصلت السماعة فتوقفت"),
     IDLE("بقيت متوقفة مدة فأنهيناها"),
     KILLED("أغلق الجهاز التطبيق أثناءها. هذا آخر عدد محفوظ"),
+    LONG("مضت ساعتان بلا لمسة، فتوقفنا حتى لا نعدّ وأنت بعيد"),
     FAILED("تعذّر تشغيل الصوت"),
 }
 
@@ -75,6 +78,11 @@ data class PaceSession(
     val perMinute: Double = 0.0,
     val seconds: Int = 0,
     val stop: PaceStop? = null,
+    /** تقف عند [goal]. وإلا فهو رنّة ختام تكمل بعدها الجلسة. صفر: بلا عدد. */
+    val stopAtGoal: Boolean = true,
+    /** بداية الجلسة ونهايتها بساعة الجهاز. */
+    val startAt: Long = 0,
+    val endAt: Long = 0,
 ) {
     val active: Boolean get() = phase == PacePhase.RUNNING || phase == PacePhase.PAUSED
 
@@ -147,10 +155,17 @@ object Pace {
         return if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
     }
 
-    /** عدد الجلسة المقترح: ما بقي من الجلسة، أو من ورد اليوم في العدّاد الحر، وإلا مئة. */
+    /** العدد المقترح: ما بقي من الجلسة، أو من ورد اليوم في العدّاد الحر. صفر: لم يبق شيء، فالجلسة بلا عدد. */
     fun suggestGoal(slotDone: Int, slotTarget: Int, dayDone: Int, dayGoal: Int, slot: Int?): Int {
         val left = if (slot != null) slotTarget - slotDone else dayGoal - dayDone
-        return if (left <= 0) 100 else left.coerceIn(MIN_GOAL, 1_000)
+        return if (left <= 0) 0 else left.coerceIn(MIN_GOAL, 1_000)
+    }
+
+    /** ما تعرضه الجلسة تحت عددها. */
+    fun ofGoal(count: Int, goal: Int): String = when {
+        goal <= 0 -> "بلا عدد محدد"
+        count > goal -> "${Istighfar.num(goal)} وزيادة ${Istighfar.num(count - goal)}"
+        else -> "من ${Istighfar.num(goal)}"
     }
 
     fun clean(p: PaceSettings): PaceSettings = p.copy(

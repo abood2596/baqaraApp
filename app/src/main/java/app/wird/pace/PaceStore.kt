@@ -35,7 +35,7 @@ object PaceStore {
     fun beat(context: Context, count: Int, seconds: Int) {
         val s = _session.value
         if (!s.active) return
-        val n = s.copy(count = count, seconds = seconds)
+        val n = s.copy(count = count, seconds = seconds, endAt = System.currentTimeMillis())
         _session.value = n
         if (count % EVERY == 0) write(context, n)
     }

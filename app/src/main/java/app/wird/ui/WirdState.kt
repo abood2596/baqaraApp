@@ -15,6 +15,7 @@ import app.wird.data.SnapshotInfo
 import app.wird.data.WirdRepository
 import app.wird.data.appDay
 import app.wird.data.timesFor
+import app.wird.data.ActEntity
 import app.wird.domain.DayClock
 import app.wird.domain.DayPart
 import app.wird.domain.DayTimes
@@ -36,6 +37,8 @@ import app.wird.domain.PaceSession
 import app.wird.domain.PaceSettings
 import app.wird.domain.Prayer
 import app.wird.domain.ReadWindow
+import app.wird.domain.Reading
+import app.wird.domain.Readings
 import app.wird.domain.Stats
 import app.wird.notify.Reminder
 import app.wird.notify.Reminders
@@ -77,7 +80,12 @@ data class WirdState(
     val dhikrSettings: DhikrSettings = DhikrSettings(),
     /** نظام الاستغفار: الإعدادات والملاحظات واختبارات السرعة. */
     val isg: IsgData = IsgData(),
+    /** دفتر الجلسات: كل جلسة لها وقت، الأقدم أولًا. */
+    val acts: List<ActEntity> = emptyList(),
 ) {
+    /** قراءات البقرة بأوقاتها، الأقدم أولًا. */
+    val readings: List<Reading> by lazy { Readings.all(acts) }
+
     val isgSettings: IsgSettings get() = isg.settings
 
     /** سجل الاستغفار كله، الأقدم أولًا. */
@@ -181,4 +189,11 @@ interface WirdActions {
     fun isgPace(p: PaceSettings) {}
     /** يحفظ جلسة «بلا لمس» منتهية بعدد راجعه صاحبها. */
     fun isgSavePaced(s: PaceSession, count: Int) {}
+
+    /** يحفظ جلسة في دفتر الجلسات، أو يحدّثها ببدايتها نفسها. */
+    fun saveAct(a: ActEntity) {}
+    /** أتمّ البقرة: تُسجَّل في يومها، وتُغلق القراءة [runId]. [keepStops] الوقفات الطويلة كانت تدبّرًا. */
+    fun finishBaqara(slot: ReadWindow, runId: Long, keepStops: Boolean) {}
+    /** يسجّل ما قرأه من المصحف جلسةً في الختمة، مع وقتها. */
+    fun saveKhatma(slot: ReadWindow, toPage: Int, a: ActEntity) {}
 }
