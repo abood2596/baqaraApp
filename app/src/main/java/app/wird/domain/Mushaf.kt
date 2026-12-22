@@ -7,6 +7,8 @@ import kotlin.math.min
 object Mushaf {
     const val TOTAL = 604
     const val BAQARA = 48 // الصفحات 2–49
+    const val BAQARA_FIRST = 2
+    const val BAQARA_LAST = 49
     const val KAHF = 12 // الصفحات 293–304
     const val MULK = 3 // الصفحات 562–564
     const val PAGES_PER_ROW = 20

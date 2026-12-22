@@ -16,6 +16,7 @@ import app.wird.data.WirdRepository
 import app.wird.data.appDay
 import app.wird.data.timesFor
 import app.wird.domain.DayClock
+import app.wird.domain.DayPart
 import app.wird.domain.DayTimes
 import app.wird.domain.Faith
 import app.wird.domain.Fmt
@@ -113,6 +114,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             today = DayClock.appDay(now, times.fajr),
             times = times,
             window = DayClock.windowAt(minute, times),
+            part = DayPart.at(minute, times),
             nextPrayer = DayClock.nextPrayer(minute, times, s.timesFor(now.toLocalDate().plusDays(1))),
             days = days.associateBy { it.key },
             sessions = sessions,

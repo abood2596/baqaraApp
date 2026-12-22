@@ -217,7 +217,7 @@ object Istighfar {
      * الفجر، الضحى (بعد الشروق بربع ساعة)، الظهر، العصر، المغرب، العشاء، وقبل النوم.
      */
     fun slotStarts(t: DayTimes): List<Int> = listOf(
-        t.fajr, t.sunrise + 15, t.dhuhr, t.asr, t.maghrib, t.isha, maxOf(t.isha + 90, 21 * 60 + 30),
+        t.fajr, t.sunrise + 15, t.dhuhr, t.asr, t.maghrib, t.isha, DayPart.nightStart(t),
     )
 
     /** الجلسة التي يقع فيها هذا الوقت. ما بعد منتصف الليل وقبل الفجر يتبع «قبل النوم». */

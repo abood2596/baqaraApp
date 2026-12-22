@@ -16,6 +16,7 @@ import app.wird.data.WirdRepository
 import app.wird.data.appDay
 import app.wird.data.timesFor
 import app.wird.domain.DayClock
+import app.wird.domain.DayPart
 import app.wird.domain.DayTimes
 import app.wird.domain.Faith
 import app.wird.domain.Fmt
@@ -61,6 +62,8 @@ data class WirdState(
     val today: LocalDate = LocalDate.now(),
     val times: DayTimes = SettingsEntity().manualTimes(),
     val window: ReadWindow = ReadWindow.FAJR,
+    /** اسم الوقت الآن كما يقوله الناس (الضحى، العصر…)، من المواقيت نفسها. */
+    val part: DayPart = DayPart.FAJR,
     /** الصلاة القادمة وعدد الدقائق الباقية عليها. */
     val nextPrayer: Pair<Prayer, Int> = Prayer.FAJR to 0,
     val days: Map<String, DayEntity> = emptyMap(),
