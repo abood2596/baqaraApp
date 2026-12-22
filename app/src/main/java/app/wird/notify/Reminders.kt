@@ -109,6 +109,8 @@ object Reminders {
         }
         // تذكير جلسات الاستغفار وتحديث الويدجت عند الفجر
         runCatching { IsgReminders.schedule(context, s) }
+        // تذكير البقرة بعد العصر
+        runCatching { BaqaraNudge.schedule(context, s) }
     }
 
     fun canExact(context: Context): Boolean =
@@ -150,12 +152,34 @@ object Reminders {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .addAction(0, r.doneLabel, done)
+            .apply {
+                // الملك والكهف: تُفتح السورة في المصحف مباشرة
+                mushafPage(r)?.let { p ->
+                    val read = PendingIntent.getActivity(
+                        context,
+                        r.id + 2000,
+                        Intent(context, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            .putExtra(app.wird.widget.IstighfarWidget.EXTRA_OPEN, "mushaf:$p"),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    addAction(0, "اقرأها من المصحف", read)
+                    setContentIntent(read)
+                }
+            }
             .build()
         try {
             NotificationManagerCompat.from(context).notify(r.id, n)
         } catch (_: SecurityException) {
             // أُلغي الإذن بين الفحص والإرسال
         }
+    }
+
+    /** أول صفحة للسورة في مصحف المدينة: الملك 562، والكهف 293. */
+    fun mushafPage(r: Reminder): Int? = when (r) {
+        Reminder.MULK -> 562
+        Reminder.KAHF -> 293
+        Reminder.DUHA -> null
     }
 
     fun dismiss(context: Context, r: Reminder) {
