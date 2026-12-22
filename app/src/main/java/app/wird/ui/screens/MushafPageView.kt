@@ -111,16 +111,16 @@ private fun PageHead(n: Int, text: MushafText, frame: Boolean) {
     Box(Modifier.fillMaxWidth().height(46.dp).padding(bottom = 4.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val y = size.height / 2
-            val cw = size.width * 0.27f
+            val cw = size.width * 0.24f
             val ch = 15.dp.toPx()
             val m = size.width / 2
-            val rose = 13.dp.toPx()
+            val rose = 15.dp.toPx()
             // أشرطة الزخرفة بين الخرطوشة ووردتَي الطرفين
-            ornamentBand(c.gold, y, 2 * rose + 46.dp.toPx(), m - cw - 6.dp.toPx())
+            ornamentBand(c.gold, y, 2 * rose + 40.dp.toPx(), m - cw - 6.dp.toPx())
             ornamentBand(c.gold, y, m + cw + 6.dp.toPx(), size.width - rose - 6.dp.toPx())
             gildedCapsule(Offset(m - cw, y - ch), Size(2 * cw, 2 * ch), c.paper, c.ink, c.gold, dark = false)
             // وردة الجزء يسارًا، ووردة صغيرة يمينًا
-            gildedRosette(Offset(rose + 1.dp.toPx(), y), rose, c.paper, c.ink)
+            gildedRosette(Offset(rose + 1.dp.toPx(), y), rose, c.paper, c.ink, wide = true)
             gildedRosette(Offset(size.width - 7.dp.toPx(), y), 6.dp.toPx(), c.paper, c.ink, jewel = c.accent)
         }
         Text(
@@ -129,8 +129,8 @@ private fun PageHead(n: Int, text: MushafText, frame: Boolean) {
             maxLines = 1,
         )
         Row(Modifier.align(AbsoluteAlignment.CenterLeft), horizontalArrangement = Arrangement.Absolute.Left, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-                Text(arabicDigits(Mushaf.juzOf(n)), style = TextStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.ink), maxLines = 1)
+            Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                Text(arabicDigits(Mushaf.juzOf(n)), style = TextStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = c.ink), maxLines = 1)
             }
             Text("الجزء", style = TextStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.ink.copy(alpha = 0.72f)), modifier = Modifier.absolutePadding(left = 3.dp), maxLines = 1)
         }

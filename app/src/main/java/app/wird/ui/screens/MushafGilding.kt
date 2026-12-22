@@ -89,7 +89,7 @@ internal fun DrawScope.gildedCapsule(topLeft: Offset, size: Size, paper: Color, 
 }
 
 /** وردة ذهبية من ثماني بتلات، وسطها ورقي (أو جوهرة برتقالية إن أُعطيت [jewel]). */
-internal fun DrawScope.gildedRosette(center: Offset, r: Float, paper: Color, ink: Color, jewel: Color? = null) {
+internal fun DrawScope.gildedRosette(center: Offset, r: Float, paper: Color, ink: Color, jewel: Color? = null, wide: Boolean = false) {
     val brush = metallicGold(center.y - r, center.y + r)
     drawCircle(Color.Black.copy(alpha = 0.10f), radius = r * 1.02f, center = center + Offset(0f, 1.5.dp.toPx()))
     val pr = r * 0.42f
@@ -102,8 +102,10 @@ internal fun DrawScope.gildedRosette(center: Offset, r: Float, paper: Color, ink
         drawCircle(jewel, radius = r * 0.34f, center = center)
         drawCircle(Color.White.copy(alpha = 0.45f), radius = r * 0.11f, center = center + Offset(-r * 0.1f, -r * 0.12f))
     } else {
-        drawCircle(paper, radius = r * 0.5f, center = center)
-        drawCircle(brush, radius = r * 0.5f, center = center, style = Stroke(0.7.dp.toPx()))
+        // قلب أوسع حين يحمل رقمًا، كرقم الجزء
+        val hole = if (wide) r * 0.64f else r * 0.5f
+        drawCircle(paper, radius = hole, center = center)
+        drawCircle(brush, radius = hole, center = center, style = Stroke(0.7.dp.toPx()))
     }
 }
 
