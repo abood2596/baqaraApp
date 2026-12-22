@@ -8,6 +8,8 @@ import android.os.Process
 import app.wird.R
 import app.wird.domain.PaceSet
 import app.wird.domain.PaceSettings
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
 /** تحميل الأصوات وتشغيلها. الأصوات كلها داخل التطبيق، بلا تنزيل. */
@@ -106,6 +108,7 @@ class PacePlayer(
     private fun loop() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
         val block = ShortArray(PACE_RATE / 20)
+        val bytes = ByteArray(block.size * 2)
         var track: AudioTrack? = null
         var ended = false
         var failed = false
@@ -118,8 +121,9 @@ class PacePlayer(
             t.play()
             while (running) {
                 mixer.render(block)
-                val n = t.write(block, 0, block.size)
-                if (n < 0) {
+                ByteBuffer.wrap(bytes).order(ByteOrder.nativeOrder()).asShortBuffer().put(block)
+                // رقم سالب (أو صفر): انقطع مخرج الصوت، فنتوقف بدل أن نعدّ بلا صوت
+                if (t.write(bytes, 0, bytes.size) <= 0) {
                     failed = true
                     break
                 }
