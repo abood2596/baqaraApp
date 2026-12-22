@@ -24,7 +24,16 @@ data class PaceMeasure(val at: String, val rounds: List<Double>) {
     val spread: Double get() = if (rounds.isEmpty() || perMinute <= 0) 0.0 else (rounds.max() - rounds.min()) / perMinute
 }
 
-/** إعدادات جلسة «بلا لمس». measure فارغ حتى يقيس صاحب الورد سرعته، ولا سرعة مفترضة قبله. */
+/**
+ * السرعة المعتمدة ومصدرها: ثلاث جولات، أو اختبارات صفحة «قياس السرعة».
+ * parts سرعة كل جولة أو اختبار، الأقدم أولًا.
+ */
+data class PaceBase(val perMinute: Double, val parts: List<Double>, val at: String, val fromTests: Boolean) {
+    /** الفرق بين أسرعها وأبطئها، منسوبًا إلى المعتمد. */
+    val spread: Double get() = if (parts.isEmpty() || perMinute <= 0) 0.0 else (parts.max() - parts.min()) / perMinute
+}
+
+/** إعدادات جلسة «بلا لمس». السرعة نفسها من [Pace.base]: ما قاسه صاحب الورد، ولا سرعة مفترضة قبله. */
 @Serializable
 data class PaceSettings(
     val measure: PaceMeasure? = null,
@@ -36,7 +45,6 @@ data class PaceSettings(
     /** علوّ النبضة بالمئة. الرنّة والختام على مستواهما الأصلي. */
     val volume: Int = 30,
 ) {
-    val perMinute: Double? get() = tuned ?: measure?.perMinute
     val pulseSet: PaceSet get() = PaceSet.of(pulse, PaceSet.QATRA)
     val hundredSet: PaceSet get() = PaceSet.of(hundred, PaceSet.ZAYTOUN)
     val endSet: PaceSet get() = PaceSet.of(end, PaceSet.ZAYTOUN)
@@ -101,6 +109,27 @@ object Pace {
         if (span <= 0) return null
         return ((taps.size - 1) * 60_000.0 / span).takeIf { it in SLOWEST..FASTEST }
     }
+
+    /** اختبار يصلح قياسًا: نصف دقيقة وعشرون استغفارًا على الأقل، وبسرعة معقولة. */
+    fun usable(t: SpeedTest): Boolean = t.millis >= ROUND_MS && t.count >= 20 && t.perMinute in SLOWEST..FASTEST
+
+    /**
+     * السرعة المعتمدة: أحدث قياس لصاحبها. إن كان آخرها الجولات الثلاث فوسطها،
+     * وإن كان اختبارًا في «قياس السرعة» فالمتوسط الموزون نفسه الذي تعرضه تلك الصفحة. null إن لم يقس بعد.
+     */
+    fun base(measure: PaceMeasure?, tests: List<SpeedTest>): PaceBase? {
+        val ok = tests.filter(::usable).sortedBy { it.at }
+        val last = ok.lastOrNull()
+        val m = measure?.takeIf { it.perMinute > 0 }
+        if (m != null && (last == null || m.at >= last.at)) return PaceBase(m.perMinute, m.rounds, m.at, fromTests = false)
+        val rate = Istighfar.rate(ok) ?: return null
+        return PaceBase(rate, ok.map { it.perMinute }, last!!.at, fromTests = true)
+    }
+
+    fun base(d: IsgData): PaceBase? = base(d.pace.measure, d.tests)
+
+    /** سرعة النبضة: ما ضبطه صاحبها، أو قياسه. بلا قياس لا سرعة. */
+    fun rate(d: IsgData): Double? = base(d)?.let { d.pace.tuned ?: it.perMinute }
 
     fun median(v: List<Double>): Double {
         if (v.isEmpty()) return 0.0

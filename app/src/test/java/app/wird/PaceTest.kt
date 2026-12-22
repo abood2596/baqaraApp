@@ -1,5 +1,6 @@
 package app.wird
 
+import app.wird.domain.IsgData
 import app.wird.domain.Istighfar
 import app.wird.domain.Pace
 import app.wird.domain.PaceMeasure
@@ -7,6 +8,7 @@ import app.wird.domain.PacePhase
 import app.wird.domain.PaceSession
 import app.wird.domain.PaceSettings
 import app.wird.domain.PaceStop
+import app.wird.domain.SpeedTest
 import app.wird.pace.PACE_RATE
 import app.wird.pace.PaceBank
 import app.wird.pace.PaceBeat
@@ -60,10 +62,43 @@ class PaceTest {
 
     @Test
     fun noAssumedSpeedBeforeMeasuring() {
-        assertNull(PaceSettings().perMinute)
+        assertNull(Pace.rate(IsgData()))
+        // ضبط يدوي بلا قياس لا يصير سرعة
+        assertNull(Pace.rate(IsgData(pace = PaceSettings(tuned = 60.0))))
         assertEquals("47.6", Pace.label(47.6))
         assertEquals("48", Pace.label(48.0))
         assertEquals(49.0, Pace.step(47.6, 1), 0.0)
+    }
+
+    @Test
+    fun existingSpeedTestsAreEnough() {
+        val tests = listOf(SpeedTest("2026-12-22T14:28:00", 100, 100_670), SpeedTest("2026-12-22T14:31:00", 100, 104_770))
+        val b = Pace.base(null, tests)!!
+        assertTrue(b.fromTests)
+        assertEquals("58.4", Pace.label(b.perMinute))
+        // الرقم نفسه الذي تعرضه صفحة «قياس السرعة»
+        assertEquals(Istighfar.rate(tests)!!, b.perMinute, 0.0)
+        assertEquals(2, b.parts.size)
+    }
+
+    @Test
+    fun oddTestsDoNotCount() {
+        val short = SpeedTest("2026-12-22T14:00:00", 30, 12_000)
+        val few = SpeedTest("2026-12-22T14:01:00", 9, 60_000)
+        val wild = SpeedTest("2026-12-22T14:02:00", 400, 60_000)
+        assertNull(Pace.base(null, listOf(short, few, wild)))
+        val good = SpeedTest("2026-12-22T13:00:00", 60, 60_000)
+        assertEquals(60.0, Pace.base(null, listOf(good, short, few, wild))!!.perMinute, 0.0)
+    }
+
+    @Test
+    fun newestMeasurementWins() {
+        val m = PaceMeasure("2026-12-22T15:00:00", listOf(47.0, 48.0, 49.0))
+        val before = SpeedTest("2026-12-22T14:31:00", 100, 100_000)
+        val after = SpeedTest("2026-12-22T16:00:00", 100, 100_000)
+        assertEquals(48.0, Pace.base(m, listOf(before))!!.perMinute, 0.0)
+        assertEquals(60.0, Pace.base(m, listOf(after))!!.perMinute, 0.0)
+        assertEquals(55.0, Pace.rate(IsgData(tests = listOf(before), pace = PaceSettings(measure = m, tuned = 55.0)))!!, 0.0)
     }
 
     @Test
