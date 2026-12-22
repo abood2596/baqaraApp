@@ -92,6 +92,9 @@ object MushafPrefs {
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("baqara_page", p.coerceIn(Mushaf.BAQARA_FIRST, Mushaf.BAQARA_LAST)).apply()
 }
 
+/** يظهر الشريطان عند الفتح؟ (اللقطات تطفئهما لترى الصفحة كاملة.) */
+internal var readerChromeOnOpen = true
+
 /** ثواني البقاء على صفحة حتى تُحسب مقروءة. */
 private const val DWELL_MS = 12_000L
 
@@ -107,7 +110,7 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     LaunchedEffect(Unit) { MushafFonts.scan(ctx) }
     val pager = rememberPagerState(initialPage = (startPage.coerceIn(1, Mushaf.TOTAL) - 1)) { Mushaf.TOTAL }
     val page = pager.currentPage + 1
-    var chrome by rememberSaveable { mutableStateOf(true) }
+    var chrome by rememberSaveable { mutableStateOf(readerChromeOnOpen) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val read = remember { mutableStateListOf<Int>() }
     val scope = rememberCoroutineScope()

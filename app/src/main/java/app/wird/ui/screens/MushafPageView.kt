@@ -236,7 +236,7 @@ private fun PageSkeleton(n: Int, text: MushafText, failed: Boolean, onRetry: () 
                     GoldProgress(f)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (f > 0f) "بنزّل خطها… ${(f * 100).toInt()}٪" else "بنزّل خطها، حوالي ثلث ميغا",
+                        if (f > 0f) "بنزّل خطها… ${arabicDigits((f * 100).toInt())}٪" else "بنزّل خطها، حوالي ثلث ميغا",
                         style = WirdType.small,
                         color = c.muted,
                     )
