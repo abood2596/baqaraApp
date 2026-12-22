@@ -228,11 +228,8 @@ object Istighfar {
         t.fajr, t.sunrise + 15, t.dhuhr, t.asr, t.maghrib, t.isha, DayPart.nightStart(t),
     )
 
-    /** الجلسة التي يقع فيها هذا الوقت. ما بعد منتصف الليل وقبل الفجر يتبع «قبل النوم». */
-    fun slotAt(minute: Int, t: DayTimes): Int {
-        val i = slotStarts(t).indexOfLast { minute >= it }
-        return if (i < 0) SLOTS.lastIndex else i
-    }
+    /** الجلسة التي يقع فيها هذا الوقت، من أجزاء اليوم نفسها. ما بعد منتصف الليل وقبل الفجر يتبع «قبل النوم». */
+    fun slotAt(minute: Int, t: DayTimes): Int = DayPart.at(minute, t).slot
 
     fun scalePlan(plan: List<Int>, goal: Int): List<Int> {
         val base = if (plan.sum() > 0) plan else DEFAULT_PLAN
@@ -290,6 +287,9 @@ object Istighfar {
         val m = millis / 60_000
         return Fmt.pad(m.toInt()) + ":" + Fmt.pad(s.toInt()) + "." + Fmt.pad(cs.toInt())
     }
+
+    /** «1:43» للمئة الواحدة. */
+    fun stopwatchShort(seconds: Int): String = "${seconds / 60}:${Fmt.pad(seconds % 60)}"
 
     /** عدد بفواصل الآلاف: 5,000 */
     fun num(n: Number): String = "%,d".format(java.util.Locale.US, n.toLong())

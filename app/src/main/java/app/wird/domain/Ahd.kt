@@ -34,12 +34,7 @@ enum class AhdPeriod(val title: String) {
     NIGHT("العشاء وقبل النوم");
 
     companion object {
-        fun at(minute: Int, t: DayTimes): AhdPeriod = when {
-            minute in t.fajr until t.sunrise -> DAWN
-            minute in t.sunrise until t.asr -> DAY
-            minute in t.asr until t.isha -> EVENING
-            else -> NIGHT
-        }
+        fun at(minute: Int, t: DayTimes): AhdPeriod = DayPart.at(minute, t).period
     }
 }
 
