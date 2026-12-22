@@ -73,6 +73,9 @@ object MushafPrefs {
     fun last(c: Context): Int = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("mushaf_page", 0)
     fun save(c: Context, p: Int) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("mushaf_page", p).apply()
 
+    fun style(c: Context): PageStyle = PageStyle.of(c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("page_style", null))
+    fun saveStyle(c: Context, s: PageStyle) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("page_style", s.key).apply()
+
     /** صفحات علّمتها لترجع لها. */
     fun marks(c: Context): Set<Int> =
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getStringSet("marks", emptySet())!!.mapNotNull { it.toIntOrNull() }.toSortedSet()
@@ -109,6 +112,12 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     val read = remember { mutableStateListOf<Int>() }
     val scope = rememberCoroutineScope()
     var marks by remember { mutableStateOf(MushafPrefs.marks(ctx)) }
+    var style by remember { mutableStateOf(MushafPrefs.style(ctx)) }
+    // ملء الشاشة: الشريطان يظهران لحظة الفتح ثم يختفيان، ولمسة تعيدهما
+    LaunchedEffect(Unit) {
+        delay(2_500)
+        if (sheet == null) chrome = false
+    }
     // الشاشة تبقى مضيئة ما دام المصحف مفتوحًا، كالمصاحف الورقية لا تنطفئ وأنت تقرأ
     val view = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -125,6 +134,7 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
         launch { MushafFonts.ensure(ctx, page) }
         launch { MushafFonts.ensure(ctx, page + 1) }
         launch { MushafFonts.ensure(ctx, page - 1) }
+        launch { MushafFonts.ensure(ctx, page + 2) }
         delay(DWELL_MS)
         if (page !in read) read += page
     }
@@ -147,9 +157,10 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
             beyondViewportPageCount = 1,
             key = { it },
         ) { i ->
-            MushafPage(
+            MushafPageView(
                 n = i + 1,
                 text = text,
+                style = style,
                 modifier = Modifier.pointerInput(Unit) { detectTapGestures { chrome = !chrome } },
             )
         }
@@ -189,7 +200,7 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
                 },
                 onClose = { sheet = null },
             )
-            "more" -> MushafMore(onClose = { sheet = null })
+            "more" -> MushafMore(style = style, onStyle = { style = it; MushafPrefs.saveStyle(ctx, it) }, onClose = { sheet = null })
             "log" -> LogSheet(
                 from = state.next,
                 to = maxRead,
@@ -207,83 +218,6 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
                 },
                 onNo = onClose,
             )
-        }
-    }
-}
-
-/** صفحة واحدة: إطار مذهّب، وعنوان السورة والجزء، والأسطر الخمسة عشر، ورقم الصفحة. */
-@Composable
-private fun MushafPage(n: Int, text: MushafText, modifier: Modifier) {
-    val c = Wird.colors
-    val ctx = LocalContext.current
-    val have by MushafFonts.have.collectAsState()
-    var failed by remember(n) { mutableStateOf(false) }
-    Box(
-        modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .drawBehind { cornerJewels(c.gold) }
-                .border(1.5.dp, c.gold.copy(alpha = 0.75f), RoundedCornerShape(6.dp))
-                .padding(3.dp)
-                .border(0.75.dp, c.gold.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "سورة ${MushafText.surahName(text.surahOf(n))}",
-                    style = WirdType.small.copy(fontFamily = Amiri),
-                    color = c.ink.copy(alpha = 0.7f),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "الجزء ${Mushaf.juzOf(n)} · الحزب ${Mushaf.hizbOf(n)}",
-                    style = WirdType.small.copy(fontFamily = Amiri),
-                    color = c.ink.copy(alpha = 0.7f),
-                )
-            }
-            OrnateRule(Modifier.padding(vertical = 4.dp))
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                when {
-                    n in have -> {
-                        val tf = remember(n) { MushafFonts.typeface(ctx, n) }
-                        if (tf != null) MushafLines(n, text.page(n), tf) else LaunchedEffect(n) { failed = true }
-                    }
-                    failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            "ما قدرت أنزّل الصفحة $n. تأكد من النت وجرّب كمان مرة.",
-                            style = WirdType.body,
-                            color = c.muted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        LineButton("جرّب مرة تانية") { failed = false }
-                    }
-                    else -> {
-                        LaunchedEffect(n, failed) {
-                            // قد تكون الصفحة قيد التنزيل من مكان آخر، فننتظر ظهورها قليلًا قبل إعلان الفشل
-                            launch { MushafFonts.ensure(ctx, n) }
-                            val got = withTimeoutOrNull(45_000) { MushafFonts.have.first { n in it } }
-                            if (got == null) failed = true
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            ShamsaMark(size = 44.dp)
-                            Spacer(Modifier.height(12.dp))
-                            Text("بنزّل خط الصفحة $n…", style = WirdType.small, color = c.muted)
-                        }
-                    }
-                }
-            }
-            OrnateRule(Modifier.padding(top = 4.dp, bottom = 2.dp))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                PageMedallion(n)
-            }
         }
     }
 }
@@ -309,7 +243,7 @@ private fun ReaderTop(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp).press(label = "إغلاق المصحف", onClick = onClose), contentAlignment = Alignment.Center) {
-            Text("×", style = WirdType.value, color = c.ink)
+            CloseGlyph()
         }
         Column(
             Modifier.weight(1f).press(label = "فهرس السور", onClick = onSurahs).padding(vertical = 4.dp),
@@ -329,7 +263,7 @@ private fun ReaderTop(
             BookmarkGlyph(marked)
         }
         Box(Modifier.size(44.dp).press(label = "خطوط المصحف", onClick = onMore), contentAlignment = Alignment.Center) {
-            Text("⋯", style = WirdType.value, color = c.ink)
+            MoreGlyph()
         }
     }
     Hairline(color = c.gold.copy(alpha = 0.4f))
@@ -421,7 +355,7 @@ private fun SurahIndex(text: MushafText, marks: Set<Int>, onPick: (Int) -> Unit,
 
 /** تنزيل المصحف كاملًا للقراءة بلا نت، وحذفه، وذكر المصدر. */
 @Composable
-private fun MushafMore(onClose: () -> Unit) {
+private fun MushafMore(style: PageStyle, onStyle: (PageStyle) -> Unit, onClose: () -> Unit) {
     val c = Wird.colors
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -438,7 +372,11 @@ private fun MushafMore(onClose: () -> Unit) {
                 .navigationBarsPadding()
                 .padding(vertical = 18.dp),
         ) {
-            Text("خطوط المصحف", style = WirdType.section, color = c.ink, modifier = Modifier.padding(horizontal = Gutter))
+            Text("شكل الصفحة", style = WirdType.section, color = c.ink, modifier = Modifier.padding(horizontal = Gutter))
+            Spacer(Modifier.height(8.dp))
+            Segments(PageStyle.entries.map { it.title }, style.ordinal, { onStyle(PageStyle.entries[it]) }, Modifier.padding(horizontal = Gutter))
+            Spacer(Modifier.height(18.dp))
+            Text("مكتبة المصحف", style = WirdType.section, color = c.ink, modifier = Modifier.padding(horizontal = Gutter))
             Spacer(Modifier.height(6.dp))
             Text(
                 "${have.size} من ${Mushaf.TOTAL} صفحة على جهازك",

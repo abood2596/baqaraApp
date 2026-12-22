@@ -267,3 +267,24 @@ internal fun BookmarkGlyph(on: Boolean) {
         else drawPath(p, c.ink.copy(alpha = 0.75f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
     }
 }
+
+/** إغلاق: خطّان متقاطعان بسماكة أيقونات القارئ نفسها. */
+@Composable
+internal fun CloseGlyph() {
+    val ink = Wird.colors.ink
+    Canvas(Modifier.size(18.dp)) {
+        val w = 1.6.dp.toPx()
+        drawLine(ink, Offset(0f, 0f), Offset(size.width, size.height), strokeWidth = w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(ink, Offset(size.width, 0f), Offset(0f, size.height), strokeWidth = w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** المزيد: ثلاث نقاط بحجم واحد. */
+@Composable
+internal fun MoreGlyph() {
+    val ink = Wird.colors.ink
+    Canvas(Modifier.size(width = 20.dp, height = 6.dp)) {
+        val r = 2.dp.toPx()
+        listOf(r, size.width / 2, size.width - r).forEach { x -> drawCircle(ink, r, Offset(x, size.height / 2)) }
+    }
+}
