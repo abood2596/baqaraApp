@@ -73,6 +73,15 @@ object MushafPrefs {
     fun last(c: Context): Int = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("mushaf_page", 0)
     fun save(c: Context, p: Int) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("mushaf_page", p).apply()
 
+    /** صفحات علّمتها لترجع لها. */
+    fun marks(c: Context): Set<Int> =
+        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getStringSet("marks", emptySet())!!.mapNotNull { it.toIntOrNull() }.toSortedSet()
+    fun toggleMark(c: Context, p: Int): Set<Int> {
+        val now = marks(c).toMutableSet().apply { if (!add(p)) remove(p) }
+        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putStringSet("marks", now.map { "$it" }.toSet()).apply()
+        return now.toSortedSet()
+    }
+
     /** أين وصلت في سورة البقرة من المصحف، لتكمل منه ولو قرأتها على دفعات بين الصلوات. */
     fun baqara(c: Context): Int =
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("baqara_page", Mushaf.BAQARA_FIRST).coerceIn(Mushaf.BAQARA_FIRST, Mushaf.BAQARA_LAST)
@@ -99,6 +108,13 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val read = remember { mutableStateListOf<Int>() }
     val scope = rememberCoroutineScope()
+    var marks by remember { mutableStateOf(MushafPrefs.marks(ctx)) }
+    // الشاشة تبقى مضيئة ما دام المصحف مفتوحًا، كالمصاحف الورقية لا تنطفئ وأنت تقرأ
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
 
     var sawBaqaraEnd by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(page) {
@@ -146,6 +162,8 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
                     onClose = { close() },
                     onSurahs = { sheet = "surahs" },
                     onMore = { sheet = "more" },
+                    marked = page in marks,
+                    onMark = { marks = MushafPrefs.toggleMark(ctx, page) },
                 )
                 Spacer(Modifier.weight(1f))
                 ReaderBottom(
@@ -158,10 +176,19 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
         }
 
         when (sheet) {
-            "surahs" -> SurahIndex(text, onPick = { s ->
-                sheet = null
-                scope.launch { pager.scrollToPage(text.startPage(s) - 1) }
-            }, onClose = { sheet = null })
+            "surahs" -> SurahIndex(
+                text,
+                marks = marks,
+                onPick = { s ->
+                    sheet = null
+                    scope.launch { pager.scrollToPage(text.startPage(s) - 1) }
+                },
+                onPage = { p ->
+                    sheet = null
+                    scope.launch { pager.scrollToPage(p.coerceIn(1, Mushaf.TOTAL) - 1) }
+                },
+                onClose = { sheet = null },
+            )
             "more" -> MushafMore(onClose = { sheet = null })
             "log" -> LogSheet(
                 from = state.next,
@@ -262,7 +289,15 @@ private fun MushafPage(n: Int, text: MushafText, modifier: Modifier) {
 }
 
 @Composable
-private fun ReaderTop(page: Int, surah: String, onClose: () -> Unit, onSurahs: () -> Unit, onMore: () -> Unit) {
+private fun ReaderTop(
+    page: Int,
+    surah: String,
+    onClose: () -> Unit,
+    onSurahs: () -> Unit,
+    onMore: () -> Unit,
+    marked: Boolean,
+    onMark: () -> Unit,
+) {
     val c = Wird.colors
     Row(
         Modifier
@@ -287,40 +322,98 @@ private fun ReaderTop(page: Int, surah: String, onClose: () -> Unit, onSurahs: (
                 color = c.muted,
             )
         }
-        Box(Modifier.size(48.dp).press(label = "خطوط المصحف", onClick = onMore), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(44.dp).press(label = if (marked) "إزالة العلامة" else "علّم هذه الصفحة", onClick = onMark),
+            contentAlignment = Alignment.Center,
+        ) {
+            BookmarkGlyph(marked)
+        }
+        Box(Modifier.size(44.dp).press(label = "خطوط المصحف", onClick = onMore), contentAlignment = Alignment.Center) {
             Text("⋯", style = WirdType.value, color = c.ink)
         }
     }
     Hairline(color = c.gold.copy(alpha = 0.4f))
 }
 
-/** فهرس السور: لمسة تنقلك لأول صفحة في السورة. */
+/** الفهرس: السور، وعلاماتك، والانتقال لأي صفحة برقمها. */
 @Composable
-private fun SurahIndex(text: MushafText, onPick: (Int) -> Unit, onClose: () -> Unit) {
+private fun SurahIndex(text: MushafText, marks: Set<Int>, onPick: (Int) -> Unit, onPage: (Int) -> Unit, onClose: () -> Unit) {
     val c = Wird.colors
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var typed by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(c.paper).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("فهرس السور", style = WirdType.section, color = c.ink, modifier = Modifier.weight(1f))
+            Text("الفهرس", style = WirdType.section, color = c.ink, modifier = Modifier.weight(1f))
             Box(Modifier.size(44.dp).press(label = "إغلاق", onClick = onClose), contentAlignment = Alignment.Center) {
                 Text("×", style = WirdType.value, color = c.ink)
             }
         }
-        val starts = remember { (1..114).associateWith { text.startPage(it) } }
-        LazyColumn(Modifier.fillMaxSize()) {
-            items((1..114).toList()) { s ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .press(label = MushafText.surahName(s)) { onPick(s) }
-                        .padding(horizontal = Gutter),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("$s", style = WirdType.small.copy(fontFamily = Alexandria), color = c.muted, modifier = Modifier.width(34.dp))
-                    Text(MushafText.surahName(s), style = WirdType.body.copy(fontFamily = Amiri), color = c.ink, modifier = Modifier.weight(1f))
-                    Text("${starts[s]}", style = WirdType.small.copy(fontFamily = Alexandria), color = c.muted)
+        Segments(listOf("السور", "علاماتي (${marks.size})"), tab, { tab = it }, Modifier.padding(horizontal = Gutter))
+        Spacer(Modifier.height(10.dp))
+        // انتقال سريع برقم الصفحة
+        Row(Modifier.padding(horizontal = Gutter).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = typed,
+                onValueChange = { v -> typed = v.filter { it.isDigit() }.take(3) },
+                singleLine = true,
+                textStyle = WirdType.body.copy(color = c.ink, fontFamily = Alexandria),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                modifier = Modifier
+                    .weight(1f)
+                    .border(1.dp, c.line)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                decorationBox = { inner ->
+                    Box {
+                        if (typed.isEmpty()) Text("رقم الصفحة (1–${Mushaf.TOTAL})", style = WirdType.body, color = c.muted)
+                        inner()
+                    }
+                },
+            )
+            Spacer(Modifier.width(8.dp))
+            val n = typed.toIntOrNull()
+            LineButton("اذهب", minHeight = 48.dp) { if (n != null && n in 1..Mushaf.TOTAL) onPage(n) }
+        }
+        Spacer(Modifier.height(6.dp))
+        if (tab == 0) {
+            val starts = remember { (1..114).associateWith { text.startPage(it) } }
+            LazyColumn(Modifier.fillMaxSize()) {
+                items((1..114).toList()) { s ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .press(label = MushafText.surahName(s)) { onPick(s) }
+                            .padding(horizontal = Gutter),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("$s", style = WirdType.small.copy(fontFamily = Alexandria), color = c.muted, modifier = Modifier.width(34.dp))
+                        Text(MushafText.surahName(s), style = WirdType.body.copy(fontFamily = Amiri), color = c.ink, modifier = Modifier.weight(1f))
+                        Text("${starts[s]}", style = WirdType.small.copy(fontFamily = Alexandria), color = c.muted)
+                    }
+                    Hairline(Modifier.padding(horizontal = Gutter))
                 }
-                Hairline(Modifier.padding(horizontal = Gutter))
+            }
+        } else if (marks.isEmpty()) {
+            Note("ما في علامات بعد. اكبس على الشريطة فوق الصفحة عشان تعلّمها وترجع لها من هون.")
+        } else {
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(marks.toList()) { p ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .press(label = "الصفحة $p") { onPage(p) }
+                            .padding(horizontal = Gutter),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BookmarkGlyph(true)
+                        Spacer(Modifier.width(12.dp))
+                        Text("سورة ${MushafText.surahName(text.surahOf(p))}", style = WirdType.body.copy(fontFamily = Amiri), color = c.ink, modifier = Modifier.weight(1f))
+                        Text("الصفحة $p", style = WirdType.small.copy(fontFamily = Alexandria), color = c.muted)
+                    }
+                    Hairline(Modifier.padding(horizontal = Gutter))
+                }
             }
         }
     }
