@@ -182,7 +182,7 @@ object Insights {
 
     /** أثر وقت البداية: متى بدأتَ البقرة، وهل أتممتها في يومها. */
     fun start(f: Facts): Insight? {
-        val runs = Readings.all(f.acts).filter { it.acts.first().fromPage <= Mushaf.BAQARA_FIRST + 1 && it.acts.first().day != f.key }
+        val runs = Readings.all(f.acts).takeLast(60).filter { it.acts.first().fromPage <= Mushaf.BAQARA_FIRST + 1 && it.acts.first().day != f.key }
         val first = runs.minOfOrNull { it.acts.first().day }?.let(Fmt::parseKey) ?: return null
         if (first.isAfter(f.today.minusDays(START_DAYS.toLong()))) return null
         fun late(r: Reading) = f.partOf(r.acts.first().startAt).second.let { it != DayPart.FAJR && it != DayPart.SUNRISE && it != DayPart.DUHA }
@@ -207,7 +207,7 @@ object Insights {
         val n = f.full.size
         return when {
             n == 0 -> Insight("learn", "اقرأ البقرة من مصحف وِرد، فيُقاس وقتها وحده. ومن هنا أبدأ أعرف يومك.")
-            n < Readings.USUAL_MIN -> Insight("learn", "ما زلتُ أتعرّف عليك: قرأتُ وقتك في $n من ${Readings.USUAL_MIN}، وبعدها أقول لك عادتك.")
+            n < Readings.USUAL_MIN -> Insight("learn", "ما زلتُ أتعرّف عليك: قيست $n من ${Readings.USUAL_MIN} قراءات، وبعدها أقول لك عادتك.")
             else -> null
         }
     }

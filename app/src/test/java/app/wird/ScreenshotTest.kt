@@ -172,7 +172,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
 /** لقطات بطول كبير لرؤية الشاشة كاملة دون تمرير. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h1900dp-hdpi")
+@Config(sdk = [34], qualifiers = "w393dp-h2700dp-hdpi")
 class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
     companion object {
         @JvmStatic

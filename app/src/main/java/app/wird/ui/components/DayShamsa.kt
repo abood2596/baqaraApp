@@ -50,7 +50,7 @@ private val EMBER = Color(0xFFFF7A3D)
 
 private fun petalLength(pages: Int, mini: Boolean) = (if (mini) 24f else 16f) + 20f * sqrt((pages / 48f).coerceIn(0f, 1f))
 private fun petalWidth(pages: Int, mini: Boolean) = (if (mini) 12f else 7f) + 6f * sqrt((pages / 48f).coerceIn(0f, 1f))
-private fun beadRadius(n: Int, mini: Boolean) = (sqrt(n.toFloat()) * 0.17f).coerceIn(2.4f, 7.5f) * if (mini) 1.55f else 1f
+private fun beadRadius(n: Int, mini: Boolean) = (sqrt(n.toFloat()) * 0.17f).coerceIn(2.4f, 7.5f) * if (mini) 2f else 1f
 
 /** بتلة قراءة في مكانها، بدرجة صدقها. */
 internal fun DrawScope.drawPetal(p: ShamsaPalette, pages: Int, trust: Trust, closed: Boolean, inner: Float, mini: Boolean) {

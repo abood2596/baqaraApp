@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.wird.data.SettingsEntity
 import app.wird.data.timesFor
 import app.wird.domain.ActKind
 import app.wird.domain.Ahd
@@ -48,6 +49,7 @@ import app.wird.domain.AhdStatus
 import app.wird.domain.DayBook
 import app.wird.domain.DayEntry
 import app.wird.domain.DayRecord
+import app.wird.domain.DayTimes
 import app.wird.domain.Facts
 import app.wird.domain.Fmt
 import app.wird.domain.Insight
@@ -84,7 +86,22 @@ private val GOLD_ON_INK = Color(0xFFE8C77A)
 
 internal fun WirdState.record(d: LocalDate): DayRecord {
     val k = Fmt.key(d)
-    return DayBook.of(k, days[k], sessions, acts, dhikr[k], settings.timesFor(d))
+    return DayBook.of(k, days[k], sessions, acts, dhikr[k], TimesCache.of(settings, d))
+}
+
+/** مواقيت الأيام لا تتغيّر ما دامت الإعدادات كما هي، فلا نحسبها كل دقيقة. */
+private object TimesCache {
+    private var of: SettingsEntity? = null
+    private val map = HashMap<LocalDate, DayTimes>()
+
+    @Synchronized
+    fun of(s: SettingsEntity, d: LocalDate): DayTimes {
+        if (of != s) {
+            map.clear()
+            of = s
+        }
+        return map.getOrPut(d) { s.timesFor(d) }
+    }
 }
 
 private fun WirdState.ahd(d: LocalDate): AhdStatus = Fmt.key(d).let { Ahd.status(days[it], dhikr[it] ?: emptyMap()) }
@@ -116,7 +133,6 @@ private object SaidPrefs {
 
 private fun WirdState.facts(ctx: Context): Facts {
     val s = settings
-    val cache = HashMap<LocalDate, app.wird.domain.DayTimes>()
     val pace = PaceStore.session.value
     return Facts(
         today = today, minute = now.hour * 60 + now.minute, part = part, nextPrayer = nextPrayer,
@@ -124,7 +140,7 @@ private fun WirdState.facts(ctx: Context): Facts {
         baqaraPage = MushafPrefs.baqara(ctx),
         waiting = if (pace.phase == PacePhase.DONE) pace.count else 0,
         slot = isgNextSlot(this),
-        times = { d -> cache.getOrPut(d) { s.timesFor(d) } },
+        times = { d -> TimesCache.of(s, d) },
     )
 }
 
@@ -317,7 +333,7 @@ internal fun DayPage(date: LocalDate, state: WirdState, vm: WirdActions, onDay: 
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             Box(
-                Modifier.fillMaxWidth().background(if (c.isDark) c.night else INK_FIELD).padding(vertical = 18.dp)
+                Modifier.fillMaxWidth().background(if (c.isDark) c.night else INK_FIELD)
                     .semantics { contentDescription = "شمسة ${Fmt.date(date)}: ${summary(r).ifEmpty { "لا شيء مسجّل" }}" },
                 contentAlignment = Alignment.Center,
             ) {
@@ -327,7 +343,7 @@ internal fun DayPage(date: LocalDate, state: WirdState, vm: WirdActions, onDay: 
                 // الأيام كما تُقرأ العربية: السابق يمينًا، والتالي يسارًا
                 Box(Modifier.align(Alignment.BottomStart).padding(start = 4.dp)) { Arrow("→", "اليوم السابق", true, GOLD_ON_INK) { onDay(date.minusDays(1)) } }
                 Box(Modifier.align(Alignment.BottomEnd).padding(end = 4.dp)) { Arrow("←", "اليوم التالي", !today, GOLD_ON_INK) { onDay(date.plusDays(1)) } }
-                DayShamsa(r, times, size = 272.dp, status = state.ahd(date), names = true) {
+                DayShamsa(r, times, Modifier.padding(vertical = 18.dp), size = 272.dp, status = state.ahd(date), names = true) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val n = if (r.pages > 0) r.pages else r.istighfar
                         Text(
