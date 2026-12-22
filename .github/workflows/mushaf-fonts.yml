@@ -23,19 +23,29 @@ jobs:
           echo "::notice::mushaf-v2 sample: $(ls $d | head -8 | tr '\n' ' ') ... count=$(ls $d | wc -l) size=$(du -sh $d | cut -f1)"
           mkdir out
           for f in $(find "$d" -type f \( -iname '*.ttf' -o -iname '*.otf' \)); do
-            n=$(basename "$f" | grep -oE '[0-9]+' | tail -1 | sed 's/^0*//')
-            [ -n "$n" ] && [ "$n" -ge 1 ] && [ "$n" -le 604 ] && cp "$f" "out/p$n.ttf"
+            b=$(basename "$f")
+            # QCF2001.ttf -> p1.ttf ، وخط عناوين السور والبسملة QCF2BSML
+            if echo "$b" | grep -qiE '^QCF2[0-9]{3}\.'; then
+              n=$(echo "$b" | sed -E 's/^QCF2([0-9]{3}).*/\1/' | sed 's/^0*//')
+              cp "$f" "out/p$n.ttf"
+            elif echo "$b" | grep -qi 'BSML'; then
+              cp "$f" out/bsml.ttf
+            else
+              echo "::notice::skipped $b"
+            fi
           done
-          c=$(ls out | wc -l)
+          c=$(ls out/p*.ttf | wc -l)
+          echo "::notice::mushaf-v2.txt lines=$(wc -l < src/mushaf-v2.txt) head=$(head -c 400 src/mushaf-v2.txt | tr '\n' '|')"
+          cp src/mushaf-v2.txt out/ 2>/dev/null || true
           echo "::notice::pages collected: $c, total $(du -sh out | cut -f1)"
           test "$c" -eq 604 || { echo "::error::expected 604 page fonts, got $c"; exit 1; }
           cp src/LICENSE* out/ 2>/dev/null || true
-          (cd out && sha256sum p*.ttf > SHA256SUMS && zip -q -9 ../mushaf-v2-ttf.zip p*.ttf SHA256SUMS)
+          (cd out && sha256sum p*.ttf bsml.ttf > SHA256SUMS && zip -q -9 ../mushaf-v2-ttf.zip p*.ttf bsml.ttf SHA256SUMS)
           echo "::notice::zip size $(du -h mushaf-v2-ttf.zip | cut -f1)"
       - name: Publish to this repository's releases
         run: |
           notes="خطوط صفحات مصحف المدينة (QPC V2) من مجمع الملك فهد لطباعة المصحف الشريف، كما هي بلا تعديل. تُستعمل مجانًا حسب شروط المجمع. QPC V2 Font by King Fahd Glorious Quran Printing Complex."
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "خطوط المصحف" --notes "$notes" --latest=false
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber mushaf-v2-ttf.zip out/SHA256SUMS out/p*.ttf
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber mushaf-v2-ttf.zip out/SHA256SUMS out/bsml.ttf out/mushaf-v2.txt out/p*.ttf
           echo "::notice::uploaded $(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets | length') assets"
