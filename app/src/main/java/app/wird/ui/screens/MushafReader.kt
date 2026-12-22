@@ -245,7 +245,7 @@ private fun ReaderTop(page: Int, surah: String, onClose: () -> Unit, onSurahs: (
     Row(
         Modifier
             .fillMaxWidth()
-            .background(c.paper.copy(alpha = 0.96f))
+            .background(c.paper)
             .statusBarsPadding()
             .heightIn(min = 52.dp)
             .padding(horizontal = 6.dp),

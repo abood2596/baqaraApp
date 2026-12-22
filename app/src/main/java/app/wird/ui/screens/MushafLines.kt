@@ -50,7 +50,9 @@ fun MushafLines(page: Int, lines: List<MushafLine>, typeface: android.graphics.T
             val widths = lines.filter { it.type == MushafLine.Type.AYAH && !it.centered }.ifEmpty { lines.filter { it.type == MushafLine.Type.AYAH } }
                 .map { l -> l.words.sumOf { measurer.measure(it, base).size.width.toDouble() } }
             val longest = (widths.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
-            val byWidth = 100.0 * wPx * 0.96 / longest
+            // الصفحتان الأوليان أسطرهما أقصر كالمطبوع، فلا نمدّها لعرض الصفحة كله
+            val fill = if (page <= 2) 0.78 else 0.96
+            val byWidth = 100.0 * wPx * fill / longest
             val byHeight = with(density) { (slotPx / 1.45f).toSp().value.toDouble() }
             minOf(byWidth, byHeight).toFloat()
         }
@@ -63,7 +65,8 @@ fun MushafLines(page: Int, lines: List<MushafLine>, typeface: android.graphics.T
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         )
         val slotDp = with(density) { slotPx.toDp() }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.Center) {
+        val gapDp = with(density) { (sizeSp * 0.28f).sp.toDp() }
+        Column(Modifier.fillMaxWidth().fillMaxHeight(), verticalArrangement = Arrangement.Center) {
             lines.forEach { l ->
                 Box(Modifier.fillMaxWidth().height(slotDp), contentAlignment = Alignment.Center) {
                     when (l.type) {
@@ -75,7 +78,7 @@ fun MushafLines(page: Int, lines: List<MushafLine>, typeface: android.graphics.T
                         )
                         MushafLine.Type.AYAH -> Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (l.centered) Arrangement.Center else Arrangement.SpaceBetween,
+                            horizontalArrangement = if (l.centered) Arrangement.spacedBy(gapDp, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             l.words.forEach { w -> Text(w, style = style, maxLines = 1, softWrap = false) }
