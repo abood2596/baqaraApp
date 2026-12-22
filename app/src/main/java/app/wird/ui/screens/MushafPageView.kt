@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -38,6 +40,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,48 +104,53 @@ internal fun MushafPageView(n: Int, text: MushafText, style: PageStyle, modifier
     }
 }
 
-/** رأس الصفحة: اسم السورة يمينًا، والجزء يسارًا، وبينهما خط ذهبي رفيع بمعيّن. */
+/** رأس الصفحة: اسم السورة في خرطوشة ذهب، ورقم الجزء في وردة على الطرف، وبينهما أشرطة زخرفة. */
 @Composable
 private fun PageHead(n: Int, text: MushafText, frame: Boolean) {
     val c = Wird.colors
-    val label = WirdType.small.copy(fontFamily = Amiri, fontSize = 14.sp)
-    Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("سورة ${MushafText.surahName(text.surahOf(n))}", style = label, color = c.ink.copy(alpha = 0.78f))
-        Spacer(Modifier.weight(1f))
-        Text("الجزء ${arabicDigits(Mushaf.juzOf(n))}", style = label, color = c.ink.copy(alpha = 0.78f))
+    Box(Modifier.fillMaxWidth().height(46.dp).padding(bottom = 4.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val y = size.height / 2
+            val cw = size.width * 0.27f
+            val ch = 15.dp.toPx()
+            val m = size.width / 2
+            val rose = 13.dp.toPx()
+            // أشرطة الزخرفة بين الخرطوشة ووردتَي الطرفين
+            ornamentBand(c.gold, y, 2 * rose + 46.dp.toPx(), m - cw - 6.dp.toPx())
+            ornamentBand(c.gold, y, m + cw + 6.dp.toPx(), size.width - rose - 6.dp.toPx())
+            gildedCapsule(Offset(m - cw, y - ch), Size(2 * cw, 2 * ch), c.paper, c.ink, c.gold, dark = false)
+            // وردة الجزء يسارًا، ووردة صغيرة يمينًا
+            gildedRosette(Offset(rose + 1.dp.toPx(), y), rose, c.paper, c.ink)
+            gildedRosette(Offset(size.width - 7.dp.toPx(), y), 6.dp.toPx(), c.paper, c.ink, jewel = c.accent)
+        }
+        Text(
+            "سورة ${MushafText.surahName(text.surahOf(n))}",
+            style = TextStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.ink),
+            maxLines = 1,
+        )
+        Row(Modifier.align(AbsoluteAlignment.CenterLeft), horizontalArrangement = Arrangement.Absolute.Left, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
+                Text(arabicDigits(Mushaf.juzOf(n)), style = TextStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.ink), maxLines = 1)
+            }
+            Text("الجزء", style = TextStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.ink.copy(alpha = 0.72f)), modifier = Modifier.absolutePadding(left = 3.dp), maxLines = 1)
+        }
     }
-    if (!frame) HeadRule()
 }
 
-/** ذيل الصفحة: رقمها بالأرقام المشرقية بين جناحين ذهبيين. */
+/** ذيل الصفحة: رقمها في ميدالية مذهّبة من ست عشرة فصّة، فوقها جوهرة برتقالية، وعلى جانبيها أشرطة زخرفة. */
 @Composable
 private fun PageFoot(n: Int, frame: Boolean) {
     val c = Wird.colors
-    Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Wing(Modifier.weight(1f), toEnd = false)
-        Box(
-            Modifier
-                .padding(horizontal = 10.dp)
-                .border(0.8.dp, c.gold.copy(alpha = 0.85f), RoundedCornerShape(50))
-                .padding(horizontal = 12.dp, vertical = 1.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(arabicDigits(n), style = WirdType.small.copy(fontFamily = Amiri, fontSize = 14.sp), color = c.ink)
+    Box(Modifier.fillMaxWidth().height(44.dp).padding(top = 2.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val y = size.height / 2
+            val m = size.width / 2
+            val r = 17.dp.toPx()
+            ornamentBand(c.gold, y, 16.dp.toPx(), m - r - 8.dp.toPx())
+            ornamentBand(c.gold, y, m + r + 8.dp.toPx(), size.width - 16.dp.toPx())
+            gildedMedallion(Offset(m, y), r, c.paper, c.ink, c.accent)
         }
-        Wing(Modifier.weight(1f), toEnd = true)
-    }
-}
-
-/** جناح ذهبي يرقّ نحو الطرف. */
-@Composable
-private fun Wing(modifier: Modifier, toEnd: Boolean) {
-    val gold = Wird.colors.gold
-    Canvas(modifier.height(8.dp)) {
-        val y = size.height / 2
-        val fade = Brush.horizontalGradient(
-            if (toEnd) listOf(gold.copy(alpha = 0.8f), gold.copy(alpha = 0f)) else listOf(gold.copy(alpha = 0f), gold.copy(alpha = 0.8f)),
-        )
-        drawLine(fade, Offset(0f, y), Offset(size.width, y), strokeWidth = 0.9.dp.toPx())
+        Text(arabicDigits(n), style = TextStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = c.ink), maxLines = 1)
     }
 }
 
@@ -252,6 +261,14 @@ private fun DrawScope.paperDepth(ink: Color, spineLeft: Boolean) {
     val w = size.width
     // ضوء دافئ على وسط الورقة، وظلال ناعمة عند الرأس والذيل
     drawRect(Brush.verticalGradient(listOf(ink.copy(alpha = 0.06f), Color.Transparent, Color.Transparent, ink.copy(alpha = 0.07f))))
+    // ملمس الورق: خطوط «الورق المضلّع» الرفيعة جدًا، تكاد لا تُرى إلا عن قرب
+    val step = 3.dp.toPx()
+    val laid = ink.copy(alpha = 0.018f)
+    var ly = 0f
+    while (ly < size.height) {
+        drawLine(laid, Offset(0f, ly), Offset(w, ly), strokeWidth = 0.5.dp.toPx())
+        ly += step
+    }
     // الكعب: ظل أعمق قرب الخياطة، يذوب نحو الداخل
     val shade = 40.dp.toPx()
     val dark = ink.copy(alpha = 0.16f)
@@ -301,27 +318,5 @@ private fun DrawScope.illuminatedFrame(gold: Color, ink: Color) {
     listOf(Offset(size.width / 2, outer + band / 2), Offset(size.width / 2, size.height - outer - band / 2)).forEach { m ->
         val d = 4.dp.toPx()
         drawPath(Path().apply { moveTo(m.x, m.y - d); lineTo(m.x + d * 1.6f, m.y); lineTo(m.x, m.y + d); lineTo(m.x - d * 1.6f, m.y); close() }, gold)
-    }
-}
-
-/** خط الرأس: شريطان ذهبيان رفيعان بينهما ثلاث معيّنات، أوضح من الفاصل العادي. */
-@Composable
-private fun HeadRule() {
-    val gold = Wird.colors.gold
-    Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-        val y = size.height / 2
-        val m = size.width / 2
-        val gap = 22.dp.toPx()
-        val fadeL = Brush.horizontalGradient(listOf(gold.copy(alpha = 0.1f), gold), endX = m - gap)
-        val fadeR = Brush.horizontalGradient(listOf(gold, gold.copy(alpha = 0.1f)), startX = m + gap, endX = size.width)
-        drawLine(fadeL, Offset(0f, y - 1.5.dp.toPx()), Offset(m - gap, y - 1.5.dp.toPx()), strokeWidth = 1.dp.toPx())
-        drawLine(fadeL, Offset(0f, y + 1.5.dp.toPx()), Offset(m - gap, y + 1.5.dp.toPx()), strokeWidth = 0.5.dp.toPx())
-        drawLine(fadeR, Offset(m + gap, y - 1.5.dp.toPx()), Offset(size.width, y - 1.5.dp.toPx()), strokeWidth = 1.dp.toPx())
-        drawLine(fadeR, Offset(m + gap, y + 1.5.dp.toPx()), Offset(size.width, y + 1.5.dp.toPx()), strokeWidth = 0.5.dp.toPx())
-        listOf(-12f, 0f, 12f).forEach { dx ->
-            val r = (if (dx == 0f) 4.5f else 2.5f).dp.toPx()
-            val cx = m + dx.dp.toPx()
-            drawPath(Path().apply { moveTo(cx, y - r); lineTo(cx + r, y); lineTo(cx, y + r); lineTo(cx - r, y); close() }, gold)
-        }
     }
 }
