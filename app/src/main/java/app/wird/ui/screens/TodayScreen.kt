@@ -383,7 +383,7 @@ private fun stationActs(
         null
     }
     val khatma = if (!state.finished) {
-        StationAct("اقرأ من صفحة ${state.next}", "ختمتك", "ختمتك") { onOpenMushaf(state.next) }
+        StationAct("اقرأ من صفحة ${state.next}", "ختمتك", "قراءة ختمتك") { onOpenMushaf(state.next) }
     } else {
         null
     }
@@ -414,11 +414,11 @@ private fun BigAct(title: String, sub: String, onClick: () -> Unit) {
             Text(sub, style = WirdType.small.copy(fontWeight = FontWeight.Medium), color = INK, maxLines = 1)
         }
         Canvas(Modifier.size(18.dp)) {
-            // مثلث التشغيل متجه لجهة القراءة
+            // مثلث التشغيل، كما في التصميم المعتمد
             val p = Path().apply {
-                moveTo(size.width * 0.9f, 0f)
-                lineTo(0f, size.height / 2f)
-                lineTo(size.width * 0.9f, size.height)
+                moveTo(size.width * 0.1f, 0f)
+                lineTo(size.width, size.height / 2f)
+                lineTo(size.width * 0.1f, size.height)
                 close()
             }
             drawPath(p, INK)
