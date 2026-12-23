@@ -134,6 +134,29 @@ class LedgerDbTest {
     }
 
     @Test
+    fun fixingASittingFixesItsDay() = runBlocking<Unit> {
+        val repo = freshRepo()
+        repo.istighfar(day, 2, 700, 5000)
+        val a = act(700, 2..3, 0).copy(kind = ActKind.ISTIGHFAR.key, fromPage = 0, toPage = 0, amount = 500, activeSec = 510, slot = 2, marks = "100,101,102,103,104")
+        repo.saveAct(a)
+        repo.fixAct(a, 350)
+        assertEquals(550, repo.dhikrCount(day, Istighfar.TOTAL))
+        assertEquals(550, repo.dhikrCount(day, Istighfar.slotKey(2)))
+        assertEquals(350, repo.acts().single().amount)
+        assertEquals("100,101,102", repo.acts().single().marks)
+        // بالإيقاع: علامته تتبع عدده
+        val p = a.copy(startAt = 900, amount = 300, trust = Trust.PACED.key, marks = "")
+        repo.addPaced(day, 2, 300, 310, 5000, p)
+        repo.fixAct(p, 320)
+        assertEquals(870, repo.dhikrCount(day, Istighfar.TOTAL))
+        assertEquals(320, repo.dhikrCount(day, Istighfar.PACED))
+        repo.fixAct(p, 0)
+        assertEquals(1, repo.acts().size)
+        assertEquals(0, repo.dhikrCount(day, Istighfar.PACED))
+        assertEquals(550, repo.dhikrCount(day, Istighfar.TOTAL))
+    }
+
+    @Test
     fun backupCarriesTheLedgerAndOldOnesLeaveIt() {
         val acts = listOf(act(100, 2..21, 100, stops = "14:300"), act(900, 22..49, 100).copy(closed = true, at = "15:00"))
         val text = Backup.export(SettingsEntity(), emptyList(), emptyList(), acts = acts)

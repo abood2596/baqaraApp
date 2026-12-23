@@ -137,5 +137,11 @@ class TapMeter(private val silenceMs: Long = 10_000L) {
         if (marks.size > count / 100) markMs -= marks.removeAt(marks.size - 1)
     }
 
+    companion object {
+        /** سكوت على مقاس صاحبها: ستة أضعاف ما بين نقرتيه، وعشر ثوانٍ حتى تُعرف سرعته. */
+        fun of(perMinute: Double?): TapMeter =
+            if (perMinute == null || perMinute <= 0) TapMeter() else TapMeter((6 * 60_000 / perMinute).toLong().coerceIn(5_000L, 20_000L))
+    }
+
     private fun usual(): Long = if (count < 2) 1_000L else (activeMs / (count - 1)).coerceIn(200L, silenceMs)
 }

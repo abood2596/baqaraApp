@@ -1,0 +1,79 @@
+# مؤقت للمراجعة: لقطات الشاشات، وتجربة الترقية على محاكٍ ببيانات مخترعة. يُحذف قبل الدمج.
+name: Review screenshots
+on:
+  push:
+    branches: ['claude/wird-2-9-0']
+permissions:
+  contents: write
+concurrency:
+  group: review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-14-10818077-i7
+      - name: Tests and screenshots
+        run: |
+          set +e
+          ./gradlew --no-daemon testDebugUnitTest --continue > build.log 2>&1
+          if grep -q "Too Many Requests" build.log; then sleep 30; ./gradlew --no-daemon testDebugUnitTest --continue > build.log 2>&1; fi
+          echo "exit $?" >> build.log
+          mkdir -p app/build/screenshots
+          grep -E "^e: |FAILED|Error|exit |tests completed|Caused by|at app.wird" build.log | head -200 > app/build/screenshots/build.txt
+          tail -40 build.log >> app/build/screenshots/build.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: review-shots, path: app/build/screenshots, retention-days: 3 }
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build both versions
+        run: |
+          mkdir -p out
+          ./gradlew --no-daemon assembleDebug > out/build-new.txt 2>&1 || { grep -E "^e: |FAILED|What went" -A3 out/build-new.txt | head -60 > out/device.txt; exit 1; }
+          cp app/build/outputs/apk/debug/app-debug.apk new.apk
+          git worktree add ../old origin/main
+          (cd ../old && ./gradlew --no-daemon assembleDebug > "$GITHUB_WORKSPACE/out/build-old.txt" 2>&1)
+          cp ../old/app/build/outputs/apk/debug/app-debug.apk old.apk
+          cp new.apk out/wird-debug.apk
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          I="system-images;android-34;default;x86_64"
+          (yes || true) | $S/sdkmanager --install "$I" emulator platform-tools > out/sdk.txt 2>&1
+          echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_5 >> out/sdk.txt 2>&1
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > out/emulator.txt 2>&1 &
+          timeout 300 adb wait-for-device
+          for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
+          sleep 15
+          python3 .github/review/device.py old.apk new.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: review-device, path: out, retention-days: 3 }
+  collect:
+    needs: [shots, device]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'review-*', merge-multiple: true, path: all }
+      - run: |
+          cd all && git init -q && git checkout -q -b review-shots && git add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -q -m "shots ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" review-shots

@@ -100,6 +100,21 @@ class WirdRepository internal constructor(
         }
     }
 
+    /** يصحّح عدد جلسة استغفار، ومعه كلي يومها وجلستها بالفرق نفسه. الصفر يحذفها. */
+    suspend fun fixAct(a: ActEntity, count: Int) = db.withTransaction {
+        val old = dao.act(a.kind, a.startAt)?.takeIf { it.kind == ActKind.ISTIGHFAR.key } ?: return@withTransaction
+        val n = count.coerceIn(0, MAX_DHIKR)
+        if (n == 0) {
+            deleteAct(old)
+            return@withTransaction
+        }
+        val more = n - old.amount
+        istighfar(old.day, old.slot.takeIf { it >= 0 }, more, 0)
+        if (old.trust == Trust.PACED.key) addDhikr(old.day, Istighfar.PACED, more)
+        // مئة لم تكتمل بعد التصحيح لا يبقى لها عمود
+        dao.saveAct(old.copy(amount = n, marks = Marks.list(Marks.list(old.marks).take(n / 100))))
+    }
+
     /** ما قُرئ من المصحف سُجّل جلسةً في الختمة: ينتقل وقته من «قراءة» إلى «ختمة» بصفحات الجلسة نفسها. */
     suspend fun timeKhatma(a: ActEntity, session: SessionEntity) = db.withTransaction {
         dao.act(ActKind.READ.key, a.startAt)?.let { dao.deleteAct(it.id) }

@@ -3,6 +3,7 @@ package app.wird.data
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.IsgData
+import app.wird.domain.Istighfar
 import app.wird.domain.Mushaf
 import app.wird.domain.Prayer
 import kotlinx.serialization.Serializable
@@ -205,7 +206,7 @@ object Backup {
                     day = it.d, kind = it.k.take(20), startAt = it.s, endAt = it.e,
                     activeSec = it.sec.coerceIn(0, 86_400), pausedSec = it.ps.coerceAtLeast(0), pauses = it.pn.coerceAtLeast(0),
                     amount = it.n.coerceIn(0, 100_000), fromPage = it.from.coerceIn(0, Mushaf.TOTAL), toPage = it.to.coerceIn(0, Mushaf.TOTAL),
-                    trust = it.t.take(20), slot = it.slot, runId = it.run, closed = it.end, at = it.at.take(5),
+                    trust = it.t.take(20), slot = if (it.slot in Istighfar.SLOTS.indices) it.slot else -1, runId = it.run, closed = it.end, at = it.at.take(5),
                     marks = it.m.take(8_000), stops = it.st.take(8_000),
                 )
             }

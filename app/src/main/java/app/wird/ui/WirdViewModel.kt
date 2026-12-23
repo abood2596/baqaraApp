@@ -190,12 +190,29 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     }
 
     override fun deleteAct(a: ActEntity) {
-        isgFlush()
         appScope.launch {
+            settle()
             val ok = actLock.withLock { runCatching { repo.deleteAct(a) }.isSuccess }
             say(if (ok) "حُذفت الجلسة" else "تعذّر الحذف. حاول ثانية")
             if (ok) refreshWidget()
         }
+    }
+
+    override fun fixAct(a: ActEntity, count: Int) {
+        appScope.launch {
+            settle()
+            val ok = actLock.withLock { runCatching { repo.fixAct(a, count) }.isSuccess }
+            say(if (!ok) "تعذّر الحفظ. حاول ثانية" else if (count <= 0) "حُذفت الجلسة" else "صُحّح عدد الجلسة إلى ${Istighfar.num(count)}، ومعه عدد يومها")
+            if (ok) refreshWidget()
+        }
+    }
+
+    /** يكتب ما تراكم في الذاكرة ثم يرفعه عن القاعدة. بلا هذا تبقى الأعداد القديمة فوق ما حُذف أو صُحّح. */
+    private suspend fun settle() {
+        flushJob?.cancel()
+        flushJob = null
+        writePending()
+        _pending.value = IsgPending()
     }
 
     private val actLock = Mutex()

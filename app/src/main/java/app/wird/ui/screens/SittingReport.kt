@@ -34,12 +34,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.wird.data.ActEntity
+import app.wird.domain.DayBook
 import app.wird.domain.Fmt
 import app.wird.domain.Istighfar
 import app.wird.domain.Pace
 import app.wird.domain.Sittings
+import app.wird.domain.Trust
 import app.wird.domain.hundreds
 import app.wird.domain.perMinute
+import app.wird.domain.trustOf
 import app.wird.ui.WirdActions
 import app.wird.ui.WirdState
 import app.wird.ui.components.CallToAction
@@ -59,21 +62,32 @@ import kotlin.math.roundToInt
 /** لقطات المراجعة تفتح التقرير مباشرة. */
 internal var sittingStart: ActEntity? = null
 
-/** تقرير جلسة بالنقر، بعد الخروج من المسبحة. */
+/**
+ * تقرير جلسة استغفار: بعد الخروج من المسبحة، أو حين تلمسها في صفحة يومها أو في السجل.
+ * [vm] مع جلسة محفوظة: زر يصحّح عددها، فيتعدّل يومها معها.
+ */
 @Composable
-internal fun SittingReport(a: ActEntity, state: WirdState, onClose: () -> Unit) {
+internal fun SittingReport(a: ActEntity, state: WirdState, onClose: () -> Unit, vm: WirdActions? = null) {
     val c = Wird.colors
-    val before = state.acts.filter { it.startAt != a.startAt }
+    val before = state.acts.filter { it.startAt < a.startAt }
     val own = Sittings.rate(before)
     val h = a.hundreds
-    val today = state.isgToday
+    val now = a.day == state.todayKey
+    val today = if (now) state.isgToday else Istighfar.day(a.day, state.dhikr[a.day], state.isgSettings.goal)
+    var fixing by remember { mutableStateOf(false) }
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().background(c.paper).statusBarsPadding()) {
         PageBar(if (a.slot >= 0) Istighfar.SLOTS[a.slot] else "العدّاد الحر", onClose) {
-            Text("جلسة مقيسة", style = WirdType.small, color = c.muted)
+            Text(if (a.trustOf == Trust.PACED) "جلسة بالإيقاع" else "جلسة مقيسة", style = WirdType.small, color = c.muted)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(24.dp))
+            if (vm != null) {
+                Text(
+                    listOfNotNull(Fmt.parseKey(a.day)?.let(Fmt::date), "الساعة ${Fmt.clock(DayBook.minuteOf(a.startAt))}").joinToString("، "),
+                    style = WirdType.label, color = c.muted, modifier = Modifier.padding(horizontal = Gutter),
+                )
+            }
             Text(
                 Istighfar.num(a.amount),
                 style = (if (a.amount >= 10_000) WirdType.shout.copy(fontSize = WirdType.shout.fontSize * 0.7f) else WirdType.shout).fixedScale(),
@@ -82,11 +96,12 @@ internal fun SittingReport(a: ActEntity, state: WirdState, onClose: () -> Unit) 
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                "${Istighfar.duration(a.activeSec)}، بمعدّل ${Pace.label(a.perMinute)} في الدقيقة",
+                if (a.activeSec > 0) "${Istighfar.duration(a.activeSec)}، بمعدّل ${Pace.label(a.perMinute)} في الدقيقة" else "استغفار",
                 style = WirdType.title, color = c.ink, modifier = Modifier.padding(horizontal = Gutter),
             )
             val aside = listOfNotNull(
-                own?.let { "عادتك ${Pace.label(it.perMinute)} من آخر ${Fmt.sessions(it.sittings)}." },
+                own?.takeIf { a.trustOf == Trust.MEASURED }?.let { "عادتك ${Pace.label(it.perMinute)} من آخر ${Fmt.sessions(it.sittings)}." },
+                if (a.trustOf == Trust.PACED) "قادتها النبضة، فلا تدخل في سرعتك." else null,
                 if (a.pausedSec >= 60) "توقفت ${Istighfar.duration(a.pausedSec)}، ولم تُحسب." else null,
             ).joinToString(" ")
             if (aside.isNotEmpty()) {
@@ -98,7 +113,7 @@ internal fun SittingReport(a: ActEntity, state: WirdState, onClose: () -> Unit) 
                 HundredBars(h)
                 Sittings.pulseLine(h)?.let { Text(it, style = WirdType.body, color = c.ink, modifier = Modifier.padding(horizontal = Gutter, vertical = 12.dp)) }
             }
-            SectionHeader("وِرد اليوم", "${Istighfar.num(today.count)} من ${Istighfar.num(today.goal)}", numeric = true)
+            SectionHeader(if (now) "وِرد اليوم" else "وِرد ذلك اليوم", "${Istighfar.num(today.count)} من ${Istighfar.num(today.goal)}", numeric = true)
             Column(Modifier.padding(horizontal = Gutter, vertical = 14.dp)) {
                 Bar(if (today.goal > 0) today.count.toFloat() / today.goal else 0f, height = 6.dp)
             }
@@ -106,16 +121,32 @@ internal fun SittingReport(a: ActEntity, state: WirdState, onClose: () -> Unit) 
             val rate = Sittings.best(state.acts, state.isg)
             Note(
                 when {
-                    left == 0 -> Istighfar.DONE
+                    left == 0 -> if (now) Istighfar.DONE else "تمّ وِرده."
+                    !now -> "بقي منه ${Istighfar.num(left)}."
                     rate != null -> "بقي ${Istighfar.num(left)}، نحو ${Istighfar.durationMinutes((left / rate).roundToInt().coerceAtLeast(1))} على سرعتك."
                     else -> "بقي ${Istighfar.num(left)}."
                 },
             )
+            if (vm != null) {
+                LineButton("صحّح عدد الجلسة", Modifier.padding(horizontal = Gutter, vertical = 8.dp).fillMaxWidth(), minHeight = 48.dp) { fixing = true }
+            }
             Spacer(Modifier.height(16.dp))
         }
         Hairline()
         Column(Modifier.navigationBarsPadding().padding(vertical = 12.dp)) {
             CallToAction("تمّ", "الجلسة محفوظة في سجلّك", onClick = onClose)
+        }
+    }
+    if (fixing && vm != null) {
+        NumberDialog(
+            title = "عدد الجلسة",
+            initial = a.amount,
+            max = Istighfar.MAX_DAY,
+            note = "يتغيّر عدد ذلك اليوم بالفرق نفسه، ووقتها يبقى. الصفر يحذفها.",
+            onDismiss = { fixing = false },
+        ) {
+            fixing = false
+            vm.fixAct(a, it)
         }
     }
 }

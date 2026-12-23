@@ -198,4 +198,6 @@ interface WirdActions {
     fun saveKhatma(slot: ReadWindow, toPage: Int, a: ActEntity) {}
     /** يحذف جلسة من الدفتر. الاستغفار ينقص من يومه، والقراءة يُحذف وقتها ويبقى عددها. */
     fun deleteAct(a: ActEntity) {}
+    /** يصحّح عدد جلسة استغفار محفوظة، فيتعدّل يومها معها. */
+    fun fixAct(a: ActEntity, count: Int) {}
 }

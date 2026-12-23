@@ -99,6 +99,17 @@ class ActsTest {
     }
 
     @Test
+    fun silenceFitsWhoeverIsCounting() {
+        // سريع: سبع ثوانٍ عنده سكوت، وبطيء: ليست سكوتًا
+        fun pauses(rate: Double?, gap: Long) = TapMeter.of(rate).run { tap(0); tap(1_000); tap(1_000 + gap); pauses }
+        assertEquals(1, pauses(60.0, 7_000))
+        assertEquals(0, pauses(30.0, 7_000))
+        assertEquals(0, pauses(null, 7_000))
+        assertEquals(1, pauses(10.0, 21_000))
+        assertEquals(0, pauses(150.0, 4_900))
+    }
+
+    @Test
     fun undoTakesTheHundredBack() {
         val m = TapMeter()
         repeat(100) { m.tap(it * 1_000L) }

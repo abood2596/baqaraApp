@@ -244,6 +244,11 @@ internal fun LogPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
     }
     var noteFor by remember { mutableStateOf<IsgDay?>(null) }
     var open by remember { mutableStateOf<String?>(state.todayKey) }
+    var opened by remember { mutableStateOf<Long?>(null) }
+    state.acts.firstOrNull { it.startAt == opened && it.kind == app.wird.domain.ActKind.ISTIGHFAR.key }?.let {
+        SittingReport(it, state, { opened = null }, vm)
+        return
+    }
     Page("سجل الاستغفار", onClose) {
         Spacer(Modifier.height(8.dp))
         Note("المس أي يوم لترى جلساته، وتكتب فيه ملاحظة لك وحدك.")
@@ -284,7 +289,7 @@ internal fun LogPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
             }
             if (open == d.key && date != null) {
                 val rows = remember(d.key, state.acts, state.dhikr) { state.record(date).entries.filter { !it.reading } }
-                rows.forEach { EntryRow(it) }
+                rows.forEach { e -> EntryRow(e, onOpen = e.opens { opened = it }) }
                 LineButton(
                     if (d.note == null) "اكتب ملاحظة" else "عدّل الملاحظة",
                     Modifier.padding(horizontal = Gutter, vertical = 10.dp).fillMaxWidth(), minHeight = 46.dp,

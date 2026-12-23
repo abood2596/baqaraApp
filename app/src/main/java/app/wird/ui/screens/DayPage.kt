@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wird.data.SettingsEntity
 import app.wird.data.timesFor
 import app.wird.domain.ActKind
@@ -60,6 +61,7 @@ import app.wird.domain.Mushaf
 import app.wird.domain.Pace
 import app.wird.domain.PacePhase
 import app.wird.domain.Trust
+import app.wird.domain.kindOf
 import app.wird.domain.perMinute
 import app.wird.pace.PaceStore
 import app.wird.ui.WirdActions
@@ -83,6 +85,9 @@ import java.time.LocalDate
 // شمسة اليوم: بطاقتها في «اليوم»، وشبكة الشهر في «الأثر»، وصفحة اليوم كاملًا. ومعها الجملة الواحدة.
 
 private val GOLD_ON_INK = Color(0xFFE8C77A)
+
+/** لقطات المراجعة تفتح جلسة من اليوم مباشرة. */
+internal var dayOpenStart: Long? = null
 
 internal fun WirdState.record(d: LocalDate): DayRecord {
     val k = Fmt.key(d)
@@ -154,7 +159,9 @@ internal fun DaySentence(state: WirdState, onOpenDay: () -> Unit, onDo: (Insight
     val ctx = LocalContext.current
     val minute = state.now.hour * 60 + state.now.minute
     val r = remember(state.days, state.sessions, state.acts, state.dhikr, state.today) { state.record(state.today) }
-    val f = remember(state.acts, state.days, state.dhikr, state.isg, state.today, minute) { state.facts(ctx) }
+    val pace by PaceStore.session.collectAsStateWithLifecycle()
+    val waiting = pace.phase == PacePhase.DONE
+    val f = remember(state.acts, state.days, state.dhikr, state.isg, state.today, minute, waiting) { state.facts(ctx) }
     val i = remember(f) { Insights.pick(f, SaidPrefs.load(ctx)) }
     val left = remember(f) { if (f.minimum) null else Insights.remaining(f)?.takeIf { it.total > 0 } }
     LaunchedEffect(i?.id) { if (i != null && i.once && SaidPrefs.load(ctx)[i.id] != f.key) SaidPrefs.say(ctx, i.id, f.key) }
@@ -326,6 +333,18 @@ internal fun DayPage(date: LocalDate, state: WirdState, vm: WirdActions, onDay: 
     val times = remember(date, state.settings) { state.settings.timesFor(date) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<DayEntry?>(null) }
+    // جلسة لُمست: تفتح تقريرها، وتبقى مربوطة بما في الدفتر فتتغيّر إن صُحّحت
+    var opened by remember(date) { mutableStateOf<Long?>(dayOpenStart) }
+    state.acts.firstOrNull { it.startAt == opened && it.day == r.key }?.let { a ->
+        if (a.kindOf == ActKind.ISTIGHFAR) {
+            SittingReport(a, state, { opened = null }, vm)
+            return
+        }
+        state.readings.firstOrNull { it.id == a.runId }?.let { one ->
+            ReadingPage(one, state.readings.filter { it.full && it.endAt < one.endAt }) { opened = null }
+            return
+        }
+    }
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().background(c.paper).statusBarsPadding()) {
         PageBar(if (today) "اليوم" else Fmt.date(date), onClose) {
@@ -367,7 +386,8 @@ internal fun DayPage(date: LocalDate, state: WirdState, vm: WirdActions, onDay: 
                 Note(if (today) "لم يُسجَّل شيء بعد. أول جلسة ترسم أول بتلة." else "لا شيء مسجّل في هذا اليوم. إن فاتك التسجيل فأضفه من هنا.")
             } else {
                 SectionHeader("بالترتيب", Fmt.sessions(r.entries.size))
-                r.entries.forEach { e -> EntryRow(e, onDelete = e.act?.let { { deleting = e } }) }
+                r.entries.forEach { e -> EntryRow(e, onOpen = e.opens { opened = it }, onDelete = e.act?.let { { deleting = e } }) }
+                if (r.entries.any { it.detailed }) Note("المس جلسة لترى تفاصيلها.")
                 Legend(r.entries.map { it.trust }.toSet())
             }
             Spacer(Modifier.height(12.dp))
@@ -415,11 +435,16 @@ private fun title(e: DayEntry): String = when (e.kind) {
     ActKind.ISTIGHFAR -> "${Istighfar.num(e.amount)} استغفار"
 }
 
-/** سطر واحد من اليوم: علامته، وما كان، ومتى، وكم أخذ، وكيف قيس. */
+/** لها ما يُفتح: جلسة استغفار، أو دفعة من قراءة للبقرة. */
+internal val DayEntry.detailed: Boolean get() = act != null && seconds > 0 && (!reading || kind == ActKind.BAQARA && act.runId != 0L)
+
+internal fun DayEntry.opens(open: (Long) -> Unit): (() -> Unit)? = act?.takeIf { detailed }?.let { a -> { open(a.startAt) } }
+
+/** سطر واحد من اليوم: علامته، وما كان، ومتى، وكم أخذ، وكيف قيس. ولمسه يفتح تفاصيله إن كانت. */
 @Composable
-internal fun EntryRow(e: DayEntry, onDelete: (() -> Unit)? = null) {
+internal fun EntryRow(e: DayEntry, onOpen: (() -> Unit)? = null, onDelete: (() -> Unit)? = null) {
     val c = Wird.colors
-    ListRow(minHeight = 62.dp) {
+    ListRow(minHeight = 62.dp, onClick = onOpen) {
         EntryMark(e.reading, e.trust)
         Column(Modifier.weight(1f)) {
             Text(title(e), style = WirdType.body, color = c.ink)

@@ -128,7 +128,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
     var paused by rememberSaveable { mutableStateOf(false) }
     var lastTap by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // الوقت من فواصل النقرات نفسها، فالسكوت لا يُحسب ذكرًا
-    val meter = remember(slot) { TapMeter() }
+    var meter by remember(slot) { mutableStateOf(TapMeter.of(Sittings.rate(state.acts)?.perMinute)) }
     var startAt by remember(slot) { mutableLongStateOf(0L) }
     var reported by remember(slot) { mutableIntStateOf(0) }
     var pending by remember { mutableIntStateOf(0) }
@@ -142,7 +142,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
-    val day = remember(slot) { state.todayKey }
+    var day by remember(slot) { mutableStateOf(state.todayKey) }
     /** الجلسة في الدفتر، وما زاد من وقتها إلى وقت اليوم. تُكتب كل مئة وعند الخروج، بالصف نفسه. */
     fun act() = ActEntity(
         day = day, kind = ActKind.ISTIGHFAR.key, startAt = startAt,
@@ -184,6 +184,14 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
             return
         }
         lastTap = System.currentTimeMillis()
+        // دخل الفجر والمسبحة مفتوحة: ما مضى جلسة أمس، وما بعده جلسة اليوم، كما تُحسب الأعداد
+        if (day != state.todayKey) {
+            keep()
+            meter = TapMeter.of(Sittings.rate(state.acts)?.perMinute)
+            startAt = 0L
+            reported = 0
+            day = state.todayKey
+        }
         vm.isgTap(slot, 1)
         if (startAt == 0L) startAt = System.currentTimeMillis()
         meter.tap(SystemClock.elapsedRealtime())

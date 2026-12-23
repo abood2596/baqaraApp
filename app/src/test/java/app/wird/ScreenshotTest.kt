@@ -59,6 +59,12 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
             else if (name.startsWith("book")) bookSample(isgSample(st, name), heavy = name == "book-heavy") else st
         }
         app.wird.ui.screens.sittingStart = if (name == "book-sitting") state.acts.last { it.kind == "isg" && it.trust == "measured" } else null
+        app.wird.ui.screens.dayOpenStart = when (name) {
+            "book-open-read" -> state.acts.last { it.kind == "baqara" && it.closed }.startAt
+            "book-open-isg" -> state.acts.last { it.kind == "isg" && it.trust == "measured" && it.day != state.todayKey }.startAt
+            "book-open-paced" -> state.acts.last { it.kind == "isg" && it.trust == "paced" && it.day != state.todayKey }.startAt
+            else -> null
+        }
         // جمل اليوم تبدأ من جديد في كل لقطة
         rule.activity.getSharedPreferences("wird_ui", android.content.Context.MODE_PRIVATE).edit().remove("insights_said").commit()
         if (name.startsWith("book")) app.wird.ui.screens.MushafPrefs.saveBaqara(rule.activity, 37)
@@ -135,7 +141,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                     startPaper = name == "paper" || name == "paper-run",
                     startDay = when (name) {
                         "book-day" -> state.today
-                        "book-yesterday" -> state.today.minusDays(1)
+                        "book-yesterday", "book-open-read", "book-open-isg", "book-open-paced" -> state.today.minusDays(1)
                         "book-old" -> state.today.minusDays(12)
                         else -> null
                     },
@@ -164,7 +170,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
+            listOf("today", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
@@ -178,7 +184,7 @@ class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> =
-            listOf("today", "book-today", "book-athar", "book-day", "book-yesterday", "book-old", "book-dhikr", "book-log", "book-speed", "book-pace", "book-sitting", "today-reading", "reading-done", "times", "khatma", "dhikr", "isg-reports", "isg-log", "pace-setup", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
+            listOf("today", "book-today", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-open-paced", "book-old", "book-dhikr", "book-log", "book-speed", "book-pace", "book-sitting", "today-reading", "reading-done", "times", "khatma", "dhikr", "isg-reports", "isg-log", "pace-setup", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
     }
 }
 

@@ -113,8 +113,25 @@ internal fun BaqaraDone(reading: Reading?, before: List<Reading>, onSave: (Boole
     }
 }
 
+/** قراءة محفوظة للبقرة، حين تلمسها في صفحة يومها. */
 @Composable
-private fun ReadingBody(r: Reading, before: List<Reading>, kept: Boolean?, onKeep: (Boolean) -> Unit) {
+internal fun ReadingPage(r: Reading, before: List<Reading>, onClose: () -> Unit) {
+    val c = Wird.colors
+    BackHandler(onBack = onClose)
+    Column(Modifier.fillMaxSize().background(c.paper).windowInsetsPadding(WindowInsets.statusBars)) {
+        PageBar(if (r.closed) "قراءة البقرة" else "بقرة لم تتمّ بعد", onClose) {
+            Text(Fmt.parseKey(r.day)?.let(Fmt::date) ?: "", style = WirdType.small, color = c.muted)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            Spacer(Modifier.height(18.dp))
+            ReadingBody(r, before, kept = null, past = true) {}
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun ReadingBody(r: Reading, before: List<Reading>, kept: Boolean?, past: Boolean = false, onKeep: (Boolean) -> Unit) {
     val c = Wird.colors
     val stop = r.stops.values.sum()
     val seconds = r.seconds + if (kept == true) stop else 0
@@ -130,7 +147,7 @@ private fun ReadingBody(r: Reading, before: List<Reading>, kept: Boolean?, onKee
     }
     Spacer(Modifier.height(10.dp))
     Text(
-        if (whole) Readings.compare(r, before) else "قِيست ${Fmt.pages(r.covered)} من ${Mushaf.BAQARA}، فلا نقارنها بقراءة كاملة.",
+        if (whole) (if (past) before.lastOrNull()?.let { "والقراءة التي قبلها ${Istighfar.durationMinutes(it.minutes)}." } ?: "أول قراءة قيس وقتها." else Readings.compare(r, before)) else "قِيست ${Fmt.pages(r.covered)} من ${Mushaf.BAQARA}، فلا نقارنها بقراءة كاملة.",
         style = WirdType.title,
         color = c.ink,
         modifier = Modifier.padding(horizontal = Gutter),
@@ -146,7 +163,7 @@ private fun ReadingBody(r: Reading, before: List<Reading>, kept: Boolean?, onKee
         val last = before.takeLast(6)
         TimeBars(
             values = last.map { it.minutes } + minutes,
-            labels = last.map { dayLabel(it.day) } + "الآن",
+            labels = last.map { dayLabel(it.day) } + if (past) dayLabel(r.day) else "الآن",
             usual = Readings.usual(before.map { it.seconds }),
         )
     }
@@ -160,14 +177,14 @@ private fun ReadingBody(r: Reading, before: List<Reading>, kept: Boolean?, onKee
         val m = (stop / 60.0).roundToInt()
         val first = r.stops.keys.first()
         Text(
-            "بقيتَ ${Istighfar.durationMinutes(m)} " + (if (r.stops.size == 1) "عند الصفحة ${first - Mushaf.BAQARA_FIRST + 1} من السورة" else "في ${Fmt.pages(r.stops.size)}") + " بلا تقليب. ماذا كانت؟",
+            "بقيتَ ${Istighfar.durationMinutes(m)} " + (if (r.stops.size == 1) "عند الصفحة ${first - Mushaf.BAQARA_FIRST + 1} من السورة" else "في ${Fmt.pages(r.stops.size)}") + " بلا تقليب. " + if (past) "بقيت خارج الوقت." else "ماذا كانت؟",
             style = WirdType.body, color = c.ink, modifier = Modifier.padding(horizontal = Gutter, vertical = 10.dp),
         )
-        Row(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!past) Row(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Choice("تدبّر، احسبها", kept == true, Modifier.weight(1f)) { onKeep(true) }
             Choice("استراحة", kept == false, Modifier.weight(1f)) { onKeep(false) }
         }
-        Note("إن لم تختر، تبقى خارج الوقت.")
+        if (!past) Note("إن لم تختر، تبقى خارج الوقت.")
     }
 }
 

@@ -53,10 +53,17 @@ class PaceService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // أعاد النظام الخدمة بعد أن أغلق التطبيق وسط الجلسة: نخبر صاحبها بدل أن تسكت بلا سبب
+        if (intent == null) {
+            PaceStore.restore(this)
+            PaceStore.session.value.takeIf { it.phase == PacePhase.DONE && it.stop == PaceStop.KILLED }?.let(::tell)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val s = PaceStore.session.value
         // النظام يشترط الإشعار فور بدء الخدمة، قبل أي عمل آخر
         ServiceCompat.startForeground(this, NOTE, note(s), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        when (intent?.action) {
+        when (intent.action) {
             ACTION_PLAY -> if (s.active && player == null) play(cue = true) else if (!s.active) close()
             ACTION_PAUSE -> if (s.phase == PacePhase.RUNNING) pause(PaceStop.USER) else if (!s.active) close()
             ACTION_FINISH -> finish(PaceStop.USER)
@@ -64,7 +71,7 @@ class PaceService : Service() {
             ACTION_TUNE -> tune()
             else -> close()
         }
-        return START_NOT_STICKY
+        return if (player != null) START_STICKY else START_NOT_STICKY
     }
 
     private fun play(cue: Boolean) {
