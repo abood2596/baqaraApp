@@ -65,7 +65,9 @@ jobs:
           timeout 300 adb wait-for-device
           for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
           sleep 15
-          python3 .github/review/device.py old.apk new.apk
+          R=0; python3 .github/review/device.py old.apk new.apk || R=1
+          adb get-state > /dev/null 2>&1 && python3 .github/review/mushaf_old.py
+          exit $R
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: review-device, path: out, retention-days: 3 }

@@ -135,13 +135,15 @@ c = pull("beads"); bead = [x for x in rows(c, "act") if "measured" in x and "isg
 check("جلسة النقر في الدفتر", len(bead) == 1 and bead[0][8] >= 100, bead)
 
 # ٧. اليوم، وصفحته، والحذف
-launch(); shot("11-today"); tap("شمسة اليوم"); shot("12-day")
+sh(f"am force-stop {PKG}"); launch(); shot("11-today"); tap("شمسة اليوم"); shot("12-day")
 if bead:
     t1 = total(pull("x"), key(0))
     tap(f"حذف {bead[0][8]:,} استغفار"); shot("13-ask"); tap("احذفها", 3); shot("14-deleted")
     t2 = total(pull("y"), key(0))
     check("الحذف ينقص يومها", t1 - t2 == bead[0][8], (t1, t2, bead[0][8]))
 # ٦. البقرة من المصحف
+sh("input keyevent 4")
+sh("wm size 540x1170; wm density 210"); time.sleep(5); W, H = 540, 1170
 launch("baqara"); crash("فتح المصحف"); time.sleep(16); shot("9-mushaf")
 for _ in range(2):
     sh(f"input swipe {int(W*0.2)} {H//2} {int(W*0.85)} {H//2} 250"); time.sleep(16)
