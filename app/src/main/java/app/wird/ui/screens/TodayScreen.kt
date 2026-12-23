@@ -324,7 +324,7 @@ private fun DayDial(state: WirdState, day: Day, onOpen: () -> Unit) {
                 )
                 Text(
                     state.next.toString(),
-                    style = WirdType.stat.copy(fontSize = 50.sp, lineHeight = 54.sp, fontWeight = FontWeight.Black).fixedScale(),
+                    style = WirdType.stat.copy(fontSize = 46.sp, lineHeight = 50.sp, fontWeight = FontWeight.Black).fixedScale(),
                     color = INK,
                 )
                 Text(surah, style = WirdType.label.copy(fontFamily = Amiri, fontSize = 17.sp).fixedScale(), color = Color(0xFF8A5E06))

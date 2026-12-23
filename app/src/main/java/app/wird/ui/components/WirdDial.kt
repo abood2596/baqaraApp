@@ -96,5 +96,5 @@ private fun DrawScope.drawDial(d: DialData, pal: ShamsaPalette) {
         arc(if (now) pal.vermilion else DIAL_GOLD, 119f, from, sweep * f.coerceIn(0f, 1f), 6f)
     }
     // ٤. الشمسة نفسها، وصحن الورق في قلبها
-    scale(1.1f, 1.1f, pivot = Offset.Zero) { drawShamsa(pal, ornate = true, plate = true, plateRadius = 62f) }
+    scale(1.1f, 1.1f, pivot = Offset.Zero) { drawShamsa(pal, ornate = true, plate = true, plateRadius = 66f) }
 }
