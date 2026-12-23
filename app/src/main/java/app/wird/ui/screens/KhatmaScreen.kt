@@ -89,6 +89,11 @@ fun KhatmaScreen(
             }
         }
 
+        if (!state.finished) {
+            Spacer(Modifier.height(14.dp))
+            CallToAction("اقرأ من المصحف", "مصحف المدينة · من الصفحة ${state.next}") { onOpenMushaf(state.next) }
+        }
+
         Text(
             "كل مربع صفحة، وكل سطر عشرون صفحة، أي جزء تقريبًا.",
             style = WirdType.label,
@@ -142,8 +147,6 @@ fun KhatmaScreen(
             )
             LineButton("ابدأ ختمة جديدة", Modifier.padding(horizontal = Gutter).fillMaxWidth(), minHeight = 54.dp, onClick = onNewKhatma)
         } else {
-            CallToAction("اقرأ من المصحف", "مصحف المدينة · من الصفحة ${state.next}") { onOpenMushaf(state.next) }
-            Spacer(Modifier.height(10.dp))
             LineButton("سجّل جلسة قرأتها من مصحفك", Modifier.padding(horizontal = Gutter).fillMaxWidth(), minHeight = 54.dp, onClick = onOpenSession)
         }
 

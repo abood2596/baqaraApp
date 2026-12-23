@@ -1,5 +1,12 @@
 package app.wird.ui
 
+import app.wird.ui.theme.LocalWirdColors
+import app.wird.ui.theme.DarkColors
+import app.wird.ui.components.StatusBarIcons
+import app.wird.ui.screens.SKY_NIGHT
+import app.wird.ui.screens.SKY_DAY
+import app.wird.ui.screens.ShelterScreen
+import app.wird.domain.DayPart
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -96,7 +103,6 @@ import app.wird.ui.screens.IsgOverlay
 import app.wird.ui.screens.DayPage
 import app.wird.ui.screens.IsgRoute
 import app.wird.ui.screens.isgNextSlot
-import app.wird.ui.screens.ShieldScreen
 import app.wird.ui.screens.TodayScreen
 import app.wird.ui.screens.TraceScreen
 import app.wird.ui.screens.MushafReader
@@ -123,7 +129,7 @@ enum class Tab(val title: String) {
 
 internal val TopBarHeight = 56.dp
 internal val DockHeight = 70.dp
-internal val ShieldBump = 24.dp // ارتفاع الميدالية فوق الشريط
+internal val ShieldBump = 24.dp // ارتفاع ميدالية المصحف فوق الشريط
 internal val ShieldMedal = 64.dp
 internal val DockPad = 6.dp
 internal const val ShieldWeight = 1.3f
@@ -222,7 +228,10 @@ fun WirdContent(
     BackHandler(enabled = sheet || shield || tab != Tab.TODAY) {
         when {
             sheet -> sheet = false
-            shield -> shield = false
+            shield -> {
+                vm.isgFlush()
+                shield = false
+            }
             else -> tab = Tab.TODAY
         }
     }
@@ -232,6 +241,8 @@ fun WirdContent(
     val insets = ScreenInsets(top = statusTop + TopBarHeight, bottom = navBottom + BottomBarHeight + 48.dp)
     val activeWindow = ReadWindow.at(selectedWindow ?: state.window.ordinal)
 
+    // سماء «اليوم» ليلية من المغرب إلى الشروق، ولو كان المظهر فاتحًا
+    val night = state.part in NIGHT_SKY
     CompositionLocalProvider(LocalHaze provides if (glass) haze else null) {
         Box(
             Modifier
@@ -261,18 +272,16 @@ fun WirdContent(
                     label = "tabs",
                 ) { t ->
                     when (t) {
-                        Tab.TODAY -> TodayScreen(
+                        Tab.TODAY -> DaySky(night) { TodayScreen(
                             state = state,
                             insets = insets,
-                            selectedWindow = activeWindow,
-                            onSelectWindow = { selectedWindow = it.ordinal },
                             onOpenSession = { sheet = true },
                             onToggle = vm::toggleHabit,
                             onUndo = vm::undoLast,
                             onSetup = { tab = Tab.SETTINGS },
                             onPastDays = { traceSeg = 2; tab = Tab.TRACE },
-                            onOpenLedger = { traceSeg = 0; tab = Tab.TRACE },
-                            onQuickBaqara = { vm.saveSession(activeWindow, true, state.last) },
+                            onStation = { isg = IsgRoute.counter(it) },
+                            onShelter = { shield = true },
                             onOpenMushaf = { mushafBaqara = false; mushaf = it },
                             onOpenBaqara = { mushafBaqara = true; mushaf = MushafPrefs.baqara(ctxRoot) },
                             onOpenPaper = { paper = true },
@@ -290,7 +299,7 @@ fun WirdContent(
                                 openSession = { sheet = true },
                                 hasHabit = { state.day.has(it) },
                             ),
-                        )
+                        ) }
                         Tab.KHATMA -> KhatmaScreen(
                             state,
                             insets,
@@ -312,21 +321,23 @@ fun WirdContent(
                 }
             }
 
-            TopBar(
+            DaySky(night && tab == Tab.TODAY) { TopBar(
                 title = "وِرد",
                 subtitle = Fmt.date(state.today) + " · " + state.part.title,
                 hijri = state.hijri,
                 settingsOn = tab == Tab.SETTINGS,
                 onSettings = { tab = if (tab == Tab.SETTINGS) Tab.TODAY else Tab.SETTINGS },
                 modifier = Modifier.align(Alignment.TopCenter),
-            )
+                sky = if (tab != Tab.TODAY) Color.Unspecified else if (Wird.colors.isDark) SKY_NIGHT else SKY_DAY,
+            ) }
 
-            BottomBar(
+            DaySky(night && tab == Tab.TODAY) { BottomBar(
                 current = tab,
                 onSelect = { tab = it },
-                onShield = { shield = true },
+                // المصحف من حيث وقفت
+                onMushaf = { mushafBaqara = false; mushaf = state.next },
                 modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            ) }
 
             // لوحة الجلسة تنزلق من الأسفل فوق ستار مضبب
             SessionSheet(
@@ -346,8 +357,16 @@ fun WirdContent(
                 enter = if (reduced) EnterTransition.None else fadeIn(motion(false, 260)) + scaleIn(motion(false, 420), initialScale = 1.04f),
                 exit = if (reduced) ExitTransition.None else fadeOut(motion(false, 220)) + scaleOut(motion(false, 260), targetScale = 1.02f),
             ) {
-                ShieldScreen(
-                    onClose = { shield = false },
+                ShelterScreen(
+                    form = state.isgSettings.form,
+                    onTap = { vm.isgTap(state.part.slot, 1) },
+                    onKursi = {
+                        vm.isgFlush()
+                        shield = false
+                        mushafBaqara = false
+                        mushaf = AYAT_KURSI_PAGE
+                    },
+                    onClose = { vm.isgFlush(); shield = false },
                     onLighten = {
                         vm.setDhikr(Ahd.MIN_FLAG, 1)
                         vm.toast("خفّفنا عهد اليوم إلى الحد الأدنى")
@@ -379,6 +398,10 @@ fun WirdContent(
             // الترحيب: يُقرَّر مرة واحدة حين تجهز البيانات، ويبقى حتى ينتهي
             val ctx = androidx.compose.ui.platform.LocalContext.current
             var onboarding by remember { mutableStateOf<Boolean?>(null) }
+            // سماء ليلية في مظهر فاتح: أيقونات شريط الحالة فاتحة ما دامت هي الظاهرة
+            if (!c.isDark && night && tab == Tab.TODAY && isg == null && mushaf == null && !paper && !shield && dayPage == null && onboarding != true) {
+                StatusBarIcons(dark = false)
+            }
             LaunchedEffect(state.ready) {
                 if (state.ready && onboarding == null) onboarding = shouldOnboard(state, OnboardPrefs.done(ctx))
             }
@@ -392,6 +415,16 @@ fun WirdContent(
             )
         }
     }
+}
+
+private val NIGHT_SKY = setOf(DayPart.MAGHRIB, DayPart.ISHA, DayPart.NIGHT, DayPart.LATE_NIGHT, DayPart.FAJR)
+
+private const val AYAT_KURSI_PAGE = 42
+
+/** يلبس المحتوى ألوان الليل حين تكون سماء اليوم ليلية. */
+@Composable
+private fun DaySky(night: Boolean, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalWirdColors provides if (night) DarkColors else Wird.colors, content = content)
 }
 
 /** حشوة المحتوى الموحّدة لكل شاشة. */

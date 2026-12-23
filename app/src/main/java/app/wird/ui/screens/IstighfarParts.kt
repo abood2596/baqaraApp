@@ -1,5 +1,9 @@
 package app.wird.ui.screens
 
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import android.view.SoundEffectConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -294,13 +298,20 @@ internal fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) 
 @Composable
 internal fun NumberDialog(title: String, initial: Int, max: Int, note: String, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
     val c = Wird.colors
-    var text by remember { mutableStateOf(initial.toString()) }
+    // الرقم يفتح محدّدًا كله، فتكتب فوقه مباشرة (كان المؤشر قبل الصفر فيصير 175 → 1750)
+    var field by remember { mutableStateOf(TextFieldValue(initial.toString(), TextRange(0, initial.toString().length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val text = field.text
     val value = text.westernDigits().filter { it.isDigit() }.take(9).toIntOrNull()
     val valid = value != null && value in 0..max
     EditorialDialog(title, onDismiss, { if (valid) onSave(value!!) }) {
         BasicTextField(
-            value = text,
-            onValueChange = { v -> text = v.westernDigits().filter { it.isDigit() }.take(9) },
+            value = field,
+            onValueChange = { v ->
+                val clean = v.text.westernDigits().filter { it.isDigit() }.take(9)
+                field = if (clean == v.text) v else TextFieldValue(clean, TextRange(clean.length))
+            },
             singleLine = true,
             textStyle = WirdType.stat.copy(color = if (valid) c.ink else c.accent, textAlign = TextAlign.Center),
             cursorBrush = SolidColor(c.accent),
@@ -309,6 +320,7 @@ internal fun NumberDialog(title: String, initial: Int, max: Int, note: String, o
                 .fillMaxWidth()
                 .border(1.dp, c.line)
                 .padding(vertical = 14.dp)
+                .focusRequester(focus)
                 .semantics { contentDescription = title },
         )
         Spacer(Modifier.height(10.dp))

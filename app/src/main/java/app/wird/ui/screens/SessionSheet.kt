@@ -127,12 +127,8 @@ private fun SheetBody(
     val ink = c.nightInk
     val last = state.last
     var window by rememberSaveable { mutableStateOf(initialWindow) }
-    // البقرة مختارة تلقائيًا فقط إن لم تُقرأ اليوم بعد، وفي الوقت الذي اعتاد قراءتها فيه،
-    // حتى لا تُحسب مع جلسة للختمة وحدها سهوًا
-    val lastBaqaraSlot = state.sessions.lastOrNull { it.baqara }?.slot
-    var withBaqara by rememberSaveable {
-        mutableStateOf(state.day.baqara == 0 && (lastBaqaraSlot == null || lastBaqaraSlot == initialWindow.ordinal))
-    }
+    // البقرة لا تُحسب إلا إذا علّمتها بيدك
+    var withBaqara by rememberSaveable { mutableStateOf(false) }
     // يمنع حفظ الجلسة مرتين إن ضُغط الزر ثانية أثناء انغلاق اللوحة
     var saving by remember { mutableStateOf(false) }
     // المقدار المقترح = حجم آخر جلسة ختمة، أو 7 صفحات في البداية

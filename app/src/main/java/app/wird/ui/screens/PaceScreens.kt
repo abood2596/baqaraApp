@@ -75,6 +75,7 @@ import app.wird.pace.PaceService
 import app.wird.pace.PaceStore
 import app.wird.ui.WirdActions
 import app.wird.ui.WirdState
+import app.wird.ui.components.StatusBarIcons
 import app.wird.ui.components.ConfirmDialog
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
@@ -402,6 +403,7 @@ private fun StepRow(label: String, value: String, onLess: () -> Unit, onMore: ()
 /** الإطار الداكن للجلسة، كصفحة المسبحة نفسها. */
 @Composable
 internal fun DarkPage(title: String, trailing: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    StatusBarIcons(dark = false)
     Box(Modifier.fillMaxSize().background(INK_FIELD)) {
         Canvas(Modifier.fillMaxSize()) {
             interlace(Color(0xFFC9A24E).copy(alpha = 0.07f), 40.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)

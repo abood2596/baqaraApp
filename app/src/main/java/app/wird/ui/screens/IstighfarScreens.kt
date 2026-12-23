@@ -254,37 +254,6 @@ fun IstighfarHome(state: WirdState, vm: WirdActions, onOpen: (String) -> Unit) {
     Note(Istighfar.PRINCIPLE)
 }
 
-/** بطاقة الاستغفار في شاشة اليوم: الشمسة بتقدّم الورد، ولمسة تفتح المسبحة. */
-@Composable
-fun IstighfarTodayCard(state: WirdState, onOpen: () -> Unit) {
-    val c = Wird.colors
-    val s = state.isgSettings
-    val t = state.isgToday
-    val pct = if (s.goal > 0) t.count.toFloat() / s.goal else 0f
-    Row(
-        Modifier
-            .padding(horizontal = Gutter)
-            .fillMaxWidth()
-            .background(if (c.isDark) c.night else INK_FIELD)
-            .press(haptic = true, label = "الاستغفار: ${t.count} من ${s.goal}. افتح المسبحة", onClick = onOpen)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Shamsa(size = 64.dp, progress = pct)
-        Column(Modifier.weight(1f)) {
-            Text("ورد الاستغفار", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = VELLUM)
-            Text(
-                isgNowLine(state),
-                style = WirdType.small,
-                color = Color(0xFFCFC6AE),
-            )
-        }
-        Text("←", style = WirdType.value, color = Color(0xFFFF7A3D))
-    }
-}
-
-/** سطر الجلسة الحالية في بطاقة اليوم: أين أنت الآن من وردك. */
 fun isgNowLine(state: WirdState): String {
     val s = state.isgSettings
     val t = state.isgToday

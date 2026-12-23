@@ -83,6 +83,7 @@ import app.wird.domain.Trust
 import app.wird.domain.SpeedTest
 import app.wird.ui.WirdActions
 import app.wird.ui.WirdState
+import app.wird.ui.components.StatusBarIcons
 import app.wird.ui.components.CheckSquare
 import app.wird.ui.components.EditorialDialog
 import app.wird.ui.components.FoldBody
@@ -237,6 +238,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
 
     val title = slot?.let { Istighfar.SLOTS.getOrNull(it) } ?: "العدّاد الحر"
     val doneDay = today.count >= s.goal
+    StatusBarIcons(dark = false)
     Box(
         Modifier
             .fillMaxSize()
