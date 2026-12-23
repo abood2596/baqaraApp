@@ -1,0 +1,300 @@
+12-23 23:47:51.300   961   980 E SystemServiceRegistry: 	at android.os.Looper.loop(Looper.java:294)
+12-23 23:47:51.300   961   980 E SystemServiceRegistry: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: Cannot create worker: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: java.lang.NoSuchMethodException: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker.<init> [class android.content.Context, class androidx.work.WorkerParameters, interface com.google.common.util.concurrent.ListeningExecutorService]
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at java.lang.Class.getConstructor0(Class.java:3325)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at java.lang.Class.getDeclaredConstructor(Class.java:3063)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at com.android.devicelockcontroller.policy.TaskWorkerFactory.createWorker(TaskWorkerFactory.java:53)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at androidx.work.DelegatingWorkerFactory.createWorker(DelegatingWorkerFactory.java:71)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at androidx.work.WorkerFactory.createWorkerWithDefaultFallback(WorkerFactory.java:82)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at androidx.work.impl.WorkerWrapper.runWorker(WorkerWrapper.java:240)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at androidx.work.impl.WorkerWrapper.run(WorkerWrapper.java:142)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at androidx.work.impl.utils.SerialExecutorImpl$Task.run(SerialExecutorImpl.java:96)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-23 23:47:51.499  1610  1897 E TaskWorkerFactory: 	at java.lang.Thread.run(Thread.java:1012)
+12-23 23:47:51.503   507  2181 E GnssPsdsDownloader: No Long-Term PSDS servers were specified in the GnssConfiguration
+12-23 23:47:51.585  2073  2186 E DrmHalHidl: Failed to find passthrough drm factories
+12-23 23:47:51.653  2196  2196 E clearkey-DrmFactory: Clearkey Drm HAL: failed to create drm plugin, invalid crypto scheme
+12-23 23:47:51.653  2073  2186 E DrmHalAidl: uuid=[edef8ba979d64ace a3c827dcd51d21ed] Failed to make drm plugin: 6
+12-23 23:47:51.653  2073  2186 E DrmHalHidl: uuid=[edef8ba979d64ace a3c827dcd51d21ed] No supported hal instance found
+12-23 23:47:51.905  2073  2184 E RkpdServerInterface: Server connection failed for url: https://remoteprovisioning.googleapis.com/v1:signCertificates?challenge=AAABoqTf-2IBILStY8oMwASZME29hYA_aSlev-s=&request_id=6da3c02e-a928-456f-8aec-06cfd6e54357, response code: 400
+12-23 23:47:51.905  2073  2184 E RkpdServerInterface: Repeated failure count: 1
+12-23 23:47:51.905  2073  2184 E RkpdServerInterface: {
+12-23 23:47:51.905  2073  2184 E RkpdServerInterface:   "error": {
+12-23 23:47:51.905  2073  2184 E RkpdServerInterface:     "code": 400,
+12-23 23:47:51.905  2073  2184 E RkpdServerInterface:     "message": "Invalid request payload: vendor_patch_level`0` should be in the format YYYYMMDD or YYYYMM if present.\nRequestId: 6da3c02e-a928-456f-8aec-06cfd6e54357",
+12-23 23:47:51.905  2073  2184 E RkpdServerInterface:     "status": "INVALID_ARGUMENT"
+12-23 23:47:51.905  2073  2184 E RkpdServerInterface:   }
+12-23 23:47:51.905  2073  2184 E RkpdServerInterface: }
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: Error provisioning keys for com.android.rkpdapp.interfaces.SystemInterface{android.hardware.security.keymint.IRemotelyProvisionedComponent/default}
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: com.android.rkpdapp.RkpdException: HTTP error status encountered: 400
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.interfaces.ServerInterface.requestData(ServerInterface.java:341)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.interfaces.ServerInterface.connectAndGetData(ServerInterface.java:287)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.interfaces.ServerInterface.requestSignedCertificates(ServerInterface.java:121)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.provisioner.Provisioner.batchProvision(Provisioner.java:157)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.provisioner.Provisioner.fetchCertificates(Provisioner.java:136)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.provisioner.Provisioner.provisionKeys(Provisioner.java:89)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.provisioner.PeriodicProvisioner.doWork(PeriodicProvisioner.java:110)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at androidx.work.Worker$1.run(Worker.java:82)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-23 23:47:51.905  2073  2184 E RkpdPeriodicProvisioner: 	at java.lang.Thread.run(Thread.java:1012)
+12-23 23:47:51.965   507   727 E WifiStaIfaceAidlImpl: installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+12-23 23:47:51.969   325   357 E netd    : Error adding route ::/0 -> fe80::2 wlan0 to table 1016: File exists
+12-23 23:47:51.971   507   727 E WifiStaIfaceAidlImpl: setDtimMultiplier failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+12-23 23:47:52.795   452   466 E idmap2d : no resources were overlaid
+12-23 23:47:52.976   507   537 E system_server: No package ID 7f found for resource ID 0x7f08025b.
+12-23 23:47:52.976   507   537 E system_server: No package ID 7f found for resource ID 0x7f1315be.
+12-23 23:47:52.976   507   537 E system_server: No package ID 7f found for resource ID 0x7f08025a.
+12-23 23:47:52.976   507   537 E system_server: No package ID 7f found for resource ID 0x7f13067c.
+12-23 23:47:52.976   507   537 E system_server: No package ID 7f found for resource ID 0x7f080259.
+12-23 23:47:52.976   507   537 E system_server: No package ID 7f found for resource ID 0x7f130e50.
+12-23 23:47:53.645     0     0 E apexd   : Didn't generate uevent for [com.android.apex.cts.shim] removal
+12-23 23:47:53.655     0     0 E apexd   : Didn't generate uevent for [com.android.btservices] removal
+12-23 23:47:53.663     0     0 E apexd   : Didn't generate uevent for [com.android.devicelock] removal
+12-23 23:47:53.667     0     0 E apexd   : Didn't generate uevent for [com.android.healthfitness] removal
+12-23 23:47:53.673     0     0 E apexd   : Didn't generate uevent for [com.android.i18n] removal
+12-23 23:47:53.677     0     0 E apexd   : Didn't generate uevent for [com.android.os.statsd] removal
+12-23 23:47:53.684     0     0 E apexd   : Didn't generate uevent for [com.android.rkpd] removal
+12-23 23:47:53.689     0     0 E apexd   : Didn't generate uevent for [com.android.runtime] removal
+12-23 23:47:53.694     0     0 E apexd   : Didn't generate uevent for [com.android.sdkext] removal
+12-23 23:47:53.701     0     0 E apexd   : Didn't generate uevent for [com.android.tzdata] removal
+12-23 23:47:53.706     0     0 E apexd   : Didn't generate uevent for [com.android.virt] removal
+12-23 23:47:53.711     0     0 E apexd   : Didn't generate uevent for [com.android.vndk.v34] removal
+12-23 23:47:54.132  1422  1575 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android to set project id.: Operation not permitted
+12-23 23:47:54.133  1422  1575 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android/media to set project id.: Operation not permitted
+12-23 23:48:05.800   507  1370 E AdbDebuggingManager: Caught an exception opening the socket: java.io.IOException: Connection refused
+12-23 23:48:10.146   808  2294 E BackupHelper: Could not parse delayed permissions
+12-23 23:48:10.146   808  2294 E BackupHelper: java.io.FileNotFoundException: /data/user_de/0/com.android.permissioncontroller/files/delayed_restore_permissions.xml: open failed: ENOENT (No such file or directory)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at java.io.FileInputStream.<init>(FileInputStream.java:160)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at android.app.ContextImpl.openFileInput(ContextImpl.java:745)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at com.android.permissioncontroller.permission.service.BackupHelper.restoreDelayedState(BackupHelper.java:409)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl.onRestoreDelayedRuntimePermissionsBackup(PermissionControllerServiceImpl.java:426)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl.lambda$onApplyStagedRuntimePermissionBackup$4(PermissionControllerServiceImpl.java:420)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl.$r8$lambda$tLRxnveBSElsWBMXSZfvxMhS6zQ(PermissionControllerServiceImpl.java:0)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl$$ExternalSyntheticLambda10.run(R8$$SyntheticClass:0)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at android.os.AsyncTask$SerialExecutor$1.run(AsyncTask.java:305)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at java.lang.Thread.run(Thread.java:1012)
+12-23 23:48:10.146   808  2294 E BackupHelper: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at libcore.io.Linux.open(Native Method)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at android.app.ActivityThread$AndroidOs.open(ActivityThread.java:8063)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-23 23:48:10.146   808  2294 E BackupHelper: 	... 11 more
+12-23 23:48:10.185   507   740 E AppOps  : attributionTag VCN not declared in manifest of android
+12-23 23:48:10.322   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:12.091  2307  2332 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:13.021   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:13.511   507  1795 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-23 23:48:18.655  1046  1523 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:19.242   389   389 E BpTransactionCompletedListener: Failed to transact (-32)
+12-23 23:48:20.046   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:21.521  2395  2420 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:23.212   507  1795 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-23 23:48:29.092   507   727 E WifiHealthMonitor:  Hit PackageManager exception
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: android.content.pm.PackageManager$NameNotFoundException: No module info for package: com.android.wifi
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at android.app.ApplicationPackageManager.getModuleInfo(ApplicationPackageManager.java:1190)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.getWifiStackVersion(WifiHealthMonitor.java:367)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.extractCurrentSoftwareBuildInfo(WifiHealthMonitor.java:588)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.postBootSwBuildCheck(WifiHealthMonitor.java:523)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.postBootDetectionHandler(WifiHealthMonitor.java:514)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.-$$Nest$mpostBootDetectionHandler(WifiHealthMonitor.java:0)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor$2.onAlarm(WifiHealthMonitor.java:190)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at android.app.AlarmManager$ListenerWrapper.run(AlarmManager.java:375)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at com.android.server.wifi.RunnerHandler.dispatchMessage(RunnerHandler.java:122)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at android.os.Looper.loop(Looper.java:294)
+12-23 23:48:29.092   507   727 E WifiHealthMonitor: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-23 23:48:29.406  1046  1523 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:29.719   507   538 E libprocessgroup: No such cgroup attribute: /sys/fs/cgroup/uid_4294877437/cgroup.freeze
+12-23 23:48:29.719   507   538 E libprocessgroup: No such cgroup attribute: /sys/fs/cgroup/uid_4294877437/cgroup.freeze
+12-23 23:48:29.975   389   389 E BpTransactionCompletedListener: Failed to transact (-32)
+12-23 23:48:30.043   507   740 E AppOps  : attributionTag VCN not declared in manifest of android
+12-23 23:48:30.043   507   740 E AppOps  : attributionTag VCN not declared in manifest of android
+12-23 23:48:30.043   507   740 E AppOps  : attributionTag VCN not declared in manifest of android
+12-23 23:48:30.508   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:32.332  2487  2511 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:33.959   507  1795 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-23 23:48:46.121   507   878 E IPCThreadState: Binder transaction failure: 125911/29189/-3
+12-23 23:48:46.149  1046  1523 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:46.236   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:47.058   389   389 E BpTransactionCompletedListener: Failed to transact (-32)
+12-23 23:48:48.269  2596  2619 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:48.740   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:48:50.236   507  1795 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-23 23:49:11.555  1046  1523 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:49:11.745   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:49:12.158   389   389 E BpTransactionCompletedListener: Failed to transact (-32)
+12-23 23:49:13.472  2782  2804 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:49:15.737   507  1795 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-23 23:49:52.878   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:49:52.884  1046  1523 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:49:53.708   389   389 E BpTransactionCompletedListener: Failed to transact (-32)
+12-23 23:49:55.088  3029  3053 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:49:55.573   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:49:56.849   507  1795 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-23 23:50:23.820  3029  3053 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:50:24.535  1371  1417 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 23:50:31.763  1046  1523 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:00.000   507   595 E LazyAlarmStore: Removed TIME_TICK alarm
+12-23 20:40:00.382   389   389 E BpTransactionCompletedListener: Failed to transact (-32)
+12-23 20:40:02.137   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:03.936  3315  3338 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:04.445   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:04.452   507  1795 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: No service published for: ethernet
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$139.createService(SystemServiceRegistry.java:1872)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1582)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2550)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2524)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:546)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Tethering.java:0)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1184)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0(LoadedApk.java:1802)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.$r8$lambda$gDuJqgxY6Zb-ifyeubKeivTLAwk(Unknown Source:0)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.os.Looper.loop(Looper.java:294)
+12-23 20:40:10.862   961   980 E SystemServiceRegistry: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: No service published for: ethernet
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$139.createService(SystemServiceRegistry.java:1872)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1582)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2550)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2524)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:546)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Tethering.java:0)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1184)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0(LoadedApk.java:1802)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.$r8$lambda$gDuJqgxY6Zb-ifyeubKeivTLAwk(Unknown Source:0)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.os.Looper.loop(Looper.java:294)
+12-23 20:40:10.920   961   980 E SystemServiceRegistry: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: No service published for: ethernet
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$139.createService(SystemServiceRegistry.java:1872)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1582)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2550)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2524)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:546)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Tethering.java:0)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1184)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0(LoadedApk.java:1802)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.$r8$lambda$gDuJqgxY6Zb-ifyeubKeivTLAwk(Unknown Source:0)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.os.Looper.loop(Looper.java:294)
+12-23 20:40:10.950   961   980 E SystemServiceRegistry: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-23 20:40:11.031   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:11.529  3315  3338 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:13.977  1046  1523 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:13.977   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:14.921   389   389 E BpTransactionCompletedListener: Failed to transact (-32)
+12-23 20:40:15.837  3388  3412 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:18.127   507  1795 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: No service published for: ethernet
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$139.createService(SystemServiceRegistry.java:1872)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1582)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2550)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2524)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:546)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Tethering.java:0)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1184)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0(LoadedApk.java:1802)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.$r8$lambda$gDuJqgxY6Zb-ifyeubKeivTLAwk(Unknown Source:0)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.os.Looper.loop(Looper.java:294)
+12-23 20:40:22.747   961   980 E SystemServiceRegistry: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: No service published for: ethernet
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$139.createService(SystemServiceRegistry.java:1872)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1582)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2550)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2524)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:546)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Tethering.java:0)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1184)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0(LoadedApk.java:1802)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.$r8$lambda$gDuJqgxY6Zb-ifyeubKeivTLAwk(Unknown Source:0)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.os.Looper.loop(Looper.java:294)
+12-23 20:40:22.815   961   980 E SystemServiceRegistry: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: No service published for: ethernet
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$139.createService(SystemServiceRegistry.java:1872)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1582)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2550)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2524)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:546)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.-$$Nest$mupdateConfiguration(Tethering.java:0)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering$StateReceiver.onReceive(Tethering.java:1184)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0(LoadedApk.java:1802)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.$r8$lambda$gDuJqgxY6Zb-ifyeubKeivTLAwk(Unknown Source:0)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.os.Handler.handleCallback(Handler.java:958)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.os.Looper.loopOnce(Looper.java:205)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.os.Looper.loop(Looper.java:294)
+12-23 20:40:22.930   961   980 E SystemServiceRegistry: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+12-23 20:40:22.936   507  3382 E ActivityManager: Unable to freeze binder for 3388: -11
+12-23 20:40:23.070   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:23.131   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:23.267  1046  1523 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:23.721   389   389 E BpTransactionCompletedListener: Failed to transact (-32)
+12-23 20:40:25.038  3464  3488 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:25.558   806   882 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-23 20:40:25.962  1371  1371 E IPCThreadState: Binder transaction failure: 156202/29189/-22
+12-23 20:40:27.082   507  1795 E TaskPersister: File error accessing recents directory (directory doesn't exist?).

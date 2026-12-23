@@ -1,0 +1,42 @@
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+exit 0
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:javaPreCompileDebug FROM-CACHE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:kspDebugUnitTestKotlin
+
+> Task :app:compileDebugUnitTestKotlin
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:76:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:78:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:108:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:111:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798062246384.json
+
+BUILD SUCCESSFUL in 1m 58s
+30 actionable tasks: 27 executed, 3 from cache
+exit 0

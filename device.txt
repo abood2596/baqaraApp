@@ -1,0 +1,27 @@
+sdk 34
+Performing Streamed Install
+Success
+old user_version (3,)
+{'day': 14, 'session': 14, 'settings': 1, 'dhikr': 72}
+Performing Streamed Install
+Success
+versionName=3.0.0
+PASS لا انهيار: الترقية 
+new user_version (3,)
+PASS بقي كما هو: day 14
+PASS بقي كما هو: session 14
+PASS بقي كما هو: settings 1
+PASS بقي كما هو: dhikr 72
+PASS لا انهيار: التمرير 
+PASS عدّاد الملجأ ظاهر 
+PASS سبع لمسات زادت اليوم 7 (4980, 4987)
+PASS لا انهيار: الملجأ 
+PASS البقرة غير معلّمة 0
+PASS الخانة 175 لا 1750 ['175']
+PASS لا انهيار: الليل 
+PASS لا انهيار: النهاية 
+PASS زر المصحف 
+PASS لا انهيار: فتح المصحف 
+PASS لا انهيار: المصحف مفتوح 
+PASS لا انهيار: قلب الصفحة 
+نواقص: لا شيء
