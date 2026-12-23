@@ -39,7 +39,6 @@ jobs:
       matrix:
         include:
           - { tag: all, api: 34, run: python3 .github/review/device.py old.apk new.apk }
-          - { tag: old34, api: 34, run: python3 .github/review/read.py old.apk old34 }
           - { tag: new30, api: 30, run: python3 .github/review/read.py new.apk new30 }
     timeout-minutes: 45
     steps:

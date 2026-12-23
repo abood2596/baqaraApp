@@ -36,7 +36,7 @@ if "act" in t:
     sh(f"shell am start -W -n {A} --es app.wird.OPEN_ISG baqara"); time.sleep(15); shot("resume")
     sh("shell input keyevent 4"); time.sleep(2)
     a = [r for r in db().execute("select * from act")]; say("بعد المتابعة", a)
-    ok2 = len(a) == 2 and len({r[14] for r in a}) == 1 and a[0][14] != 0
+    ok2 = len(a) == 2 and len({r[13] for r in a}) == 1 and a[0][13] != 0
     say("PASS دفعتان لقراءة واحدة" if ok2 else "FAIL دفعتان لقراءة واحدة"); ok = ok and ok2
     c = sh("logcat -d -b crash | tail -30"); say("PASS لا انهيار" if P not in c else "FAIL انهيار " + c)
     sys.exit(0 if ok and P not in c else 1)

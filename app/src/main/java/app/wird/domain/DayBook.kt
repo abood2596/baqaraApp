@@ -101,7 +101,9 @@ object DayBook {
             key = key,
             entries = out.sortedBy(::order),
             // ومعها ما قُرئ اليوم من بقرة لم تتم بعد، فلا يبدو كأنه لم يُقرأ
-            pages = Stats.ledger(day, rows).total + mine.filter { a -> a.kindOf == ActKind.BAQARA && acts.none { it.runId == a.runId && it.closed } }.sumOf { it.amount },
+            // والصفحة التي وقفتَ عندها ثم أكملتَ منها صفحة واحدة
+            pages = Stats.ledger(day, rows).total + mine.filter { a -> a.kindOf == ActKind.BAQARA && acts.none { it.runId == a.runId && it.closed } }
+                .flatMap { a -> a.pageSeconds.keys.ifEmpty { (a.fromPage..a.toPage).toSet() }.map { a.runId to it } }.distinct().size,
             baqara = day?.baqara ?: 0,
             istighfar = total,
             readSeconds = mine.filter { it.kindOf != ActKind.ISTIGHFAR }.sumOf { it.activeSec },

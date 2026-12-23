@@ -53,7 +53,7 @@ class InsightsTest {
     private fun facts(
         acts: List<ActEntity> = emptyList(), days: List<DayEntity> = emptyList(), dhikr: Map<String, Map<String, Int>> = emptyMap(),
         d: LocalDate = today, minute: Int = 720, page: Int = 2, waiting: Int = 0, next: Pair<Prayer, Int> = Prayer.ASR to 150, slot: Int? = null,
-        isg: IsgData = IsgData(tests = listOf(SpeedTest("2026-12-22T14:00", 100, 104_712), SpeedTest("2026-12-22T14:05", 100, 100_671))),
+        isg: IsgData = IsgData(tests = listOf(SpeedTest("2026-12-22T14:00", 100, 103_000), SpeedTest("2026-12-22T14:05", 100, 102_300))),
     ) = Facts(d, minute, DayPart.at(minute, t), next, acts, days.associateBy { it.key }, dhikr, isg, page, waiting, slot, { t }, ZoneOffset.UTC)
 
     /* ── أقسام اليوم: المصدر صار واحدًا، والنتائج كما كانت ── */
@@ -159,6 +159,15 @@ class InsightsTest {
         assertEquals(1, r.entries.count { it.kind == ActKind.KHATMA && it.trust == Trust.HAND })
         // ما بعد منتصف الليل آخر اليوم، وما لا وقت له بعده
         assertEquals(listOf<Int?>(330, 700, 720, 750, 750, 60, null, null), r.entries.map { it.minute })
+    }
+
+    @Test
+    fun aPageResumedIsOnePage() {
+        // وقف عند الصفحة 21 ثم أكمل منها: عشرون صفحة ثم خمس، لا ست
+        val first = baqara(today, closed = false).copy(amount = 20, toPage = 21, at = "", marks = Marks.pages((2..21).associateWith { 60 }))
+        val next = first.copy(startAt = first.startAt + 9_000_000, amount = 6, fromPage = 21, toPage = 26, marks = Marks.pages((21..26).associateWith { 60 }))
+        val r = DayBook.of(Fmt.key(today), null, emptyList(), listOf(first, next), null, t, ZoneOffset.UTC)
+        assertEquals(25, r.pages)
     }
 
     @Test
