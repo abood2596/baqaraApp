@@ -34,6 +34,13 @@ jobs:
         with: { name: review-shots, path: app/build/screenshots, retention-days: 3 }
   device:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tag: all, api: 34, run: python3 .github/review/device.py old.apk new.apk }
+          - { tag: old34, api: 34, run: python3 .github/review/read.py old.apk old34 }
+          - { tag: new30, api: 30, run: python3 .github/review/read.py new.apk new30 }
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -49,14 +56,14 @@ jobs:
           git worktree add ../old origin/main
           (cd ../old && ./gradlew --no-daemon assembleDebug > "$GITHUB_WORKSPACE/out/build-old.txt" 2>&1)
           cp ../old/app/build/outputs/apk/debug/app-debug.apk old.apk
-          cp new.apk out/wird-debug.apk
+          if [ "${{ matrix.tag }}" = all ]; then cp new.apk out/wird-debug.apk; fi
       - name: Emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           S=$ANDROID_HOME/cmdline-tools/latest/bin
-          I="system-images;android-34;default;x86_64"
+          I="system-images;android-${{ matrix.api }};default;x86_64"
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           $S/sdkmanager --install "$I" emulator platform-tools > out/sdk.txt 2>&1
           echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_5 >> out/sdk.txt 2>&1
@@ -65,12 +72,10 @@ jobs:
           timeout 300 adb wait-for-device
           for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
           sleep 15
-          R=0; python3 .github/review/device.py old.apk new.apk || R=1
-          adb get-state > /dev/null 2>&1 && python3 .github/review/mushaf_old.py
-          exit $R
+          ${{ matrix.run }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: review-device, path: out, retention-days: 3 }
+        with: { name: "review-device-${{ matrix.tag }}", path: out, retention-days: 3 }
   collect:
     needs: [shots, device]
     if: ${{ !cancelled() }}
