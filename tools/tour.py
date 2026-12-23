@@ -117,21 +117,32 @@ def step(fn):
         note(f"ERROR in {fn.__name__}: {e!r}")
 
 def onboarding():
-    launch(12)
+    launch(2)
+    shot("first-frame", ui=False)
+    time.sleep(10)
     shot("onboarding-1")
     if tap("عندي ختمة جارية"):
-        shot("onboarding-page-dialog")
+        sh("input text 175")
+        time.sleep(1.5)
+        shot("onboarding-typed-175")
+        sh("input keyevent 123")
+        for _ in range(6):
+            sh("input keyevent 67")
+        for _ in range(4):
+            sh("input keyevent 112")
         sh("input text 175")
         time.sleep(1)
-        shot("onboarding-page-typed")
-        for label in ["حفظ", "تم", "موافق"]:
-            if tap(label):
-                break
+        shot("onboarding-fixed-175")
+        tap("حفظ")
     shot("onboarding-2")
-    tap("التالي")
+    if not tap("التالي", scrolls=1):
+        tap("تخطّي")
     shot("onboarding-3")
-    tap("ليس الآن")
+    if not tap("ليس الآن", scrolls=1):
+        tap("تخطّي")
     time.sleep(2)
+    restart(8)
+    shot("after-onboarding")
 
 def today_new():
     scrolls("today-new", 3)
@@ -270,6 +281,8 @@ def big_font():
 sh("wm size 1080x2400; wm density 440")
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
 sh("settings put global hide_error_dialogs 1")
+sh("cmd overlay enable com.android.internal.systemui.navbar.gestural")
+time.sleep(3)
 adb("install", "-r", "-g", "app/build/outputs/apk/debug/app-debug.apk", timeout=180)
 sh("logcat -c")
 for f in [onboarding, today_new, session, khatma, mushaf, dhikr, counter, pace, isg_tools, shield, trace, settings, landscape, dark, big_font]:
