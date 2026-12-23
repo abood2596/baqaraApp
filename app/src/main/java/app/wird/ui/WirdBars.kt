@@ -195,6 +195,8 @@ internal fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onMushaf: () -> Un
     Box(
         modifier
             .fillMaxWidth()
+            // ورق يتلاشى خلف الشريط وأزرار النظام، فلا يظهر المحتوى من تحتها
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to c.paper.copy(alpha = 0.85f), 1f to c.paper))
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
         contentAlignment = Alignment.BottomCenter,

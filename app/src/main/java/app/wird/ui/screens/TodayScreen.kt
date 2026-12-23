@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -305,7 +306,8 @@ private fun DayDial(state: WirdState, day: Day, onOpen: () -> Unit) {
         day.dial,
         Modifier
             .padding(horizontal = 22.dp)
-            .widthIn(max = 352.dp)
+            // على الشاشات الأقصر تصغر الشمسة ليبقى طرف الطريق ظاهرًا فوق الشريط
+            .widthIn(max = (LocalConfiguration.current.screenHeightDp * 0.38f).dp.coerceIn(240.dp, 352.dp))
             .fillMaxWidth()
             .semantics { contentDescription = "الصفحة التالية ${state.next}، سورة $surah" }
             .press(haptic = true, label = "افتح المصحف على صفحتك", onClick = onOpen),

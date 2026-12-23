@@ -63,7 +63,7 @@ jobs:
           $S/sdkmanager "platform-tools" "emulator" "$I" < /dev/null > out/sdk.txt 2>&1
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_5 >> out/sdk.txt 2>&1
-          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 4096 > out/emulator.txt 2>&1 &
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu guest -memory 4096 > out/emulator.txt 2>&1 &
           timeout 300 adb wait-for-device
           for i in $(seq 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
           sleep 20
