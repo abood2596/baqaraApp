@@ -60,7 +60,7 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           $S/sdkmanager --install "$I" emulator platform-tools > out/sdk.txt 2>&1
           echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_5 >> out/sdk.txt 2>&1
-          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > out/emulator.txt 2>&1 &
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 3072 > out/emulator.txt 2>&1 &
           sleep 10; pgrep -f "avd t" > /dev/null || { cat out/emulator.txt; exit 1; }
           timeout 300 adb wait-for-device
           for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done

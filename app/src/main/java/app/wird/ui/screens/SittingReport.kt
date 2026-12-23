@@ -96,7 +96,7 @@ internal fun SittingReport(a: ActEntity, state: WirdState, onClose: () -> Unit, 
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                if (a.activeSec > 0) "${Istighfar.duration(a.activeSec)}، بمعدّل ${Pace.label(a.perMinute)} في الدقيقة" else "استغفار",
+                if (a.perMinute !in Pace.SLOWEST..Pace.FASTEST) Istighfar.duration(a.activeSec) else "${Istighfar.duration(a.activeSec)}، بمعدّل ${Pace.label(a.perMinute)} في الدقيقة",
                 style = WirdType.title, color = c.ink, modifier = Modifier.padding(horizontal = Gutter),
             )
             val aside = listOfNotNull(

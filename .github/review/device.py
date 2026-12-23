@@ -61,6 +61,9 @@ def launch(route=None):
     sh(f"am start -W -n {ACT}" + (f" --es app.wird.OPEN_ISG '{route}'" if route else "")); time.sleep(6)
 
 def crash(where):
+    if adb("get-state") != "device":
+        check("المحاكي حيّ: " + where, False, subprocess.run("tail -c 1500 out/emulator.txt; free -m", shell=True, capture_output=True).stdout.decode())
+        sys.exit(1)
     c = sh("logcat -d -b crash | tail -40")
     check("لا انهيار: " + where, PKG not in c, c[-1500:] if PKG in c else "")
 
@@ -119,7 +122,7 @@ m = [l.strip() for l in sh("dumpsys notification --noredact").splitlines() if "a
 check("خبّر أنها توقفت", any("انتهت الجلسة عند" in x for x in m), m[:6])
 sh("input keyevent 224"); sh("wm dismiss-keyguard"); launch("pace:-1"); shot("5-killed")
 done = session(); say("done", done.get("phase"), done.get("count"), done.get("stop"))
-tap("احفظ"); time.sleep(3); shot("6-saved"); crash("الحفظ")
+tap(f"احفظ {done.get('count')}"); time.sleep(3); shot("6-saved"); crash("الحفظ")
 c = pull("paced"); a = rows(c, "act")
 check("حُفظت في اليوم", total(c, key(0)) == 4980 + done.get("count", 0), (total(c, key(0)), done.get("count")))
 check("وفي الدفتر", len(a) == 1 and a[0][8] == done.get("count"), a)
@@ -131,13 +134,6 @@ shot("7-beads"); sh("input keyevent 4"); time.sleep(3); shot("8-sitting"); sh("i
 c = pull("beads"); bead = [x for x in rows(c, "act") if "measured" in x and "isg" in x]
 check("جلسة النقر في الدفتر", len(bead) == 1 and bead[0][8] >= 100, bead)
 
-# ٦. البقرة من المصحف
-launch("baqara"); time.sleep(16); shot("9-mushaf")
-for _ in range(2):
-    sh(f"input swipe {int(W*0.2)} {H//2} {int(W*0.85)} {H//2} 250"); time.sleep(16)
-sh("input keyevent 4"); time.sleep(2); shot("10-after-read"); crash("القراءة")
-a = [x for x in rows(pull("read"), "act") if "baqara" in x]; check("دفعة البقرة بوقتها", len(a) == 1 and a[0][8] >= 3, a)
-
 # ٧. اليوم، وصفحته، والحذف
 launch(); shot("11-today"); tap("شمسة اليوم"); shot("12-day")
 if bead:
@@ -145,6 +141,13 @@ if bead:
     tap(f"حذف {bead[0][8]:,} استغفار"); shot("13-ask"); tap("احذفها", 3); shot("14-deleted")
     t2 = total(pull("y"), key(0))
     check("الحذف ينقص يومها", t1 - t2 == bead[0][8], (t1, t2, bead[0][8]))
+# ٦. البقرة من المصحف
+launch("baqara"); crash("فتح المصحف"); time.sleep(16); shot("9-mushaf")
+for _ in range(2):
+    sh(f"input swipe {int(W*0.2)} {H//2} {int(W*0.85)} {H//2} 250"); time.sleep(16)
+sh("input keyevent 4"); time.sleep(2); shot("10-after-read"); crash("القراءة")
+a = [x for x in rows(pull("read"), "act") if "baqara" in x]; check("دفعة البقرة بوقتها", len(a) == 1 and a[0][8] >= 3, a)
+
 crash("النهاية")
 say("نواقص:", bad or "لا شيء")
 open(OUT + "/logcat.txt", "w").write(sh("logcat -d *:E | tail -200"))
