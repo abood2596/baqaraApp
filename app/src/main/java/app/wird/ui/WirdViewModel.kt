@@ -397,7 +397,8 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         if (delta > 0 && s.start == null) saveIsg(_isg.value.copy(settings = s.copy(start = key)))
         // يوم جديد: ما تراكم لليوم السابق يُحفظ أولًا
         if (_pending.value.day != null && _pending.value.day != key) isgFlush()
-        val today = st.dhikr[key] ?: emptyMap()
+        // من الذاكرة لا من الشاشة: نقرتان متلاحقتان قبل أن تتحدّث الشاشة تُحسبان اثنتين
+        val today = _pending.value.over(st.dhikr)[key] ?: emptyMap()
         val before = today[Istighfar.TOTAL] ?: 0
         val after = (before + delta).coerceIn(0, Istighfar.MAX_DAY)
         val real = after - before

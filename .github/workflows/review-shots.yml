@@ -25,7 +25,7 @@ jobs:
         run: |
           set +e
           ./gradlew --no-daemon testDebugUnitTest --continue > build.log 2>&1
-          if grep -q "Too Many Requests" build.log; then sleep 30; ./gradlew --no-daemon testDebugUnitTest --continue > build.log 2>&1; fi
+          for i in 1 2 3 4; do grep -q "Too Many Requests" build.log || break; sleep 60; ./gradlew --no-daemon testDebugUnitTest --continue > build.log 2>&1; done
           echo "exit $?" >> build.log
           mkdir -p app/build/screenshots
           grep -E "^e: |FAILED|Error|exit |tests completed|Caused by|at app.wird" build.log | head -200 > app/build/screenshots/build.txt
@@ -56,7 +56,8 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           S=$ANDROID_HOME/cmdline-tools/latest/bin
           I="system-images;android-34;default;x86_64"
-          (yes || true) | $S/sdkmanager --install "$I" emulator platform-tools > out/sdk.txt 2>&1
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          $S/sdkmanager --install "$I" emulator platform-tools > out/sdk.txt 2>&1
           echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_5 >> out/sdk.txt 2>&1
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > out/emulator.txt 2>&1 &
           timeout 300 adb wait-for-device

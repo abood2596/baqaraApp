@@ -116,6 +116,7 @@ class PaceServiceTest {
     @Test
     fun systemKillIsToldWithItsNumber() {
         // عاد التطبيق بعد إغلاق مفاجئ: النظام يعيد الخدمة بلا طلب
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         PaceStore.set(ctx, PaceSession(PacePhase.RUNNING, "2026-12-22", 2, 137, 1_000, 60.0).recovered())
         Robolectric.buildService(PaceService::class.java).create().get().onStartCommand(null, 0, 1)
         val n = shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single()
