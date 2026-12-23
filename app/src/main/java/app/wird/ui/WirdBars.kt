@@ -94,7 +94,6 @@ import app.wird.ui.screens.SettingsScreen
 import app.wird.ui.screens.IsgOverlay
 import app.wird.ui.screens.IsgRoute
 import app.wird.ui.screens.isgNextSlot
-import app.wird.ui.screens.ShieldScreen
 import app.wird.ui.screens.TodayScreen
 import app.wird.ui.screens.TraceScreen
 import app.wird.ui.theme.ThemeMode
@@ -116,12 +115,15 @@ internal fun TopBar(
     settingsOn: Boolean,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** لون أعلى السماء في «اليوم»؛ وإلا ورق الشاشة بخط تحته. */
+    sky: Color = Color.Unspecified,
 ) {
     val c = Wird.colors
     Column(
         modifier
             .fillMaxWidth()
-            .glass(paperGlass(c), c.paper.copy(alpha = 0.95f)),
+            // مصمت لا زجاجي: الضباب كان يترك خيالات للعنوان فوق ما تحته
+            .background(if (sky != Color.Unspecified) sky else c.paper),
     ) {
         Row(
             Modifier
@@ -151,7 +153,7 @@ internal fun TopBar(
                 SlidersIcon(active = settingsOn)
             }
         }
-        Hairline(thick = true)
+        if (sky == Color.Unspecified) Hairline(thick = true)
     }
 }
 
@@ -177,14 +179,14 @@ internal fun SlidersIcon(active: Boolean) {
 }
 
 /**
- * الشريط السفلي: لوح زجاجي عائم بحافة ذهبية خفيفة. مؤشر برتقالي ناعم ينزلق خلف التبويب المختار،
- * والدرع ميدالية دائمة في المنتصف، مرسية في الشريط وقابلة للّمس بكاملها.
+ * الشريط السفلي: لوح مصمت عائم بحافة ذهبية خفيفة. مؤشر برتقالي ناعم ينزلق خلف التبويب المختار،
+ * والمصحف ميدالية دائمة في المنتصف، مرسية في الشريط وقابلة للّمس بكاملها.
  */
 @Composable
-internal fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onShield: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onMushaf: () -> Unit, modifier: Modifier = Modifier) {
     val c = Wird.colors
     val reduced = Wird.reducedMotion
-    // null = موضع الدرع في المنتصف
+    // null = موضع المصحف في المنتصف
     val items = listOf(Tab.TODAY, Tab.KHATMA, null, Tab.DHIKR, Tab.TRACE)
     val weights = items.map { if (it == null) ShieldWeight else 1f }
     val total = weights.sum()
@@ -193,6 +195,8 @@ internal fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onShield: () -> Un
     Box(
         modifier
             .fillMaxWidth()
+            // ورق يتلاشى خلف الشريط وأزرار النظام، فلا يظهر المحتوى من تحتها
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to c.paper.copy(alpha = 0.85f), 1f to c.paper))
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
         contentAlignment = Alignment.BottomCenter,
@@ -230,7 +234,8 @@ internal fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onShield: () -> Un
                     Modifier
                         .matchParentSize()
                         .clip(shape)
-                        .glass(paperGlass(c), c.paper.copy(alpha = 0.96f))
+                        // مصمت: الزجاج المضبب كان يصير رماديًا متسخًا فوق الألواح الداكنة
+                        .background(if (c.isDark) Color(0xFF182A22) else Color(0xFFF2E8CF))
                         .border(1.dp, rim, shape),
                 )
                 // المؤشر المنزلق خلف التبويب المختار
@@ -260,8 +265,8 @@ internal fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, onShield: () -> Un
                     }
                 }
             }
-            ShieldButton(
-                onShield,
+            MushafButton(
+                onMushaf,
                 Modifier
                     .align(Alignment.TopCenter)
                     .width(inner * (ShieldWeight / total))
@@ -309,15 +314,15 @@ internal fun TabButton(tab: Tab, selected: Boolean, onSelect: (Tab) -> Unit, mod
 }
 
 /**
- * زر الدرع الدائم في المنتصف: ميدالية بلون الورق بحافة ذهبية، فيها قرص برتقالي متوهج،
+ * زر المصحف الدائم في المنتصف: ميدالية بلون الورق بحافة ذهبية، فيها قرص برتقالي متوهج،
  * ويعلو الشريط قليلًا. الزر كله داخل حدود الشريط فيستجيب للمس في كل مساحته.
  */
 @Composable
-internal fun ShieldButton(onClick: () -> Unit, modifier: Modifier) {
+internal fun MushafButton(onClick: () -> Unit, modifier: Modifier) {
     val c = Wird.colors
     val rim = Brush.verticalGradient(listOf(c.gold.copy(alpha = 0.85f), c.line))
     Box(
-        modifier.press(haptic = true, label = "الدرع: للحظات الصعبة", onClick = onClick),
+        modifier.press(haptic = true, label = "المصحف: من حيث وقفت", onClick = onClick),
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(
@@ -342,10 +347,10 @@ internal fun ShieldButton(onClick: () -> Unit, modifier: Modifier) {
                 .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            DockIcon(DockGlyph.SHIELD, c.onAccent, size = 28.dp, strokeUnits = 1.9f)
+            DockIcon(DockGlyph.BOOK, c.onAccent, size = 28.dp, strokeUnits = 1.9f)
         }
         Text(
-            "الدرع",
+            "المصحف",
             style = WirdType.label.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold).fixedScale(),
             color = c.ink,
             maxLines = 1,

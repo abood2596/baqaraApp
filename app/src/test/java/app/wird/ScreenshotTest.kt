@@ -52,7 +52,16 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
     fun capture() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Gaza"))
         val state = sampleState(blank = name == "empty").let {
-            if (name == "dhikr" || name.startsWith("isg") || name.startsWith("pace")) isgSample(it, name) else it
+            if (name == "dhikr" || name == "shield" || name == "today" || name.startsWith("today-") || name.startsWith("isg") || name.startsWith("pace")) isgSample(it, name) else it
+        }.let { st ->
+            when (name) {
+                "today-night" -> st.copy(
+                    now = st.now.withHour(20).withMinute(10), part = app.wird.domain.DayPart.ISHA,
+                    window = ReadWindow.NIGHT, nextPrayer = Prayer.FAJR to 540,
+                )
+                "today-done" -> finished(st)
+                else -> st
+            }
         }.let { st ->
             // دفتر فيه ست قراءات سابقة، وقراءة اليوم دفعتان من ثلاث
             if (name in setOf("reading-done", "today-reading", "times")) st.copy(acts = readingSample(st.today, name == "reading-done"))
@@ -170,7 +179,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
+            listOf("today", "today-night", "today-done", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
@@ -184,7 +193,7 @@ class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> =
-            listOf("today", "book-today", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-open-paced", "book-old", "book-dhikr", "book-log", "book-speed", "book-pace", "book-sitting", "today-reading", "reading-done", "times", "khatma", "dhikr", "isg-reports", "isg-log", "pace-setup", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
+            listOf("today", "today-night", "book-today", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-open-paced", "book-old", "book-dhikr", "book-log", "book-speed", "book-pace", "book-sitting", "today-reading", "reading-done", "times", "khatma", "dhikr", "isg-reports", "isg-log", "pace-setup", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
     }
 }
 
@@ -262,6 +271,18 @@ private fun sampleState(blank: Boolean): WirdState {
             SnapshotInfo("auto-20261211-051500.json", SnapshotKind.DAILY, now.withHour(5).withMinute(15), 4096),
             SnapshotInfo("auto-20261210-213000.json", SnapshotKind.DAILY, now.minusDays(1).withHour(21).withMinute(30), 4000),
         ),
+    )
+}
+
+/** يوم تمّ: الجلسات السبع كاملة، والبقرة مقروءة. */
+private fun finished(st: WirdState): WirdState {
+    val plan = st.isgSettings.slots
+    val row = mapOf(app.wird.domain.Istighfar.TOTAL to plan.sum()) +
+        plan.mapIndexed { i, n -> app.wird.domain.Istighfar.slotKey(i) to n }
+    val today = st.days.getValue(st.todayKey).copy(baqara = 1)
+    return st.copy(
+        dhikr = st.dhikr + (st.todayKey to row), days = st.days + (st.todayKey to today),
+        now = st.now.withHour(22).withMinute(30), part = app.wird.domain.DayPart.NIGHT, window = ReadWindow.NIGHT,
     )
 }
 
