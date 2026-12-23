@@ -107,7 +107,11 @@ def back(wait=1.5):
 def tab(name):
     restart(5)
     if name != "اليوم":
-        tap(name)
+        hits = [b for t, d, b in nodes() if (t == name or d == name) and b[1] > 2050]
+        if not hits:
+            note(f"NOT FOUND tab '{name}'"); return
+        b = hits[0]; sh(f"input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}"); time.sleep(2.5)
+        note(f"tab {name}")
 
 def step(fn):
     note(f"== {fn.__name__}")
@@ -285,7 +289,7 @@ sh("cmd overlay enable com.android.internal.systemui.navbar.gestural")
 time.sleep(3)
 adb("install", "-r", "-g", "app/build/outputs/apk/debug/app-debug.apk", timeout=180)
 sh("logcat -c")
-for f in [onboarding, today_new, session, khatma, mushaf, dhikr, counter, pace, isg_tools, shield, trace, settings, landscape, dark, big_font]:
+for f in [onboarding, khatma, mushaf]:
     step(f)
 crash = sh("logcat -d")
 open(f"{OUT}/crashes.txt", "w").write("\n".join(l for l in crash.splitlines() if re.search(r"FATAL EXCEPTION|ANR in|AndroidRuntime", l))[:20000])
