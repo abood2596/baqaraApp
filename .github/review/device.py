@@ -127,13 +127,6 @@ for i in range(3):
     swipe(); shot(f"3-road{i+1}")
 crash("التمرير")
 
-# ٤. المصحف من زر الوسط (الخطوط تنزل أول مرة)
-sh(f"am force-stop {PKG}"); launch()
-check("زر المصحف", tap("المصحف: من حيث وقفت", 5))
-time.sleep(30); crash("فتح المصحف"); shot("4-mushaf")
-sh("input swipe 200 1100 900 1100 250"); time.sleep(12); crash("قلب الصفحة"); shot("4-mushaf-next")
-sh("input keyevent 4"); time.sleep(3); shot("4-after-mushaf")
-
 # ٥. الملجأ: كل لمسة تُحسب
 sh(f"am force-stop {PKG}"); launch(); t0 = total(pull("k0"), key(0))
 if scroll_tap("ادخل الملجأ"):
@@ -174,6 +167,14 @@ sh("date " + today.strftime("%m%d") + "2040" + today.strftime("%Y") + ".00"); ti
 launch(); shot("8-night"); crash("الليل")
 sh("cmd uimode night yes"); time.sleep(3); sh(f"am force-stop {PKG}"); launch(); shot("8-night-darktheme")
 crash("النهاية")
+# ٩. المصحف من زر الوسط، آخرًا: المحاكي نفسه قد يموت عنده
+sh("cmd uimode night no"); subprocess.Popen("adb logcat -v time > out/logcat-live.txt", shell=True)
+sh(f"am force-stop {PKG}"); launch()
+check("زر المصحف", tap("المصحف: من حيث وقفت", 5))
+time.sleep(30); crash("فتح المصحف"); shot("4-mushaf"); time.sleep(5); crash("المصحف مفتوح")
+sh("input swipe 200 1100 900 1100 250"); time.sleep(12); crash("قلب الصفحة"); shot("4-mushaf-next")
+sh("input keyevent 4"); time.sleep(3); shot("4-after-mushaf")
+
 say("نواقص:", bad or "لا شيء")
 open(OUT + "/logcat.txt", "w").write(sh("logcat -d *:E | tail -300"))
 sys.exit(1 if bad else 0)
