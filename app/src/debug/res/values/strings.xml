@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- نسخة التجربة تُثبَّت بجانب التطبيق الأصلي، فاسمها يميّزها عنه -->
+    <string name="app_name">وِرد تجربة</string>
+</resources>
