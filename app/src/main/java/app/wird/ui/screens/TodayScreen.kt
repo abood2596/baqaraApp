@@ -94,7 +94,7 @@ private const val BAQARA_MULK_PAGE = 562
 private class StationAct(val title: String, val sub: String, val then: String, val run: () -> Unit)
 
 /** ما تعرفه الشاشة عن يومك، محسوبًا مرة واحدة. */
-private class Day(state: WirdState, baqaraPage: Int) {
+private class Day(private val state: WirdState, baqaraPage: Int) {
     val slot = state.part.slot
     val plan = state.isgSettings.slots
     val got = state.isgToday.slots
