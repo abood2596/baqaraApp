@@ -149,7 +149,7 @@ private fun ModePicker(ds: DhikrSettings, onChange: (DhikrSettings) -> Unit) {
 @Composable
 private fun IstighfarPage(state: WirdState, vm: WirdActions, onIsg: (String) -> Unit) {
     val c = Wird.colors
-    IstighfarHome(state, onOpen = onIsg)
+    IstighfarHome(state, vm, onOpen = onIsg)
 
     Spacer(Modifier.height(10.dp))
     SayyidCard(done = (state.dhikrToday[Dhikr.SAYYID.id] ?: 0) > 0) { on -> vm.setDhikr(Dhikr.SAYYID.id, if (on) 1 else 0) }

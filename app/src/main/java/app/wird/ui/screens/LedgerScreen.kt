@@ -44,48 +44,6 @@ import app.wird.ui.theme.Alexandria
 import app.wird.ui.theme.Wird
 import app.wird.ui.theme.WirdType
 
-/** الحساب اليومي: جدول يجمع صفحات اليوم من البقرة والكهف والملك والختمة. */
-/** «حساب اليوم» بالصفحات: البقرة والكهف والملك والختمة، والمجموع. جزء من صفحة «الأثر». */
-@Composable
-fun LedgerToday(state: WirdState) {
-    val c = Wird.colors
-    val l = state.ledger
-    val rows = listOf(
-        Triple("سورة البقرة", "${l.baqaraCount} × ${Mushaf.BAQARA} صفحة", l.baqaraPages),
-        Triple("سورة الكهف", if (l.kahf) "الصفحات 293–304" else if (state.friday) "لم تُقرأ بعد" else "يوم الجمعة", l.kahfPages),
-        Triple("سورة الملك", if (l.mulk) "الصفحات 562–564" else "لم تُقرأ بعد", l.mulkPages),
-        Triple("الختمة", if (l.sessions == 0) "لا جلسات بعد" else Fmt.sessions(l.sessions), l.khatmaPages),
-    )
-    rows.forEach { (name, detail, value) ->
-        ListRow(Modifier.alpha(if (value == 0) 0.5f else 1f), minHeight = 58.dp) {
-            Column(Modifier.weight(1f)) {
-                Text(name, style = WirdType.body, color = c.ink)
-                Text(detail, style = WirdType.small, color = c.muted)
-            }
-            Text("$value ص", style = WirdType.value, color = c.ink)
-        }
-    }
-    Column(Modifier.padding(horizontal = Gutter)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 60.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("المجموع", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = c.ink, modifier = Modifier.weight(1f))
-            Text("${l.total} ص", style = WirdType.statSmall.copy(fontSize = 26.sp, fontWeight = FontWeight.Black), color = c.accent)
-        }
-        Hairline(thick = true)
-    }
-    Note(
-        if (l.total > 0) {
-            "كل قراءة كاملة للبقرة تساوي 48 صفحة، أي جزءين وثلثي جزء تقريبًا."
-        } else {
-            "لم تسجّل قراءة اليوم بعد. أول جلسة تبدأ من الصفحة ${state.next}."
-        },
-    )
-}
-
 /** المنازل: شارات مراكمة قراءات البقرة. */
 @Composable
 fun Milestones(total: Int) {

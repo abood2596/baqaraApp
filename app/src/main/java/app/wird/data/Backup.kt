@@ -3,6 +3,7 @@ package app.wird.data
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.IsgData
+import app.wird.domain.Istighfar
 import app.wird.domain.Mushaf
 import app.wird.domain.Prayer
 import kotlinx.serialization.Serializable
@@ -32,6 +33,28 @@ data class BackupDay(
 @Serializable
 data class BackupReminder(val on: Boolean = false, val at: String = "")
 
+/** جلسة من دفتر الجلسات. الأسماء قصيرة لأنها تتكرر كثيرًا. */
+@Serializable
+data class BackupAct(
+    val d: String,
+    val k: String,
+    val s: Long,
+    val e: Long,
+    val sec: Int = 0,
+    val ps: Int = 0,
+    val pn: Int = 0,
+    val n: Int = 0,
+    val from: Int = 0,
+    val to: Int = 0,
+    val t: String = "",
+    val slot: Int = -1,
+    val run: Long = 0,
+    val end: Boolean = false,
+    val at: String = "",
+    val m: String = "",
+    val st: String = "",
+)
+
 @Serializable
 data class BackupApp(
     val autoTimes: Boolean = true,
@@ -40,6 +63,8 @@ data class BackupApp(
     val dhikr: Map<String, Map<String, Int>>? = null,
     /** نظام الاستغفار: الإعدادات والملاحظات واختبارات السرعة. غيابه يعني إبقاء الحالي. */
     val istighfar: IsgData? = null,
+    /** دفتر الجلسات. غيابه في نسخة قديمة يعني إبقاء الدفتر الحالي. */
+    val acts: List<BackupAct>? = null,
 )
 
 @Serializable
@@ -60,6 +85,8 @@ class Restored(
     val dhikr: List<DhikrEntity>? = null,
     /** null: النسخة لا تحمل نظام الاستغفار، فيبقى الحالي. */
     val isg: IsgData? = null,
+    /** null: النسخة لا تحمل دفتر الجلسات، فيبقى الحالي. */
+    val acts: List<ActEntity>? = null,
 )
 
 class BackupException(message: String) : Exception(message)
@@ -77,6 +104,7 @@ object Backup {
         sessions: List<SessionEntity>,
         dhikr: List<DhikrEntity> = emptyList(),
         isg: IsgData? = null,
+        acts: List<ActEntity> = emptyList(),
     ): String {
         val byDay = sessions.groupBy { it.day }
         val keys = (days.map { it.key } + byDay.keys).toSortedSet()
@@ -116,6 +144,12 @@ object Backup {
                     .toSortedMap()
                     .mapValues { (_, l) -> l.associate { it.item to it.count } },
                 istighfar = isg,
+                acts = acts.map {
+                    BackupAct(
+                        it.day, it.kind, it.startAt, it.endAt, it.activeSec, it.pausedSec, it.pauses, it.amount,
+                        it.fromPage, it.toPage, it.trust, it.slot, it.runId, it.closed, it.at, it.marks, it.stops,
+                    )
+                },
             ),
         )
         return json.encodeToString(BackupFile.serializer(), file)
@@ -165,6 +199,17 @@ object Backup {
                     .map { (item, n) -> DhikrEntity(k, item.take(40), n.coerceAtMost(100_000)) }
             }
         }
-        return Restored(s, days, sessions, dhikr, f.app?.istighfar?.let(IsgStore::clean))
+        val acts = f.app?.acts?.filter { Fmt.parseKey(it.d) != null && it.s > 0 && it.e >= it.s }
+            ?.distinctBy { it.k to it.s }
+            ?.map {
+                ActEntity(
+                    day = it.d, kind = it.k.take(20), startAt = it.s, endAt = it.e,
+                    activeSec = it.sec.coerceIn(0, 86_400), pausedSec = it.ps.coerceAtLeast(0), pauses = it.pn.coerceAtLeast(0),
+                    amount = it.n.coerceIn(0, 100_000), fromPage = it.from.coerceIn(0, Mushaf.TOTAL), toPage = it.to.coerceIn(0, Mushaf.TOTAL),
+                    trust = it.t.take(20), slot = if (it.slot in Istighfar.SLOTS.indices) it.slot else -1, runId = it.run, closed = it.end, at = it.at.take(5),
+                    marks = it.m.take(8_000), stops = it.st.take(8_000),
+                )
+            }
+        return Restored(s, days, sessions, dhikr, f.app?.istighfar?.let(IsgStore::clean), acts)
     }
 }

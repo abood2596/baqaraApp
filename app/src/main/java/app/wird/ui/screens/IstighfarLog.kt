@@ -179,7 +179,8 @@ internal fun SpeedPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
             )
         }
 
-        SectionHeader("متوسط سرعتك", "${tests.size} اختبار", numeric = false)
+        SittingSpeed(state, vm)
+        SectionHeader("من اختباراتك", "${tests.size} اختبار", numeric = false)
         if (rate == null) {
             Note("لم تجرِ اختبارًا بعد. جرّب دقيقة واحدة بلفظ واضح، وكرّرها في أوقات مختلفة.")
         } else {
@@ -242,9 +243,15 @@ internal fun LogPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
         (state.isgDays.associateBy { it.key } + (state.todayKey to state.isgToday)).values.sortedByDescending { it.key }
     }
     var noteFor by remember { mutableStateOf<IsgDay?>(null) }
+    var open by remember { mutableStateOf<String?>(state.todayKey) }
+    var opened by remember { mutableStateOf<Long?>(null) }
+    state.acts.firstOrNull { it.startAt == opened && it.kind == app.wird.domain.ActKind.ISTIGHFAR.key }?.let {
+        SittingReport(it, state, { opened = null }, vm)
+        return
+    }
     Page("سجل الاستغفار", onClose) {
         Spacer(Modifier.height(8.dp))
-        Note("المس أي يوم لتكتب ملاحظة خاصة. الملاحظات على جهازك وفي نسختك الاحتياطية فقط.")
+        Note("المس أي يوم لترى جلساته، وتكتب فيه ملاحظة لك وحدك.")
         days.forEach { d ->
             val date = Fmt.parseKey(d.key)
             val n = if (start != null && date != null) Istighfar.projectDay(start, date) else 0
@@ -252,7 +259,7 @@ internal fun LogPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .press(haptic = true, label = "ملاحظة ${d.key}") { noteFor = d }
+                        .press(haptic = true, label = "جلسات ${d.key}") { open = if (open == d.key) null else d.key }
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -268,7 +275,7 @@ internal fun LogPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
                                 append("${Istighfar.num(d.count)} من ${Istighfar.num(d.goal)}")
                                 if (d.extra > 0) append(" · زيادة ${Istighfar.num(d.extra)}")
                                 if (d.paced > 0) append(" · منها ${Istighfar.num(d.paced)} بالإيقاع")
-                                if (d.sessions > 0) append(" · ${d.sessions} جلسات")
+                                if (d.sessions > 0) append(" · ${Fmt.sessions(d.sessions)}")
                                 if (d.seconds > 0) append(" · ${Istighfar.duration(d.seconds)}")
                             },
                             style = WirdType.small,
@@ -279,6 +286,14 @@ internal fun LogPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
                     StatusTag(d)
                 }
                 Hairline()
+            }
+            if (open == d.key && date != null) {
+                val rows = remember(d.key, state.acts, state.dhikr) { state.record(date).entries.filter { !it.reading } }
+                rows.forEach { e -> EntryRow(e, onOpen = e.opens { opened = it }) }
+                LineButton(
+                    if (d.note == null) "اكتب ملاحظة" else "عدّل الملاحظة",
+                    Modifier.padding(horizontal = Gutter, vertical = 10.dp).fillMaxWidth(), minHeight = 46.dp,
+                ) { noteFor = d }
             }
         }
     }

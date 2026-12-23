@@ -93,12 +93,14 @@ import app.wird.ui.screens.Segments
 import app.wird.ui.screens.SessionSheet
 import app.wird.ui.screens.SettingsScreen
 import app.wird.ui.screens.IsgOverlay
+import app.wird.ui.screens.DayPage
 import app.wird.ui.screens.IsgRoute
 import app.wird.ui.screens.isgNextSlot
 import app.wird.ui.screens.ShieldScreen
 import app.wird.ui.screens.TodayScreen
 import app.wird.ui.screens.TraceScreen
 import app.wird.ui.screens.MushafReader
+import app.wird.ui.screens.PaperPage
 import app.wird.ui.screens.Onboarding
 import app.wird.ui.screens.OnboardPrefs
 import app.wird.ui.screens.shouldOnboard
@@ -153,6 +155,8 @@ fun WirdContent(
     startIsg: String? = null,
     startMushaf: Int? = null,
     startBaqara: Boolean = false,
+    startPaper: Boolean = false,
+    startDay: java.time.LocalDate? = null,
     /** صفحة من نظام الاستغفار طُلب فتحها من خارج التطبيق (الويدجت). */
     openIsg: String? = null,
     onOpenedIsg: () -> Unit = {},
@@ -173,6 +177,9 @@ fun WirdContent(
     // قارئ المصحف: الصفحة التي يُفتح عليها، أو null
     var mushaf by rememberSaveable { mutableStateOf(startMushaf) }
     var mushafBaqara by rememberSaveable { mutableStateOf(startBaqara) }
+    var paper by rememberSaveable { mutableStateOf(startPaper) }
+    // صفحة يوم واحد، بمفتاحه
+    var dayPage by rememberSaveable { mutableStateOf(startDay?.let(Fmt::key)) }
     val ctxRoot = androidx.compose.ui.platform.LocalContext.current
     var lastIsg by remember { mutableStateOf(startIsg ?: IsgRoute.counter(null)) }
     LaunchedEffect(openIsg, state.ready) {
@@ -268,6 +275,9 @@ fun WirdContent(
                             onQuickBaqara = { vm.saveSession(activeWindow, true, state.last) },
                             onOpenMushaf = { mushafBaqara = false; mushaf = it },
                             onOpenBaqara = { mushafBaqara = true; mushaf = MushafPrefs.baqara(ctxRoot) },
+                            onOpenPaper = { paper = true },
+                            onOpenPace = { isg = IsgRoute.pace(isgNextSlot(state)) },
+                            onOpenDay = { dayPage = state.todayKey },
                             onIstighfar = {
                                 tab = Tab.DHIKR
                                 dhikrStart = 0
@@ -293,7 +303,7 @@ fun WirdContent(
                             state,
                             insets,
                             onToggle = vm::toggleHabitOn,
-                            onEditDay = vm::editDay,
+                            onDay = { dayPage = Fmt.key(it) },
                             onIstighfar = { isg = IsgRoute.REPORTS },
                             pastDays = traceSeg == 2,
                         )
@@ -361,6 +371,10 @@ fun WirdContent(
             }
 
             mushaf?.let { p -> MushafReader(p, state, vm, baqara = mushafBaqara) { mushaf = null } }
+
+            if (paper) PaperPage(state, vm) { paper = false }
+
+            dayPage?.let(Fmt::parseKey)?.let { d -> DayPage(d, state, vm, onDay = { dayPage = Fmt.key(it) }) { dayPage = null } }
 
             // الترحيب: يُقرَّر مرة واحدة حين تجهز البيانات، ويبقى حتى ينتهي
             val ctx = androidx.compose.ui.platform.LocalContext.current

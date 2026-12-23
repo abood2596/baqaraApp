@@ -14,7 +14,11 @@ import app.wird.data.WirdRepository
 import app.wird.data.appDay
 import app.wird.data.timesFor
 import app.wird.domain.Fmt
+import app.wird.domain.Insights
+import app.wird.domain.Istighfar
 import app.wird.domain.Mushaf
+import app.wird.domain.Reading
+import app.wird.domain.Readings
 import app.wird.ui.screens.MushafPrefs
 import app.wird.widget.IstighfarWidget
 import kotlinx.coroutines.CoroutineScope
@@ -64,10 +68,15 @@ object BaqaraNudge {
         }
     }
 
-    fun show(context: Context) {
+    fun show(context: Context, full: List<Reading> = emptyList()) {
         if (!Reminders.canNotify(context)) return
         val page = MushafPrefs.baqara(context)
-        val text = if (page > Mushaf.BAQARA_FIRST) {
+        val left = Mushaf.BAQARA_LAST - page + 1
+        val minutes = Insights.baqaraMinutes(left, full)
+        val text = if (minutes != null) {
+            // من وقتك أنت: كم صفحة وكم دقيقة
+            (if (page > Mushaf.BAQARA_FIRST) "بقي من البقرة ${Fmt.pages(left)}، " else "البقرة بانتظارك اليوم، ") + "نحو ${Istighfar.durationMinutes(minutes)} على قراءتك المعتادة."
+        } else if (page > Mushaf.BAQARA_FIRST) {
             "ما قرأت البقرة اليوم بعد. كمّلها من الصفحة ${page - Mushaf.BAQARA_FIRST + 1} من ${Mushaf.BAQARA} في المصحف."
         } else {
             "ما قرأت البقرة اليوم بعد. افتحها من المصحف، ولو على دفعات حتى المغرب والعشاء."
@@ -108,7 +117,7 @@ class BaqaraNudgeReceiver : BroadcastReceiver() {
                 val repo = WirdRepository.get(app)
                 val s = repo.currentSettings()
                 val read = (repo.day(Fmt.key(s.appDay()))?.baqara ?: 0) > 0
-                if (BaqaraNudge.isOn(app) && !read) BaqaraNudge.show(app)
+                if (BaqaraNudge.isOn(app) && !read) BaqaraNudge.show(app, runCatching { Readings.full(repo.acts()) }.getOrDefault(emptyList()))
                 BaqaraNudge.schedule(app, s)
             } finally {
                 pending.finish()

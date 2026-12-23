@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -45,33 +46,53 @@ class PaceService : Service() {
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private val idle = Runnable { finish(PaceStop.IDLE) }
 
+    /** متى أخذ غيرنا الصوت مؤقتًا. تعود الجلسة وحدها إن رجع الصوت قريبًا. */
+    private var lostAt = 0L
+    private val late = Runnable { tell(PaceStore.session.value) }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // أعاد النظام الخدمة بعد أن أغلق التطبيق وسط الجلسة: نخبر صاحبها بدل أن تسكت بلا سبب
+        if (intent == null) {
+            PaceStore.restore(this)
+            PaceStore.session.value.takeIf { it.phase == PacePhase.DONE && it.stop == PaceStop.KILLED }?.let(::tell)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val s = PaceStore.session.value
         // النظام يشترط الإشعار فور بدء الخدمة، قبل أي عمل آخر
         ServiceCompat.startForeground(this, NOTE, note(s), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        when (intent?.action) {
+        when (intent.action) {
             ACTION_PLAY -> if (s.active && player == null) play(cue = true) else if (!s.active) close()
             ACTION_PAUSE -> if (s.phase == PacePhase.RUNNING) pause(PaceStop.USER) else if (!s.active) close()
             ACTION_FINISH -> finish(PaceStop.USER)
+            ACTION_MORE -> more()
             ACTION_TUNE -> tune()
             else -> close()
         }
-        return START_NOT_STICKY
+        return if (player != null) START_STICKY else START_NOT_STICKY
     }
 
     private fun play(cue: Boolean) {
         main.removeCallbacks(idle)
+        main.removeCallbacks(late)
         PaceAudio.silence()
-        if (!takeFocus()) {
+        // ضغط «متابعة» والصوت ما زال عند غيرنا: نطلبه من جديد بدل أن نعدّ فوق مكالمة
+        if (lostAt > 0) {
+            focus?.let { audio.abandonAudioFocusRequest(it) }
+            focus = null
+        }
+        lostAt = 0
+        NotificationManagerCompat.from(this).cancel(NOTE_DONE)
+        if (focus == null && !takeFocus()) {
             pause(PaceStop.CALL)
             return
         }
         val s = PaceStore.session.value
         val cfg = IsgStore.load(this).pace
         val m = runCatching {
-            PaceMixer(PaceAudio.bank(this, cfg), s.perMinute, cfg.volume / 100f, s.goal, s.count, cue)
+            PaceMixer(PaceAudio.bank(this, cfg), s.perMinute, cfg.volume / 100f, s.goal, s.count, cue, stopAtGoal = s.stopAtGoal)
         }.getOrElse {
             finish(PaceStop.FAILED)
             return
@@ -84,6 +105,8 @@ class PaceService : Service() {
             onBeat = { n, sec ->
                 PaceStore.beat(this, n, before + sec)
                 if (n % NOTE_EVERY == 0) main.post { if (player === p) refresh() }
+                // جلسة بلا حدّ لا تعدّ ساعات وصاحبها نائم
+                if (sec >= AWAY_SEC && (s.goal <= 0 || !s.stopAtGoal)) main.post { if (player === p) pause(PaceStop.LONG) }
             },
             onEnd = { main.post { if (player === p) finish(PaceStop.GOAL) } },
             onError = { main.post { if (player === p) finish(PaceStop.FAILED) } },
@@ -96,12 +119,20 @@ class PaceService : Service() {
     }
 
     /** يوقف الصوت ويترك الجلسة قابلة للمتابعة من العدد نفسه. */
-    private fun pause(why: PaceStop) {
-        halt()
+    private fun pause(why: PaceStop, keepFocus: Boolean = false) {
+        halt(keepFocus)
         val s = PaceStore.session.value
         if (!s.active) return
         PaceStore.set(this, s.copy(phase = PacePhase.PAUSED, stop = why))
-        if (why == PaceStop.USER) cue()
+        when {
+            why == PaceStop.USER -> cue()
+            // انقطاع قد ينتهي بعد لحظة: نخبرك إن لم تعد وحدها
+            keepFocus -> {
+                getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wird:pace-stop").acquire(LATE_MS * 2)
+                main.postDelayed(late, LATE_MS)
+            }
+            else -> tell(PaceStore.session.value)
+        }
         refresh()
         main.removeCallbacks(idle)
         main.postDelayed(idle, IDLE_MS)
@@ -114,12 +145,19 @@ class PaceService : Service() {
             if (s.count > 0) {
                 PaceStore.set(this, s.copy(phase = PacePhase.DONE, stop = why))
                 if (why == PaceStop.USER) cue()
-                tellDone(s.count)
+                tell(PaceStore.session.value)
             } else {
                 PaceStore.clear(this)
             }
         }
         close()
+    }
+
+    /** يكمل جلسة انتهت من عددها نفسه، بلا حدّ هذه المرة. */
+    private fun more() {
+        val s = PaceStore.session.value
+        if (s.phase == PacePhase.DONE) PaceStore.set(this, s.copy(phase = PacePhase.PAUSED, stop = null, stopAtGoal = false))
+        if (PaceStore.session.value.active && player == null) play(cue = true) else if (!PaceStore.session.value.active) close()
     }
 
     private fun tune() {
@@ -130,12 +168,14 @@ class PaceService : Service() {
         if (PaceStore.session.value.active) refresh() else close()
     }
 
-    private fun halt() {
+    private fun halt(keepFocus: Boolean = false) {
         player?.stop()
         player = null
         mixer = null
-        focus?.let { audio.abandonAudioFocusRequest(it) }
-        focus = null
+        if (!keepFocus) {
+            focus?.let { audio.abandonAudioFocusRequest(it) }
+            focus = null
+        }
         noisy?.let { runCatching { unregisterReceiver(it) } }
         noisy = null
         wake?.let { if (it.isHeld) it.release() }
@@ -144,6 +184,7 @@ class PaceService : Service() {
 
     private fun close() {
         main.removeCallbacks(idle)
+        main.removeCallbacks(late)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -167,8 +208,19 @@ class PaceService : Service() {
         val r = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(PaceAudio.attributes)
             .setOnAudioFocusChangeListener({ change ->
-                if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                    if (player != null) pause(PaceStop.CALL)
+                when (change) {
+                    AudioManager.AUDIOFOCUS_LOSS -> if (player != null) pause(PaceStop.CALL)
+                    // انقطاع مؤقت (رنّة، رسالة صوتية): نبقي طلب الصوت لنعرف متى يعود
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (player != null) {
+                        pause(PaceStop.CALL, keepFocus = true)
+                        lostAt = SystemClock.elapsedRealtime()
+                    }
+                    AudioManager.AUDIOFOCUS_GAIN -> {
+                        val s = PaceStore.session.value
+                        val back = lostAt > 0 && SystemClock.elapsedRealtime() - lostAt <= BACK_MS
+                        lostAt = 0
+                        if (back && player == null && s.phase == PacePhase.PAUSED && s.stop == PaceStop.CALL) play(cue = true)
+                    }
                 }
             }, main)
             .build()
@@ -208,7 +260,7 @@ class PaceService : Service() {
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(ORANGE)
             .setContentTitle(if (running) "جلسة بلا لمس" else "الجلسة متوقفة")
-            .setContentText("${Istighfar.num(s.count)} من ${Istighfar.num(s.goal)} · ${Pace.label(s.perMinute)} في الدقيقة")
+            .setContentText("${Istighfar.num(s.count)} · ${Pace.ofGoal(s.count, s.goal)} · ${Pace.label(s.perMinute)} في الدقيقة")
             .setContentIntent(open(this))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -217,28 +269,44 @@ class PaceService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        if (s.goal > 0) b.setProgress(s.goal, s.count, false)
+        if (s.goal > 0) b.setProgress(s.goal, s.count.coerceAtMost(s.goal), false)
         if (running) b.addAction(0, "إيقاف", action(ACTION_PAUSE, 1)) else b.addAction(0, "متابعة", action(ACTION_PLAY, 2))
         b.addAction(0, "إنهاء", action(ACTION_FINISH, 3))
         return b.build()
     }
 
-    private fun tellDone(count: Int) {
+    /**
+     * توقفت من غير يدك: إشعار يظهر فوق الشاشة ويهزّ الهاتف، وفيه السبب والعدد وزر المتابعة.
+     * وإن أنهيتَها أنت فإشعار هادئ يذكّرك بالحفظ.
+     */
+    private fun tell(s: PaceSession) {
         if (!Reminders.canNotify(this)) return
-        val n = NotificationCompat.Builder(this, CHANNEL)
+        val loud = s.stop != PaceStop.USER && s.stop != PaceStop.IDLE
+        channel(this)
+        val why = s.stop?.text ?: "انتهت الجلسة"
+        val n = NotificationCompat.Builder(this, if (loud) CHANNEL_STOP else CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(ORANGE)
-            .setContentTitle("انتهت الجلسة: ${Istighfar.num(count)} استغفار")
-            .setContentText("افتح وِرد لتراجع العدد وتحفظه.")
+            .setContentTitle(if (s.phase == PacePhase.DONE) "انتهت الجلسة عند ${Istighfar.num(s.count)}" else "توقفت الجلسة عند ${Istighfar.num(s.count)}")
+            .setContentText("$why. العدد محفوظ.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$why. العدد محفوظ، ويمكنك أن تكمل من مكانه."))
             .setContentIntent(open(this))
             .setAutoCancel(true)
-            .setSilent(true)
+            .setPriority(if (loud) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
+            .setSilent(!loud)
+            .addAction(0, "أكمل", again())
             .build()
         try {
             NotificationManagerCompat.from(this).notify(NOTE_DONE, n)
         } catch (_: SecurityException) {
         }
     }
+
+    /** «أكمل» من الإشعار: الخدمة قد تكون أُغلقت، فتبدأ من جديد في الواجهة الأمامية. */
+    private fun again(): PendingIntent = PendingIntent.getForegroundService(
+        this, 4, Intent(this, PaceService::class.java).setAction(ACTION_MORE),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun action(name: String, code: Int): PendingIntent = PendingIntent.getService(
         this, code, Intent(this, PaceService::class.java).setAction(name),
@@ -247,21 +315,35 @@ class PaceService : Service() {
 
     companion object {
         private const val CHANNEL = "pace"
+        private const val CHANNEL_STOP = "pace_stop"
         private const val NOTE = 230
         private const val NOTE_DONE = 231
         private const val NOTE_EVERY = 10
         private const val IDLE_MS = 15 * 60_000L
+        private const val LATE_MS = 5_000L
+        private const val BACK_MS = 3 * 60_000L
+        private const val AWAY_SEC = 2 * 60 * 60
         private const val MAX_MS = 6 * 60 * 60_000L
         private const val ORANGE = 0xFFFF5A1F.toInt()
         internal const val ACTION_PLAY = "app.wird.PACE_PLAY"
         internal const val ACTION_PAUSE = "app.wird.PACE_PAUSE"
         internal const val ACTION_FINISH = "app.wird.PACE_FINISH"
+        internal const val ACTION_MORE = "app.wird.PACE_MORE"
         private const val ACTION_TUNE = "app.wird.PACE_TUNE"
 
         private fun channel(context: Context) {
             context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
                 NotificationChannel(CHANNEL, "جلسة بلا لمس", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "عدد الجلسة وأزرار إيقافها أثناء العدّ والشاشة مطفأة"
+                    setShowBadge(false)
+                },
+            )
+            context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+                NotificationChannel(CHANNEL_STOP, "توقف جلسة بلا لمس", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "يخبرك فورًا إن توقفت الجلسة من غير يدك، ولماذا"
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 180, 120, 180)
+                    setSound(null, null)
                     setShowBadge(false)
                 },
             )
@@ -279,13 +361,16 @@ class PaceService : Service() {
         fun begin(context: Context, s: PaceSession) {
             if (PaceStore.session.value.phase != PacePhase.IDLE) return
             NotificationManagerCompat.from(context).cancel(NOTE_DONE)
-            PaceStore.set(context, s.copy(phase = PacePhase.PAUSED, count = 0, seconds = 0, stop = null))
+            PaceStore.set(context, s.copy(phase = PacePhase.PAUSED, count = 0, seconds = 0, stop = null, startAt = System.currentTimeMillis(), endAt = 0))
             send(context, ACTION_PLAY)
         }
 
         fun resume(context: Context) = send(context, ACTION_PLAY)
         fun pause(context: Context) = send(context, ACTION_PAUSE)
         fun finish(context: Context) = send(context, ACTION_FINISH)
+
+        /** يكمل جلسة انتهت قبل أن تُحفظ. */
+        fun more(context: Context) = send(context, ACTION_MORE)
 
         /** سرعة أو علوّ جديد أثناء الجلسة. */
         fun tune(context: Context, perMinute: Double) {

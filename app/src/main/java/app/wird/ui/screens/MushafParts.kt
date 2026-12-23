@@ -32,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wird.domain.Mushaf
 import app.wird.ui.WirdState
-import app.wird.ui.components.CallToAction
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.LineButton
 import app.wird.ui.components.ShamsaMark
 import app.wird.ui.components.press
+import app.wird.data.PaperStore
+import app.wird.domain.Istighfar
+import app.wird.domain.Readings
 import app.wird.ui.theme.Alexandria
 import app.wird.ui.theme.Amiri
 import app.wird.ui.theme.Wird
@@ -154,42 +156,11 @@ private fun DrawScope.diamond(center: Offset, r: Float, color: Color) {
     drawPath(p, color)
 }
 
-/** عند إغلاق البقرة بعد آخر صفحاتها: هل أتممتها؟ */
-@Composable
-internal fun BaqaraDoneSheet(onYes: () -> Unit, onNo: () -> Unit) {
-    val c = Wird.colors
-    Box(Modifier.fillMaxSize().background(c.ink.copy(alpha = 0.35f)), contentAlignment = Alignment.BottomCenter) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(c.paper, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-                .navigationBarsPadding()
-                .padding(vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            ShamsaMark(size = 48.dp)
-            Spacer(Modifier.height(12.dp))
-            Text("أتممتَ سورة البقرة؟", style = WirdType.section, color = c.ink)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "بسجّلها لك بقرة اليوم، والمرة الجاية بتبدأ من أولها.",
-                style = WirdType.body,
-                color = c.muted,
-                modifier = Modifier.padding(horizontal = Gutter),
-            )
-            Spacer(Modifier.height(16.dp))
-            CallToAction("نعم، أتممتها", "تُضاف إلى عدّاد البقرة") { onYes() }
-            Spacer(Modifier.height(8.dp))
-            LineButton("ليس بعد", Modifier.padding(horizontal = Gutter).fillMaxWidth(), minHeight = 50.dp, onClick = onNo)
-        }
-    }
-}
-
 /**
  * بطاقة «المصحف» في اليوم: بابان، ختمتك من حيث وقفت، وسورة البقرة من حيث وصلت فيها اليوم.
  */
 @Composable
-internal fun MushafTodayCard(state: WirdState, onKhatma: () -> Unit, onBaqara: () -> Unit) {
+internal fun MushafTodayCard(state: WirdState, onKhatma: () -> Unit, onBaqara: () -> Unit, onPaper: () -> Unit = {}) {
     val c = Wird.colors
     val ctx = LocalContext.current
     val bPage = MushafPrefs.baqara(ctx)
@@ -219,7 +190,8 @@ internal fun MushafTodayCard(state: WirdState, onKhatma: () -> Unit, onBaqara: (
             MushafDoor(
                 title = "سورة البقرة",
                 line = when {
-                    bDone > 0 -> "كمّل من الصفحة ${bDone + 1} من ${Mushaf.BAQARA}"
+                    bDone > 0 -> "كمّل من الصفحة ${bDone + 1} من ${Mushaf.BAQARA}" +
+                        (Readings.open(state.acts, bPage)?.takeIf { it.minutes > 0 }?.let { " · ${it.minutes} د حتى الآن" } ?: "")
                     readToday > 0 -> "قرأتها اليوم ×$readToday، اقرأها مرة أخرى"
                     else -> "ابدأها من أولها"
                 },
@@ -228,7 +200,24 @@ internal fun MushafTodayCard(state: WirdState, onKhatma: () -> Unit, onBaqara: (
                 onClick = onBaqara,
             )
         }
-        Spacer(Modifier.height(6.dp))
+        // مصحفك الورقي له ساعته أيضًا
+        val paper = PaperStore.load(ctx)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .press(haptic = true, label = "ساعة المصحف الورقي", onClick = onPaper)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (paper == null) "تقرأ من مصحف ورقي؟ شغّل ساعته" else "ساعة مصحفك: ${Istighfar.duration((PaperStore.now(paper) / 1000).toInt())}" + if (paper.running) "" else " · متوقفة",
+                style = WirdType.small.copy(fontWeight = if (paper == null) FontWeight.Normal else FontWeight.SemiBold),
+                color = if (paper == null) c.paper.copy(alpha = 0.7f) else c.paper,
+                modifier = Modifier.weight(1f),
+            )
+            Text("←", style = WirdType.small.copy(fontWeight = FontWeight.Bold), color = c.accent)
+        }
     }
 }
 

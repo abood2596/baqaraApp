@@ -58,6 +58,16 @@ import app.wird.ui.components.LineButton
 import app.wird.ui.components.Note
 import app.wird.ui.components.ShamsaMark
 import app.wird.ui.components.press
+import android.os.SystemClock
+import androidx.lifecycle.compose.LifecycleStartEffect
+import app.wird.data.ActEntity
+import app.wird.domain.ActKind
+import app.wird.domain.Fmt
+import app.wird.domain.Istighfar
+import app.wird.domain.Marks
+import app.wird.domain.ReadMeter
+import app.wird.domain.Readings
+import app.wird.domain.Trust
 import app.wird.ui.theme.Alexandria
 import app.wird.ui.theme.Amiri
 import app.wird.ui.theme.Wird
@@ -116,6 +126,49 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     var chrome by rememberSaveable { mutableStateOf(readerChromeOnOpen) }
     var sheet by rememberSaveable { mutableStateOf(readerStartSheet) }
     val read = remember { mutableStateListOf<Int>() }
+    // ساعة القراءة: مخفية وأنت تقرأ، وتظهر حين تُتم. تقف حين تغيب الشاشة
+    val range = if (baqara) Mushaf.BAQARA_FIRST..Mushaf.BAQARA_LAST else 1..Mushaf.TOTAL
+    val startAt = remember { System.currentTimeMillis() }
+    val day = remember { state.todayKey }
+    val runId = rememberSaveable { if (baqara) Readings.open(state.acts, startPage)?.id ?: startAt else 0L }
+    val meter = remember { ReadMeter.of(Readings.pageSeconds(state.acts)).also { it.open(page, SystemClock.elapsedRealtime()) } }
+    var sealed by remember { mutableStateOf(false) }
+
+    /** الدفعة كما هي الآن، أو null إن لم تُقرأ فيها صفحة. */
+    fun part(): ActEntity? {
+        meter.touch(SystemClock.elapsedRealtime())
+        val pages = meter.read(range)
+        if (pages.isEmpty()) return null
+        val stops = meter.stopsIn(range).filterKeys { it in pages }
+        return ActEntity(
+            day = day,
+            kind = (if (baqara) ActKind.BAQARA else ActKind.READ).key,
+            startAt = startAt,
+            endAt = maxOf(startAt, System.currentTimeMillis()),
+            activeSec = pages.values.sum(),
+            pausedSec = (meter.hiddenMs / 1000).toInt() + stops.values.sum(),
+            pauses = meter.hides + stops.size,
+            amount = pages.size,
+            fromPage = pages.keys.min(),
+            toPage = pages.keys.max(),
+            trust = Trust.MEASURED.key,
+            slot = -1,
+            runId = runId,
+            marks = Marks.pages(pages),
+            stops = Marks.pages(stops),
+        )
+    }
+    fun keep() {
+        if (!sealed) part()?.let { vm.saveAct(it) }
+    }
+    LifecycleStartEffect(Unit) {
+        // نافذة الإتمام ليست قراءة
+        if (sheet != "baqara") meter.show(SystemClock.elapsedRealtime())
+        onStopOrDispose {
+            meter.hide(SystemClock.elapsedRealtime())
+            keep()
+        }
+    }
     val scope = rememberCoroutineScope()
     var marks by remember { mutableStateOf(MushafPrefs.marks(ctx)) }
     var style by remember { mutableStateOf(MushafPrefs.style(ctx)) }
@@ -133,6 +186,8 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
 
     var sawBaqaraEnd by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(page) {
+        meter.turn(page, SystemClock.elapsedRealtime())
+        keep()
         MushafPrefs.save(ctx, page)
         if (baqara && page in Mushaf.BAQARA_FIRST..Mushaf.BAQARA_LAST) MushafPrefs.saveBaqara(ctx, page)
         if (page == Mushaf.BAQARA_LAST) sawBaqaraEnd = true
@@ -149,7 +204,16 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     fun close() {
         when {
             sheet != null -> onClose()
-            baqara && sawBaqaraEnd -> sheet = "baqara"
+            baqara && sawBaqaraEnd -> {
+                meter.hide(SystemClock.elapsedRealtime())
+                sheet = "baqara"
+            }
+            baqara -> {
+                part()?.let {
+                    vm.toast("${Fmt.pages(it.amount)} في ${Istighfar.duration(it.activeSec)}. مكانك محفوظ")
+                }
+                onClose()
+            }
             !baqara && !state.finished && maxRead >= state.next -> sheet = "log"
             else -> onClose()
         }
@@ -167,7 +231,10 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
                 n = i + 1,
                 text = text,
                 style = style,
-                modifier = Modifier.pointerInput(Unit) { detectTapGestures { chrome = !chrome } },
+                modifier = Modifier.pointerInput(Unit) { detectTapGestures {
+                        meter.touch(SystemClock.elapsedRealtime())
+                        chrome = !chrome
+                    } },
             )
         }
 
@@ -211,14 +278,20 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
                 from = state.next,
                 to = maxRead,
                 onLog = {
-                    vm.saveSession(state.window, false, maxRead)
+                    val a = part()
+                    sealed = true
+                    if (a == null) vm.saveSession(state.window, false, maxRead) else vm.saveKhatma(state.window, maxRead, a)
                     onClose()
                 },
                 onSkip = onClose,
             )
-            "baqara" -> BaqaraDoneSheet(
-                onYes = {
-                    vm.saveSession(state.window, true, state.last)
+            "baqara" -> BaqaraDone(
+                reading = remember { finished(state.acts, runId, part()) },
+                before = state.readings.filter { it.full && it.id != runId },
+                onSave = { keepStops ->
+                    part()?.let { vm.saveAct(it) }
+                    sealed = true
+                    vm.finishBaqara(state.window, runId, keepStops)
                     MushafPrefs.saveBaqara(ctx, Mushaf.BAQARA_FIRST)
                     onClose()
                 },

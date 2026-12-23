@@ -50,9 +50,25 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
 
     @Test
     fun capture() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Gaza"))
         val state = sampleState(blank = name == "empty").let {
             if (name == "dhikr" || name.startsWith("isg") || name.startsWith("pace")) isgSample(it, name) else it
+        }.let { st ->
+            // دفتر فيه ست قراءات سابقة، وقراءة اليوم دفعتان من ثلاث
+            if (name in setOf("reading-done", "today-reading", "times")) st.copy(acts = readingSample(st.today, name == "reading-done"))
+            else if (name.startsWith("book")) bookSample(isgSample(st, name), heavy = name == "book-heavy") else st
         }
+        app.wird.ui.screens.sittingStart = if (name == "book-sitting") state.acts.last { it.kind == "isg" && it.trust == "measured" } else null
+        app.wird.ui.screens.dayOpenStart = when (name) {
+            "book-open-read" -> state.acts.last { it.kind == "baqara" && it.closed }.startAt
+            "book-open-isg" -> state.acts.last { it.kind == "isg" && it.trust == "measured" && it.day != state.todayKey }.startAt
+            "book-open-paced" -> state.acts.last { it.kind == "isg" && it.trust == "paced" && it.day != state.todayKey }.startAt
+            else -> null
+        }
+        // جمل اليوم تبدأ من جديد في كل لقطة
+        rule.activity.getSharedPreferences("wird_ui", android.content.Context.MODE_PRIVATE).edit().remove("insights_said").commit()
+        if (name.startsWith("book")) app.wird.ui.screens.MushafPrefs.saveBaqara(rule.activity, 37)
+        app.wird.ui.screens.paperStart = if (name == "paper-run") app.wird.data.PaperClock(1_797_940_000_000, 1_334_000) else null
         // جلسة «بلا لمس» في كل حالاتها
         app.wird.ui.screens.paceStartMeasuring = name == "pace-measure"
         val pace = PaceSession(day = state.todayKey, slot = 2, count = 240, goal = 350, perMinute = 47.6, seconds = 302)
@@ -62,6 +78,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                 "pace-run" -> pace.copy(phase = PacePhase.RUNNING)
                 "pace-call" -> pace.copy(phase = PacePhase.PAUSED, stop = PaceStop.CALL)
                 "pace-done" -> pace.copy(phase = PacePhase.DONE, count = 350, seconds = 441, stop = PaceStop.GOAL)
+                "pace-over" -> pace.copy(phase = PacePhase.RUNNING, count = 412, stopAtGoal = false)
                 else -> PaceSession()
             },
         )
@@ -74,7 +91,11 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
         rule.activity.getSharedPreferences("wird_ui", android.content.Context.MODE_PRIVATE).edit()
             .putString("page_style", if (name == "mushaf-framed") "framed" else "open").commit()
         app.wird.ui.screens.readerChromeOnOpen = name !in setOf("mushaf", "mushaf-open", "mushaf-framed")
-        app.wird.ui.screens.readerStartSheet = if (name == "mushaf-library") "more" else null
+        app.wird.ui.screens.readerStartSheet = when (name) {
+            "mushaf-library" -> "more"
+            "reading-done" -> "baqara"
+            else -> null
+        }
         if (name == "mushaf-loading") {
             // نثبّت لحظة التنزيل: التقدّم عند منتصفه تقريبًا والساعة متوقفة
             rule.mainClock.autoAdvance = false
@@ -88,9 +109,9 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                     vm = NoActions,
                     startTab = when (name) {
                         "khatma" -> Tab.KHATMA
-                        "ledger", "trace" -> Tab.TRACE
-                        "dhikr", "isg-counter", "isg-reports", "isg-log", "isg-speed" -> Tab.DHIKR
-                        "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done" -> Tab.DHIKR
+                        "ledger", "trace", "times", "book-athar" -> Tab.TRACE
+                        "dhikr", "book-dhikr", "isg-counter", "isg-reports", "isg-log", "isg-speed" -> Tab.DHIKR
+                        "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over" -> Tab.DHIKR
                         "settings" -> Tab.SETTINGS
                         else -> Tab.TODAY
                     },
@@ -101,7 +122,10 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "isg-counter" -> "counter:0"
                         "isg-reports" -> "reports"
                         "isg-log" -> "log"
-                        "isg-speed" -> "speed"
+                        "isg-speed", "book-speed" -> "speed"
+                        "book-log" -> "log"
+                        "book-pace" -> "pace:3"
+                        "book-sitting" -> "counter:2"
                         else -> if (name.startsWith("pace")) "pace:2" else null
                     },
                     startMushaf = when (name) {
@@ -110,9 +134,17 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "mushaf-baqara" -> 20
                         "mushaf-open", "mushaf-framed", "mushaf-library" -> 250
                         "mushaf-loading" -> 3
+                        "reading-done" -> 49
                         else -> null
                     },
-                    startBaqara = name == "mushaf-baqara",
+                    startBaqara = name == "mushaf-baqara" || name == "reading-done",
+                    startPaper = name == "paper" || name == "paper-run",
+                    startDay = when (name) {
+                        "book-day" -> state.today
+                        "book-yesterday", "book-open-read", "book-open-isg", "book-open-paced" -> state.today.minusDays(1)
+                        "book-old" -> state.today.minusDays(12)
+                        else -> null
+                    },
                     glass = false,
                 )
             }
@@ -138,7 +170,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
+            listOf("today", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }
@@ -146,13 +178,13 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
 /** لقطات بطول كبير لرؤية الشاشة كاملة دون تمرير. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h1900dp-hdpi")
+@Config(sdk = [34], qualifiers = "w393dp-h2700dp-hdpi")
 class FullScreenshotTest(name: String) : ScreenshotBase(name, false, "-full") {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun params(): List<Array<Any>> =
-            listOf("today", "khatma", "dhikr", "isg-reports", "isg-log", "pace-setup", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
+            listOf("today", "book-today", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-open-paced", "book-old", "book-dhikr", "book-log", "book-speed", "book-pace", "book-sitting", "today-reading", "reading-done", "times", "khatma", "dhikr", "isg-reports", "isg-log", "pace-setup", "ledger", "trace", "settings").map { arrayOf<Any>(it) }
     }
 }
 
@@ -264,4 +296,19 @@ private fun isgSample(st: WirdState, shot: String): WirdState {
             ),
         ),
     )
+}
+
+/** ست قراءات كاملة سابقة، وقراءة اليوم على دفعتين (وثالثة تكملها إن كانت [whole]). */
+internal fun readingSample(today: java.time.LocalDate, whole: Boolean): List<app.wird.data.ActEntity> {
+    fun part(day: java.time.LocalDate, run: Long, start: Long, pages: IntRange, sec: Int, closed: Boolean, stops: String = "") = app.wird.data.ActEntity(
+        day = Fmt.key(day), kind = "baqara", startAt = start, endAt = start + 60_000,
+        activeSec = pages.sumOf { sec + (it * 7) % 13 - 6 }, amount = pages.count(), fromPage = pages.first, toPage = pages.last,
+        trust = "measured", runId = run, closed = closed, at = if (closed) "15:00" else "",
+        marks = app.wird.domain.Marks.pages(pages.associateWith { sec + (it * 7) % 13 - 6 }), stops = stops,
+    )
+    val old = listOf(58, 62, 55, 57, 61, 60).mapIndexed { i, m ->
+        part(today.minusDays(6L - i), 1_000L + i, 1_000L + i, 2..49, m * 60 / 48, true)
+    }
+    val now = listOf(part(today, 9_000, 9_000, 2..21, 60, false), part(today, 9_000, 9_500, 22..36, 64, false, stops = "30:420"))
+    return old + now + if (whole) listOf(part(today, 9_000, 9_900, 37..49, 64, false)) else emptyList()
 }

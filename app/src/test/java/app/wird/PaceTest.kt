@@ -146,6 +146,22 @@ class PaceTest {
     }
 
     @Test
+    fun openSessionRingsAtItsNumberAndGoesOn() {
+        val m = PaceMixer(bank, 120.0, 1f, 5, 0, cue = false, random = Random(3), stopAtGoal = false)
+        val (beats, out) = run(m, 10)
+        assertNull(m.endFrame)
+        assertTrue(beats.size > 12)
+        fun peak(b: PaceBeat) = (b.frame.toInt() until b.frame.toInt() + 5_000).maxOf { out[it].toInt() }
+        assertTrue(peak(beats[4]) in 8_900..9_300)
+        assertTrue(peak(beats[7]) < 200)
+        // بلا عدد: لا ختام
+        val free = PaceMixer(bank, 120.0, 1f, 0, 0, cue = false, random = Random(3), stopAtGoal = false)
+        assertTrue(run(free, 10).second.maxOf { it.toInt() } < 200)
+        assertEquals("240 وزيادة 10", Pace.ofGoal(250, 240))
+        assertEquals("بلا عدد محدد", Pace.ofGoal(250, 0))
+    }
+
+    @Test
     fun samePulseTakeNeverRepeats() {
         val m = PaceMixer(bank, 150.0, 1f, 1_000, cue = false, random = Random(1))
         val (beats, out) = run(m, 60)
@@ -186,7 +202,9 @@ class PaceTest {
         assertEquals(300, Istighfar.day("2026-12-22", row, 5_000).paced)
         assertEquals(100, Istighfar.day("2026-12-22", row + (Istighfar.TOTAL to 100), 5_000).paced)
         assertEquals(350, Pace.suggestGoal(650, 1_000, 2_150, 5_000, 2))
-        assertEquals(100, Pace.suggestGoal(1_000, 1_000, 2_150, 5_000, 2))
+        // 900 من الألف: الباقي 100. وإن لم يبق شيء فالجلسة بلا عدد، لا مئة
+        assertEquals(100, Pace.suggestGoal(900, 1_000, 900, 5_000, 2))
+        assertEquals(0, Pace.suggestGoal(1_000, 1_000, 2_150, 5_000, 2))
         assertEquals(1_000, Pace.suggestGoal(0, 0, 2_150, 5_000, null))
     }
 }

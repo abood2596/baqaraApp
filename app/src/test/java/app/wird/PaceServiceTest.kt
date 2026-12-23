@@ -82,6 +82,50 @@ class PaceServiceTest {
     }
 
     @Test
+    fun shortInterruptionResumesByItself() {
+        ready(1_000_000)
+        val c = Robolectric.buildService(PaceService::class.java, intent(PaceService.ACTION_PLAY)).create().startCommand(0, 1)
+        waitFor("beats") { now.count >= 3 }
+        val l = shadowOf(ctx.getSystemService(AudioManager::class.java)).lastAudioFocusRequest.listener
+        l.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        assertEquals(PacePhase.PAUSED, now.phase)
+        val held = now.count
+        l.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertEquals(PacePhase.RUNNING, now.phase)
+        waitFor("back") { now.count > held }
+        // فقدان دائم: تبقى متوقفة حتى يتابع صاحبها
+        l.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
+        l.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        assertEquals(PacePhase.PAUSED, now.phase)
+        c.destroy()
+    }
+
+    @Test
+    fun finishedSessionCanGoOnPastItsNumber() {
+        ready(20)
+        val c = Robolectric.buildService(PaceService::class.java, intent(PaceService.ACTION_PLAY)).create().startCommand(0, 1)
+        waitFor("goal") { now.phase == PacePhase.DONE }
+        c.withIntent(intent(PaceService.ACTION_MORE)).startCommand(0, 2)
+        waitFor("more") { now.count > 30 }
+        assertEquals(PacePhase.RUNNING, now.phase)
+        c.withIntent(intent(PaceService.ACTION_FINISH)).startCommand(0, 3)
+        assertEquals(PaceStop.USER, now.stop)
+        c.destroy()
+    }
+
+    @Test
+    fun systemKillIsToldWithItsNumber() {
+        // عاد التطبيق بعد إغلاق مفاجئ: النظام يعيد الخدمة بلا طلب
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        PaceStore.set(ctx, PaceSession(PacePhase.RUNNING, "2026-12-22", 2, 137, 1_000, 60.0).recovered())
+        Robolectric.buildService(PaceService::class.java).create().get().onStartCommand(null, 0, 1)
+        val n = shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single()
+        assertEquals("انتهت الجلسة عند 137", n.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertEquals("pace_stop", n.channelId)
+        assertEquals(137, now.count)
+    }
+
+    @Test
     fun savedCountIsMarkedAsPaced() = runBlocking {
         val repo = WirdRepository.get(ctx)
         val day = "2026-12-22"

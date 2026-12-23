@@ -55,16 +55,22 @@ enum class ReadWindow(val title: String, val short: String) {
  * أجزاء اليوم كما يعرفها التطبيق كله، بالأسماء التي يقولها الناس:
  * هي نفسها حدود جلسات الاستغفار، فلا يقول التطبيق «فجر» في مكان و«الضحى» في آخر.
  */
-enum class DayPart(val title: String) {
-    LATE_NIGHT("آخر الليل"),
-    FAJR("الفجر"),
-    SUNRISE("الشروق"),
-    DUHA("الضحى"),
-    DHUHR("الظهر"),
-    ASR("العصر"),
-    MAGHRIB("المغرب"),
-    ISHA("العشاء"),
-    NIGHT("الليل");
+enum class DayPart(
+    val title: String,
+    /** وقت القراءة الذي يقع فيه، وفترة العهد، وجلسة الاستغفار: تقسيم واحد لليوم كله. */
+    val window: ReadWindow,
+    val period: AhdPeriod,
+    val slot: Int,
+) {
+    LATE_NIGHT("آخر الليل", ReadWindow.NIGHT, AhdPeriod.NIGHT, 6),
+    FAJR("الفجر", ReadWindow.FAJR, AhdPeriod.DAWN, 0),
+    SUNRISE("الشروق", ReadWindow.FAJR, AhdPeriod.DAY, 0),
+    DUHA("الضحى", ReadWindow.FAJR, AhdPeriod.DAY, 1),
+    DHUHR("الظهر", ReadWindow.DHUHR, AhdPeriod.DAY, 2),
+    ASR("العصر", ReadWindow.ASR, AhdPeriod.EVENING, 3),
+    MAGHRIB("المغرب", ReadWindow.MAGHRIB, AhdPeriod.EVENING, 4),
+    ISHA("العشاء", ReadWindow.NIGHT, AhdPeriod.NIGHT, 5),
+    NIGHT("الليل", ReadWindow.NIGHT, AhdPeriod.NIGHT, 6);
 
     companion object {
         /** «الليل» يبدأ مع جلسة «قبل النوم» في الاستغفار: بعد العشاء بساعة ونصف، وليس قبل التاسعة والنصف. */
@@ -95,14 +101,7 @@ object DayClock {
         return if (m < fajrMinutes) d.minusDays(1) else d
     }
 
-    fun windowAt(minutes: Int, t: DayTimes): ReadWindow = when {
-        minutes < t.fajr -> ReadWindow.NIGHT
-        minutes < t.dhuhr -> ReadWindow.FAJR
-        minutes < t.asr -> ReadWindow.DHUHR
-        minutes < t.maghrib -> ReadWindow.ASR
-        minutes < t.isha -> ReadWindow.MAGHRIB
-        else -> ReadWindow.NIGHT
-    }
+    fun windowAt(minutes: Int, t: DayTimes): ReadWindow = DayPart.at(minutes, t).window
 
     fun isFriday(day: LocalDate): Boolean = day.dayOfWeek == DayOfWeek.FRIDAY
 
@@ -194,6 +193,7 @@ object Fmt {
     fun dayName(d: LocalDate): String = DAYS.getValue(d.dayOfWeek)
     fun shortDay(d: LocalDate): String = SHORT_DAYS.getValue(d.dayOfWeek)
     fun dayMonth(d: LocalDate): String = "${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
+    fun month(d: LocalDate): String = "${MONTHS[d.monthValue - 1]} ${d.year}"
     fun date(d: LocalDate): String = "${dayName(d)} ${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
     fun key(d: LocalDate): String = "${d.year}-${pad(d.monthValue)}-${pad(d.dayOfMonth)}"
 

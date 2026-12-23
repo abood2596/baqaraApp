@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import app.wird.domain.Faith
 import app.wird.domain.Fmt
 import app.wird.domain.Habit
+import app.wird.domain.InsightDo
 import app.wird.domain.Mushaf
 import app.wird.domain.ReadWindow
 import app.wird.domain.Stats
@@ -50,7 +51,6 @@ import app.wird.ui.components.DuaBlock
 import app.wird.ui.components.IslamicPattern
 import app.wird.ui.components.FoldBody
 import app.wird.ui.components.FoldHeader
-import app.wird.ui.components.NudgeLine
 import app.wird.ui.components.rememberFold
 import app.wird.ui.components.Kicker
 import app.wird.ui.components.LineButton
@@ -84,11 +84,12 @@ fun TodayScreen(
     onIstighfar: () -> Unit = {},
     onOpenMushaf: (Int) -> Unit = {},
     onOpenBaqara: () -> Unit = {},
+    onOpenPaper: () -> Unit = {},
+    onOpenPace: () -> Unit = {},
+    onOpenDay: () -> Unit = {},
 ) {
     val c = Wird.colors
     val day = state.day
-    val ledger = state.ledger
-    val streak = Stats.streak(state.days, state.today)
 
     Column(
         Modifier
@@ -113,17 +114,27 @@ fun TodayScreen(
         // «الآن»: وقتك الحالي، والجلسة، وجلسة الاستغفار، قبل أي شيء آخر
         PrayerRibbon(state, selectedWindow, onSelectWindow)
 
+        // جملة واحدة: ما ينفعك الآن من وقتك وسرعتك
         Spacer(Modifier.height(14.dp))
+        DaySentence(state, onOpenDay) {
+            when (it) {
+                InsightDo.BAQARA -> onOpenBaqara()
+                InsightDo.COUNTER -> onIstighfar()
+                InsightDo.PACE -> onOpenPace()
+                InsightDo.MULK -> onToggle(Habit.MULK)
+                InsightDo.KAHF -> onToggle(Habit.KAHF)
+                InsightDo.NONE -> {}
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
         CallToAction(
             title = if (state.finished) "سجّل قراءة البقرة" else "سجّل جلسة قراءة",
             subtitle = selectedWindow.title + if (state.finished) " · أتممتَ الختمة" else " · من الصفحة ${state.next}",
             onClick = onOpenSession,
         )
         Spacer(Modifier.height(10.dp))
-        MushafTodayCard(state, onKhatma = { onOpenMushaf(state.next) }, onBaqara = onOpenBaqara)
-
-        Spacer(Modifier.height(10.dp))
-        NudgeLine(Faith.nudge(day.baqara, streak, state.window))
+        MushafTodayCard(state, onKhatma = { onOpenMushaf(state.next) }, onBaqara = onOpenBaqara, onPaper = onOpenPaper)
 
         Spacer(Modifier.height(12.dp))
         IstighfarTodayCard(state, onIstighfar)
@@ -154,52 +165,6 @@ fun TodayScreen(
                 }
             }
         }
-        if (state.todaySessions.isNotEmpty()) {
-            val sessions = state.todaySessions
-            var sessOpen by rememberFold("today_sessions", default = false)
-            FoldHeader(
-                "جلسات اليوم",
-                "${sessions.size} · ${Fmt.pages(ledger.total)}",
-                sessOpen,
-                onToggle = { sessOpen = !sessOpen },
-            )
-            FoldBody(sessOpen) {
-            Note("يمكنك التراجع عن آخر جلسة فقط")
-            sessions.forEachIndexed { i, s ->
-                ListRow(minHeight = 58.dp) {
-                    Column(Modifier.weight(1f)) {
-                        val kind = when {
-                            s.baqara && s.pages > 0 -> "البقرة والختمة"
-                            s.baqara -> "البقرة"
-                            else -> "الختمة"
-                        }
-                        Text(
-                            ReadWindow.at(s.slot).short + " · " + kind,
-                            style = WirdType.body,
-                            color = c.ink,
-                        )
-                        Text(Fmt.clockOf(s.at), style = WirdType.small, color = c.muted)
-                    }
-                    Text(
-                        if (s.pages > 0) "${s.fromPage}–${s.toPage}" else "—",
-                        style = WirdType.value,
-                        color = c.ink,
-                    )
-                    if (i == sessions.lastIndex) {
-                        Box(
-                            Modifier
-                                .size(44.dp)
-                                .press(label = "التراجع عن آخر جلسة", haptic = true, onClick = onUndo),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("×", style = WirdType.value.copy(fontWeight = FontWeight.Normal), color = c.muted)
-                        }
-                    }
-                }
-            }
-            }
-        }
-
         ListRow(onClick = onPastDays, minHeight = 52.dp) {
             Column(Modifier.weight(1f)) {
                 Text("سجّل أيامًا سابقة", style = WirdType.label.copy(fontWeight = FontWeight.SemiBold), color = c.ink)

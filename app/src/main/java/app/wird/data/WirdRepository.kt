@@ -9,6 +9,11 @@ import app.wird.domain.Fmt
 import app.wird.domain.Habit
 import app.wird.domain.Mushaf
 import app.wird.domain.PrayerCalc
+import app.wird.domain.ActKind
+import app.wird.domain.Marks
+import app.wird.domain.Trust
+import app.wird.domain.isOf
+import app.wird.domain.pageSeconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -44,6 +49,7 @@ class WirdRepository internal constructor(
     val days: Flow<List<DayEntity>> = dao.daysFlow()
     val sessions: Flow<List<SessionEntity>> = dao.sessionsFlow()
     val dhikr: Flow<List<DhikrEntity>> = dao.dhikrFlow()
+    val acts: Flow<List<ActEntity>> = dao.actsFlow()
 
     /** يضبط عدد ذكر في يوم ما؛ الصفر يمحوه. */
     suspend fun setDhikr(day: String, item: String, count: Int) {
@@ -74,9 +80,73 @@ class WirdRepository internal constructor(
         total
     }
 
+    /** يحفظ جلسة في الدفتر، أو يحدّثها إن حُفظت من قبل ببدايتها نفسها. */
+    suspend fun saveAct(a: ActEntity) = db.withTransaction {
+        val old = dao.act(a.kind, a.startAt)
+        // دفعة أُغلقت بها قراءة لا تعود مفتوحة إن وصل بعدها حفظ متأخر
+        dao.saveAct(if (old == null) a.copy(id = 0) else a.copy(id = old.id, closed = a.closed || old.closed, at = a.at.ifEmpty { old.at }))
+    }
+
+    suspend fun acts(): List<ActEntity> = dao.acts()
+
+    /** يحذف جلسة. الاستغفار ينقص من كلي يومه وجلسته ووقته معها، والقراءة يُحذف وقتها وحده. */
+    suspend fun deleteAct(a: ActEntity) = db.withTransaction {
+        val old = dao.act(a.kind, a.startAt) ?: return@withTransaction
+        dao.deleteAct(old.id)
+        if (old.kind == ActKind.ISTIGHFAR.key) {
+            istighfar(old.day, old.slot.takeIf { it >= 0 }, -old.amount, 0)
+            addDhikr(old.day, Istighfar.SECONDS, -old.activeSec)
+            if (old.trust == Trust.PACED.key) addDhikr(old.day, Istighfar.PACED, -old.amount)
+        }
+    }
+
+    /** يصحّح عدد جلسة استغفار، ومعه كلي يومها وجلستها بالفرق نفسه. الصفر يحذفها. */
+    suspend fun fixAct(a: ActEntity, count: Int) = db.withTransaction {
+        val old = dao.act(a.kind, a.startAt)?.takeIf { it.kind == ActKind.ISTIGHFAR.key } ?: return@withTransaction
+        val n = count.coerceIn(0, MAX_DHIKR)
+        if (n == 0) {
+            deleteAct(old)
+            return@withTransaction
+        }
+        val more = n - old.amount
+        istighfar(old.day, old.slot.takeIf { it >= 0 }, more, 0)
+        if (old.trust == Trust.PACED.key) addDhikr(old.day, Istighfar.PACED, more)
+        // مئة لم تكتمل بعد التصحيح لا يبقى لها عمود
+        dao.saveAct(old.copy(amount = n, marks = Marks.list(Marks.list(old.marks).take(n / 100))))
+    }
+
+    /** ما قُرئ من المصحف سُجّل جلسةً في الختمة: ينتقل وقته من «قراءة» إلى «ختمة» بصفحات الجلسة نفسها. */
+    suspend fun timeKhatma(a: ActEntity, session: SessionEntity) = db.withTransaction {
+        dao.act(ActKind.READ.key, a.startAt)?.let { dao.deleteAct(it.id) }
+        saveAct(
+            a.copy(
+                kind = ActKind.KHATMA.key, day = session.day, at = session.at,
+                fromPage = session.fromPage, toPage = session.toPage, amount = session.pages,
+            ),
+        )
+    }
+
+    /**
+     * إتمام قراءة للبقرة: تُسجَّل بقرة في اليوم كما كانت تُسجَّل، وتُغلق آخر دفعة بها.
+     * [keepStops] الوقفات الطويلة كانت تدبّرًا فتُضاف إلى الوقت. وإلا بقيت خارجه.
+     */
+    suspend fun closeReading(runId: Long, keepStops: Boolean, session: SessionEntity) = db.withTransaction {
+        val l = dao.run(runId)
+        if (keepStops) {
+            l.filter { it.stops.isNotEmpty() }.forEach { a ->
+                val add = Marks.pages(a.stops)
+                val pages = LinkedHashMap(a.pageSeconds)
+                add.forEach { (p, s) -> pages[p] = (pages[p] ?: 0) + s }
+                dao.saveAct(a.copy(activeSec = a.activeSec + add.values.sum(), marks = Marks.pages(pages), stops = ""))
+            }
+        }
+        dao.run(runId).lastOrNull()?.let { dao.saveAct(it.copy(closed = true, day = session.day, at = session.at)) }
+    }
+
     /** جلسة «بلا لمس»: العدد في الكلي والجلسة، ومعه علامة الإيقاع ووقتها، في معاملة واحدة. */
-    suspend fun addPaced(day: String, slot: Int?, count: Int, seconds: Int, goal: Int): Int = db.withTransaction {
+    suspend fun addPaced(day: String, slot: Int?, count: Int, seconds: Int, goal: Int, act: ActEntity? = null): Int = db.withTransaction {
         val total = istighfar(day, slot, count, goal)
+        if (act != null) saveAct(act)
         addDhikr(day, Istighfar.PACED, count)
         if (seconds > 0) addDhikr(day, Istighfar.SECONDS, seconds)
         total
@@ -146,6 +216,10 @@ class WirdRepository internal constructor(
     suspend fun undoLast(dayKeys: Set<String>): UndoResult? = db.withTransaction {
         val l = dao.latestSession()?.takeIf { it.day in dayKeys } ?: return@withTransaction null
         dao.deleteSession(l.id)
+        // الدفتر يتبع السجل: وقت القراءة حصل فيبقى، لكنه لا يُنسب إلى ختمة أو بقرة تراجعتَ عنها
+        dao.acts().filter { it.isOf(l) }.forEach {
+            dao.saveAct(it.copy(kind = if (it.kind == ActKind.KHATMA.key) ActKind.READ.key else it.kind, closed = false, at = ""))
+        }
         if (l.baqara) {
             dao.day(l.day)?.let { dao.saveDay(it.copy(baqara = (it.baqara - 1).coerceAtLeast(0))) }
         }
@@ -173,14 +247,14 @@ class WirdRepository internal constructor(
     }
 
     /** قراءة الإعدادات والأيام والجلسات في معاملة واحدة، فتكون النسخة متسقة حتى لو حُفظت جلسة في اللحظة نفسها. */
-    suspend fun exportJson(): String = db.withTransaction { Backup.export(currentSettings(), dao.days(), dao.sessions(), dao.dhikrAll(), IsgStore.load(context)) }
+    suspend fun exportJson(): String = db.withTransaction { Backup.export(currentSettings(), dao.days(), dao.sessions(), dao.dhikrAll(), IsgStore.load(context), dao.acts()) }
 
     /** يستبدل كل البيانات بنسخة احتياطية، بعد حفظ نسخة أمان من البيانات الحالية يمكن الرجوع إليها. */
     suspend fun importJson(text: String) {
         // نتحقق من الملف أولًا، فلا نكتب نسخة أمان ولا نمسّ البيانات إن كان الملف غير صالح
         val r = Backup.parse(text, currentSettings())
         safetySnapshot()
-        dao.replaceAll(r.settings, r.days, r.sessions, r.dhikr)
+        dao.replaceAll(r.settings, r.days, r.sessions, r.dhikr, r.acts)
         r.isg?.let { IsgStore.save(context, it) }
     }
 
@@ -202,7 +276,7 @@ class WirdRepository internal constructor(
         withContext(Dispatchers.IO) { snapshots.write(SnapshotKind.SAFETY, json) }
     }
 
-    private suspend fun isEmpty(): Boolean = currentSettings().last == 0 && dao.days().isEmpty() && dao.sessions().isEmpty() && dao.dhikrAll().isEmpty()
+    private suspend fun isEmpty(): Boolean = currentSettings().last == 0 && dao.days().isEmpty() && dao.sessions().isEmpty() && dao.dhikrAll().isEmpty() && dao.acts().isEmpty()
 
     companion object {
         @Volatile private var instance: WirdRepository? = null

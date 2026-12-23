@@ -60,6 +60,8 @@ class PaceMixer(
     cue: Boolean = true,
     lead: Double = 1.5,
     private val random: Random = Random.Default,
+    /** تقف الجلسة عند العدد، أو ترنّ عنده وتكمل. */
+    private val stopAtGoal: Boolean = true,
 ) {
     private class Voice(val data: ShortArray, val gain: Float, val at: Long)
 
@@ -115,10 +117,10 @@ class PaceMixer(
         if (t == take) t = (t + 1) % bank.pulse.pulses.size
         take = t
         voices += Voice(bank.pulse.pulses[t], pulseGain * (0.94f + random.nextFloat() * 0.12f), at)
-        if (scheduled >= goal) {
+        if (goal > 0 && (scheduled == goal || stopAtGoal && scheduled > goal)) {
             val s = at + PACE_RATE / 20
             voices += Voice(bank.end, 1f, s)
-            endFrame = s + bank.end.size
+            if (stopAtGoal) endFrame = s + bank.end.size
         } else if (scheduled % 100 == 0) {
             voices += Voice(bank.hundred, 1f, at + PACE_RATE / 50)
         }

@@ -75,6 +75,27 @@ abstract class WirdDao {
     @Query("DELETE FROM dhikr")
     abstract suspend fun clearDhikr()
 
+    @Query("SELECT * FROM act ORDER BY startAt")
+    abstract fun actsFlow(): Flow<List<ActEntity>>
+
+    @Query("SELECT * FROM act ORDER BY startAt")
+    abstract suspend fun acts(): List<ActEntity>
+
+    @Query("SELECT * FROM act WHERE kind = :kind AND startAt = :startAt")
+    abstract suspend fun act(kind: String, startAt: Long): ActEntity?
+
+    @Query("SELECT * FROM act WHERE runId = :runId ORDER BY startAt")
+    abstract suspend fun run(runId: Long): List<ActEntity>
+
+    @Upsert
+    abstract suspend fun saveAct(a: ActEntity)
+
+    @Query("DELETE FROM act WHERE id = :id")
+    abstract suspend fun deleteAct(id: Long)
+
+    @Query("DELETE FROM act")
+    abstract suspend fun clearActs()
+
     @Query("DELETE FROM day")
     abstract suspend fun clearDays()
 
@@ -84,6 +105,7 @@ abstract class WirdDao {
         days: List<DayEntity>,
         sessions: List<SessionEntity>,
         dhikr: List<DhikrEntity>? = null,
+        acts: List<ActEntity>? = null,
     ) {
         clearSessions()
         clearDays()
@@ -93,6 +115,10 @@ abstract class WirdDao {
         if (dhikr != null) {
             clearDhikr()
             dhikr.forEach { saveDhikr(it) }
+        }
+        if (acts != null) {
+            clearActs()
+            acts.forEach { saveAct(it.copy(id = 0)) }
         }
     }
 }

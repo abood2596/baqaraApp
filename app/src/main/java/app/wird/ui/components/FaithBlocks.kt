@@ -195,22 +195,6 @@ fun BaqaraBank(total: Int, today: Int, onClick: () -> Unit, onQuickAdd: () -> Un
     }
 }
 
-/** جملة تشجيع قصيرة بنجمة ذهبية، تتبدّل بحسب حال يومك. */
-@Composable
-fun NudgeLine(text: String, modifier: Modifier = Modifier) {
-    val c = Wird.colors
-    Row(
-        modifier
-            .padding(horizontal = Gutter)
-            .fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        ShamsaMark(size = 18.dp)
-        Text(text, style = WirdType.note.copy(fontSize = 13.sp), color = c.ink, modifier = Modifier.weight(1f))
-    }
-}
-
 /** دعاء بعد القراءة في إطار ذهبي هادئ، يظهر بعد تسجيل بقرة اليوم. */
 @Composable
 fun DuaBlock(dua: HadithText, modifier: Modifier = Modifier) {

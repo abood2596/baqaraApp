@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wird.domain.Fmt
 import app.wird.domain.Istighfar
 import app.wird.domain.Pace
+import app.wird.domain.Sittings
 import app.wird.domain.PaceMeasure
 import app.wird.domain.PacePhase
 import app.wird.domain.PaceSession
@@ -163,7 +164,10 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
 
     fun begin() {
         PaceAudio.silence()
-        PaceService.begin(ctx, PaceSession(day = state.todayKey, slot = slot, goal = goal, perMinute = rate ?: return))
+        PaceService.begin(
+            ctx,
+            PaceSession(day = state.todayKey, slot = slot, goal = goal, perMinute = rate ?: return, stopAtGoal = p.stopAtGoal && goal > 0),
+        )
     }
     // الإشعار فيه زر الإيقاف. الجلسة تعمل من دونه أيضًا
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { begin() }
@@ -242,13 +246,35 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
         }
         if (rate != null) {
             Spacer(Modifier.height(8.dp))
-            ValueRow("عدد الجلسة", Istighfar.num(goal)) { editGoal = true }
+            Spacer(Modifier.height(6.dp))
+            Segments(
+                listOf("حتى أوقفها أنا", "تقف عند عدد"),
+                if (p.stopAtGoal) 1 else 0,
+                { vm.isgPace(p.copy(stopAtGoal = it == 1)); if (it == 1 && goal == 0) goal = 100 },
+            )
+            ValueRow(if (p.stopAtGoal) "تقف عند" else "رنّة الختام عند", if (goal > 0) Istighfar.num(goal) else "بلا عدد") { editGoal = true }
+            // على قدّ الوقت الباقي قبل الصلاة، من سرعة النبضة نفسها
+            val (prayer, minutes) = state.nextPrayer
+            val fit = Sittings.fit(minutes, rate)
+            if (fit != null && fit != goal) {
+                Text(
+                    "${prayer.title} ${Fmt.inMinutes(minutes)}. على قدّ الوقت: ${Istighfar.num(fit)}",
+                    style = WirdType.label,
+                    color = c.accent,
+                    modifier = Modifier
+                        .padding(horizontal = Gutter)
+                        .press(haptic = true, label = "اجعل العدد $fit") { goal = fit }
+                        .padding(vertical = 13.dp),
+                )
+                Hairline(Modifier.padding(horizontal = Gutter))
+            }
             StepRow(
                 "سرعة النبضة",
                 "${Pace.label(rate)} في الدقيقة",
                 onLess = { vm.isgPace(p.copy(tuned = Pace.step(rate, -1))) },
                 onMore = { vm.isgPace(p.copy(tuned = Pace.step(rate, 1))) },
             )
+            TuneOffer(state, vm)
             if (p.tuned != null && base != null) {
                 Text(
                     "ارجع إلى قياسك ${Pace.label(base.perMinute)}",
@@ -261,8 +287,13 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                 )
             }
             Note(
-                "نحو ${Istighfar.durationMinutes((goal / rate).roundToInt().coerceAtLeast(1))}. ضع الهاتف بجانبك واستغفر مع كل نبضة. " +
-                    "تتوقف وحدها عند تمام العدد أو عند الاتصال.",
+                buildString {
+                    val left = slot?.let { state.isgSettings.slots[it] - today.slots[it] } ?: (state.isgSettings.goal - today.count)
+                    if (left > 0) append("باقي لك ${Istighfar.num(left)} ${if (slot != null) "من جلسة ${Istighfar.SLOTS[slot]}" else "من ورد اليوم"}. ")
+                    if (goal > 0) append("العدد ${Istighfar.num(goal)} نحو ${Istighfar.durationMinutes((goal / rate).roundToInt().coerceAtLeast(1))}. ")
+                    append(if (p.stopAtGoal) "تقف الجلسة عنده وحدها." else if (goal > 0) "ترنّ عنده وتكمل العدّ حتى توقفها." else "تعدّ حتى توقفها.")
+                    append(" وإن قاطعها اتصال أخبرناك فورًا.")
+                },
             )
         }
 
@@ -294,17 +325,17 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
             title = "عدد الجلسة",
             initial = goal,
             max = Pace.MAX_GOAL,
-            note = "تتوقف الجلسة وحدها عنده، ويمكنك إيقافها قبله متى شئت.",
+            note = if (p.stopAtGoal) "تقف الجلسة وحدها عنده." else "ترنّ الجلسة عنده وتكمل. اكتب 0 لتكون بلا عدد.",
             onDismiss = { editGoal = false },
         ) {
-            goal = it.coerceAtLeast(Pace.MIN_GOAL)
+            goal = if (it == 0 && !p.stopAtGoal) 0 else it.coerceAtLeast(Pace.MIN_GOAL)
             editGoal = false
         }
     }
 }
 
 @Composable
-private fun VellumButton(text: String, onClick: () -> Unit) {
+internal fun VellumButton(text: String, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -370,7 +401,7 @@ private fun StepRow(label: String, value: String, onLess: () -> Unit, onMore: ()
 
 /** الإطار الداكن للجلسة، كصفحة المسبحة نفسها. */
 @Composable
-private fun DarkPage(title: String, trailing: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun DarkPage(title: String, trailing: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize().background(INK_FIELD)) {
         Canvas(Modifier.fillMaxSize()) {
             interlace(Color(0xFFC9A24E).copy(alpha = 0.07f), 40.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
@@ -416,7 +447,7 @@ private fun PaceRunning(s: PaceSession, state: WirdState, onClose: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Shamsa(
                 size = 300.dp,
-                progress = if (s.goal > 0) s.count.toFloat() / s.goal else 0f,
+                progress = if (s.goal > 0) s.count.toFloat() / s.goal else (s.count % 100) / 100f,
                 plate = true,
                 plateRadius = 52f,
                 rotation = turn,
@@ -428,13 +459,14 @@ private fun PaceRunning(s: PaceSession, state: WirdState, onClose: () -> Unit) {
                         color = INK_FIELD,
                         maxLines = 1,
                     )
-                    Text("من ${Istighfar.num(s.goal)}", style = WirdType.small.fixedScale(), color = Color(0xFF5E5B4C))
+                    Text(Pace.ofGoal(s.count, s.goal), style = WirdType.small.fixedScale(), color = Color(0xFF5E5B4C), maxLines = 1)
                 }
             }
             Spacer(Modifier.height(14.dp))
             Text(
                 when {
                     running && s.count == 0 -> "ضع الهاتف بجانبك. تبدأ النبضة الآن"
+                    running && s.goal > 0 && s.count >= s.goal && !s.stopAtGoal -> "أتممتَ ${Istighfar.num(s.goal)}، والعدّ مستمر حتى توقفه"
                     running -> "استغفار مع كل نبضة. يمكنك إطفاء الشاشة"
                     s.stop == null || s.stop == PaceStop.USER -> "متوقفة. تكمل من العدد نفسه"
                     else -> s.stop.text + ". تكمل من العدد نفسه"
@@ -499,7 +531,9 @@ private fun PaceDone(s: PaceSession, vm: WirdActions, onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(s.stop?.text ?: "انتهت الجلسة", style = WirdType.section, color = GOLD, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = Gutter))
+            Text("توقفت عند ${Istighfar.num(s.count)}", style = WirdType.section.copy(fontSize = 24.sp, lineHeight = 32.sp), color = VELLUM, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(4.dp))
+            Text(s.stop?.text ?: "انتهت الجلسة", style = WirdType.body, color = GOLD, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
             Spacer(Modifier.height(16.dp))
             Shamsa(size = 280.dp, plate = true, plateRadius = 54f) {
                 Column(
@@ -528,7 +562,10 @@ private fun PaceDone(s: PaceSession, vm: WirdActions, onClose: () -> Unit) {
         Column(Modifier.padding(horizontal = Gutter, vertical = 14.dp)) {
             VellumButton(if (count > 0) "احفظ ${Istighfar.num(count)}" else "أغلق بلا حفظ") { vm.isgSavePaced(s, count) }
             Spacer(Modifier.height(10.dp))
-            DarkButton("لا تحفظها", Modifier.fillMaxWidth()) { dropping = true }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DarkButton("أكمل العدّ", Modifier.weight(1f)) { PaceService.more(ctx) }
+                DarkButton("لا تحفظها", Modifier.weight(1f)) { dropping = true }
+            }
         }
     }
     if (editing) {

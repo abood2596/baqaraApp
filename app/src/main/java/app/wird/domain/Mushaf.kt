@@ -11,6 +11,8 @@ object Mushaf {
     const val BAQARA_LAST = 49
     const val KAHF = 12 // الصفحات 293–304
     const val MULK = 3 // الصفحات 562–564
+    const val KAHF_FIRST = 293
+    const val MULK_FIRST = 562
     const val PAGES_PER_ROW = 20
 
     /** الجزء الذي تقع فيه الصفحة: الجزء الأول 1–21 ثم كل جزء 20 صفحة. */
