@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: user-tour
+  cancel-in-progress: true
+
 jobs:
   tour:
     runs-on: ubuntu-latest
@@ -26,14 +30,18 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Start emulator
+        timeout-minutes: 12
+        env:
+          ANDROID_AVD_HOME: /home/runner/tour-avd
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           SDK="$ANDROID_HOME"
           # no licence prompts are answered here: an unaccepted licence makes this step fail
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;default;x86_64" < /dev/null
           echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n tour -d pixel_5 -k "system-images;android-34;default;x86_64"
           nohup "$SDK/emulator/emulator" -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          "$SDK/platform-tools/adb" wait-for-device
-          timeout 600 bash -c 'until [ "$('"$SDK"'/platform-tools/adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 5; done'
+          timeout 240 "$SDK/platform-tools/adb" wait-for-device || { cat emulator.log; exit 1; }
+          timeout 600 bash -c 'until [ "$('"$SDK"'/platform-tools/adb shell getprop sys.boot_completed | tr -d "\r")" = "1" ]; do sleep 5; done' || { cat emulator.log; exit 1; }
       - name: Tour
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
