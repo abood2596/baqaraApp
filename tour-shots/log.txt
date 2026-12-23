@@ -1,0 +1,35 @@
+== onboarding
+shot 001-first-frame
+shot 002-onboarding-1
+tap 'عندي ختمة جارية' at 540,1163 (after 0 scrolls) size 235x54px
+shot 003-onboarding-typed-175
+shot 004-onboarding-fixed-175
+tap 'حفظ' at 402,1080 (after 0 scrolls) size 79x62px
+shot 005-onboarding-2
+tap 'التالي' at 933,1954 (after 0 scrolls) size 83x66px
+shot 006-onboarding-3
+tap 'ليس الآن' at 540,1057 (after 0 scrolls) size 122x54px
+shot 007-after-onboarding
+== khatma
+tab الختمة
+shot 008-khatma
+shot 009-khatma-s1
+shot 010-khatma-s2
+shot 011-khatma-s3
+== mushaf
+tab الختمة
+tap 'اقرأ من المصحف' at 828,1626 (after 3 scrolls) size 293x66px
+shot failed 012-mushaf-first: cannot identify image file <_io.BytesIO object at 0x7f0d01eaa160>
+shot failed 013-mushaf-loaded: cannot identify image file <_io.BytesIO object at 0x7f0d01eaa160>
+shot failed 014-mushaf-tap: cannot identify image file <_io.BytesIO object at 0x7f0d01eaa160>
+shot failed 015-mushaf-next: cannot identify image file <_io.BytesIO object at 0x7f0d01eaa160>
+  (no ui dump)
+  (no ui dump)
+NOT FOUND 'فهرس السور'
+  (no ui dump)
+  (no ui dump)
+NOT FOUND 'خطوط المصحف'
+shot failed 016-mushaf-exit: cannot identify image file <_io.BytesIO object at 0x7f0d01eaa160>
+  (no ui dump)
+NOT FOUND 'ما بدي أسجّل'
+done
