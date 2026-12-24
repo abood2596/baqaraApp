@@ -100,6 +100,7 @@ import app.wird.ui.screens.DhikrScreen
 import app.wird.ui.screens.Segments
 import app.wird.ui.screens.SessionSheet
 import app.wird.ui.screens.SettingsScreen
+import app.wird.ui.screens.TasbihOverlay
 import app.wird.ui.screens.IsgOverlay
 import app.wird.ui.screens.DayPage
 import app.wird.ui.screens.IsgRoute
@@ -181,6 +182,8 @@ fun WirdContent(
     var shield by rememberSaveable { mutableStateOf(startShield) }
     var sheet by rememberSaveable { mutableStateOf(startSheet) }
     var isg by rememberSaveable { mutableStateOf(startIsg) }
+    // مسبحة التسبيح المفتوحة بملء الشاشة، أو null
+    var tasbih by rememberSaveable { mutableStateOf<String?>(null) }
     // قارئ المصحف: الصفحة التي يُفتح عليها، أو null
     var mushaf by rememberSaveable { mutableStateOf(startMushaf) }
     var mushafBaqara by rememberSaveable { mutableStateOf(startBaqara) }
@@ -308,7 +311,7 @@ fun WirdContent(
                             onNewKhatma = vm::newKhatma,
                             onOpenMushaf = { mushafBaqara = false; mushaf = it },
                         )
-                        Tab.DHIKR -> DhikrScreen(state, insets, vm, startSegment = dhikrStart, onIsg = { isg = it })
+                        Tab.DHIKR -> DhikrScreen(state, insets, vm, startSegment = dhikrStart, onIsg = { isg = it }, onTasbih = { tasbih = it })
                         Tab.TRACE -> TraceScreen(
                             state,
                             insets,
@@ -391,6 +394,8 @@ fun WirdContent(
             }
 
             // إشعار يُلمس والمصحف مفتوح يبدّل الصفحة والباب، فيبدأ القارئ من جديد
+            tasbih?.let { id -> TasbihOverlay(id, state, vm) { tasbih = null } }
+
             mushaf?.let { p -> key(p, mushafBaqara) { MushafReader(p, state, vm, baqara = mushafBaqara) { mushaf = null } } }
 
             if (paper) PaperPage(state, vm) { paper = false }
@@ -401,7 +406,7 @@ fun WirdContent(
             val ctx = androidx.compose.ui.platform.LocalContext.current
             var onboarding by remember { mutableStateOf<Boolean?>(null) }
             // سماء ليلية في مظهر فاتح: أيقونات شريط الحالة فاتحة ما دامت هي الظاهرة
-            if (!c.isDark && night && tab == Tab.TODAY && isg == null && mushaf == null && !paper && !shield && dayPage == null && onboarding != true) {
+            if (!c.isDark && night && tab == Tab.TODAY && isg == null && mushaf == null && tasbih == null && !paper && !shield && dayPage == null && onboarding != true) {
                 StatusBarIcons(dark = false)
             }
             LaunchedEffect(state.ready) {

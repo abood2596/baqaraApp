@@ -348,7 +348,7 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
                         afterBaqara()
                     }
                 },
-                onNo = ::afterBaqara,
+                onNo = { afterBaqara() },
             )
         }
     }
