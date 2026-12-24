@@ -95,12 +95,14 @@ private const val BAQARA_MULK_PAGE = 562
 private class StationAct(val title: String, val sub: String, val then: String, val run: () -> Unit)
 
 /** ما تعرفه الشاشة عن يومك، محسوبًا مرة واحدة. */
-private class Day(private val state: WirdState, baqaraPage: Int) {
+private class Day(private val state: WirdState, baqaraPage: Int, reachedEnd: Boolean) {
     val slot = state.part.slot
     val plan = state.isgSettings.slots
     val got = state.isgToday.slots
     val baqaraDone = state.day.baqara > 0
-    val baqaraRead = (baqaraPage - Mushaf.BAQARA_FIRST).coerceIn(0, Mushaf.BAQARA)
+    /** قرأ آخر صفحتها اليوم ولم يؤكّد بعد. */
+    val baqaraWaits = reachedEnd && !baqaraDone && baqaraPage == Mushaf.BAQARA_LAST
+    val baqaraRead = if (baqaraWaits) Mushaf.BAQARA else (baqaraPage - Mushaf.BAQARA_FIRST).coerceIn(0, Mushaf.BAQARA)
     val goal = state.isgToday.goal
     val complete = goal > 0 && state.isgToday.count >= goal && baqaraDone
 
@@ -144,7 +146,7 @@ fun TodayScreen(
 ) {
     val c = Wird.colors
     val ctx = LocalContext.current
-    val day = Day(state, MushafPrefs.baqara(ctx))
+    val day = Day(state, MushafPrefs.baqara(ctx), MushafPrefs.baqaraEnd(ctx) == state.todayKey)
 
     Column(
         Modifier
@@ -369,8 +371,8 @@ private fun stationActs(
     }
     val baqara = if (!day.baqaraDone) {
         StationAct(
-            if (day.baqaraRead > 0) "تابِع البقرة" else "اقرأ البقرة",
-            if (day.baqaraRead > 0) "قرأت ${day.baqaraRead} من ${Mushaf.BAQARA} صفحة" else "${Mushaf.BAQARA} صفحة، على دفعات",
+            if (day.baqaraWaits) "احسب البقرة" else if (day.baqaraRead > 0) "تابِع البقرة" else "اقرأ البقرة",
+            if (day.baqaraWaits) "وصلت آخرها، بقي تأكيدك" else if (day.baqaraRead > 0) "قرأت ${day.baqaraRead} من ${Mushaf.BAQARA} صفحة" else "${Mushaf.BAQARA} صفحة، على دفعات",
             "البقرة",
             onOpenBaqara,
         )

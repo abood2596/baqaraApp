@@ -62,6 +62,8 @@ class PaceMixer(
     private val random: Random = Random.Default,
     /** تقف الجلسة عند العدد، أو ترنّ عنده وتكمل. */
     private val stopAtGoal: Boolean = true,
+    /** بلا صوت: المواضع والعدّ كما هي، والخارج صمت. */
+    val muted: Boolean = false,
 ) {
     private class Voice(val data: ShortArray, val gain: Float, val at: Long)
 
@@ -102,7 +104,7 @@ class PaceMixer(
             for (k in voices.indices) {
                 val v = voices[k]
                 val p = f - v.at
-                if (p >= 0 && p < v.data.size) s += v.data[p.toInt()] * v.gain
+                if (!muted && p >= 0 && p < v.data.size) s += v.data[p.toInt()] * v.gain
             }
             out[i] = s.coerceIn(-32768f, 32767f).toInt().toShort()
         }

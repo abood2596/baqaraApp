@@ -85,14 +85,19 @@ class PaceService : Service() {
         }
         lostAt = 0
         NotificationManagerCompat.from(this).cancel(NOTE_DONE)
-        if (focus == null && !takeFocus()) {
+        val cfg = IsgStore.load(this).pace
+        // بلا صوت لا نحجز الصوت من أحد: يبقى ما تسمعه يعمل. الاتصال وحده يوقف الجلسة
+        if (cfg.muted) {
+            focus?.let { audio.abandonAudioFocusRequest(it) }
+            focus = null
+        }
+        if (cfg.muted && audio.mode != AudioManager.MODE_NORMAL || !cfg.muted && focus == null && !takeFocus()) {
             pause(PaceStop.CALL)
             return
         }
         val s = PaceStore.session.value
-        val cfg = IsgStore.load(this).pace
         val m = runCatching {
-            PaceMixer(PaceAudio.bank(this, cfg), s.perMinute, cfg.volume / 100f, s.goal, s.count, cue, stopAtGoal = s.stopAtGoal)
+            PaceMixer(PaceAudio.bank(this, cfg), s.perMinute, cfg.volume / 100f, s.goal, s.count, cue, stopAtGoal = s.stopAtGoal, muted = cfg.muted)
         }.getOrElse {
             finish(PaceStop.FAILED)
             return
@@ -105,6 +110,8 @@ class PaceService : Service() {
             onBeat = { n, sec ->
                 PaceStore.beat(this, n, before + sec)
                 if (n % NOTE_EVERY == 0) main.post { if (player === p) refresh() }
+                // بلا حجز للصوت لا يصلنا خبر الاتصال، فنسأل عنه مع كل عدّة
+                if (m.muted && audio.mode != AudioManager.MODE_NORMAL) main.post { if (player === p) pause(PaceStop.CALL) }
                 // جلسة بلا حدّ لا تعدّ ساعات وصاحبها نائم
                 if (sec >= AWAY_SEC && (s.goal <= 0 || !s.stopAtGoal)) main.post { if (player === p) pause(PaceStop.LONG) }
             },
@@ -112,7 +119,7 @@ class PaceService : Service() {
             onError = { main.post { if (player === p) finish(PaceStop.FAILED) } },
         )
         player = p
-        hold()
+        hold(headset = !cfg.muted)
         PaceStore.set(this, s.copy(phase = PacePhase.RUNNING, stop = null))
         refresh()
         p.start()
@@ -161,9 +168,17 @@ class PaceService : Service() {
     }
 
     private fun tune() {
-        mixer?.let {
+        val cfg = IsgStore.load(this).pace
+        val m = mixer
+        if (m != null && m.muted != cfg.muted) {
+            // تبديل الصوت وسط الجلسة: نبدأ المشغّل من العدد نفسه
+            halt()
+            play(cue = false)
+            return
+        }
+        m?.let {
             it.perMinute = PaceStore.session.value.perMinute
-            it.pulseGain = IsgStore.load(this).pace.volume / 100f
+            it.pulseGain = cfg.volume / 100f
         }
         if (PaceStore.session.value.active) refresh() else close()
     }
@@ -199,7 +214,8 @@ class PaceService : Service() {
     }
 
     private fun cue() = runCatching {
-        PaceAudio.play(PaceAudio.clips(this, IsgStore.load(this).pace.pulseSet).pause, PaceMixer.CUE_GAIN)
+        val cfg = IsgStore.load(this).pace
+        if (!cfg.muted) PaceAudio.play(PaceAudio.clips(this, cfg.pulseSet).pause, PaceMixer.CUE_GAIN)
     }
 
     /** يحجز الصوت لنا، ويوقف الجلسة إن أخذه اتصال أو تطبيق آخر. رنّة رسالة قصيرة لا توقفها. */
@@ -230,10 +246,11 @@ class PaceService : Service() {
     }
 
     /** يبقي المعالج مستيقظًا والشاشة مطفأة، ويراقب انفصال السماعة. */
-    private fun hold() {
+    private fun hold(headset: Boolean) {
         wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "wird:pace")
             .apply { setReferenceCounted(false); acquire(MAX_MS) }
+        if (!headset) return
         val r = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (player != null) pause(PaceStop.HEADSET)
@@ -371,6 +388,11 @@ class PaceService : Service() {
 
         /** يكمل جلسة انتهت قبل أن تُحفظ. */
         fun more(context: Context) = send(context, ACTION_MORE)
+
+        /** كتم أو إرجاع الصوت أثناء الجلسة، بعد حفظه في الإعدادات. */
+        fun sound(context: Context) {
+            if (PaceStore.session.value.phase == PacePhase.RUNNING) send(context, ACTION_TUNE)
+        }
 
         /** سرعة أو علوّ جديد أثناء الجلسة. */
         fun tune(context: Context, perMinute: Double) {

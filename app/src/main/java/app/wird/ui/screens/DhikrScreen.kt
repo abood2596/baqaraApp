@@ -27,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -252,6 +254,12 @@ private fun ZikrCard(z: Zikr, count: Int, mode: DhikrMode, vm: WirdActions) {
     val c = Wird.colors
     val done = Dhikr.done(z, count)
     val counting = mode != DhikrMode.TAP && z.target > 1 && !done
+    val haptic = LocalHapticFeedback.current
+    // هزّة أقوى عند تمام العدد، فتعرف دون أن تنظر
+    fun add(n: Int) {
+        if (count < z.target && count + n >= z.target) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        vm.addDhikr(z.id, n)
+    }
     Column(
         Modifier
             .padding(horizontal = Gutter, vertical = 6.dp)
@@ -259,7 +267,7 @@ private fun ZikrCard(z: Zikr, count: Int, mode: DhikrMode, vm: WirdActions) {
             .border(1.dp, if (done) c.ink else c.line)
             .then(
                 if (mode == DhikrMode.COUNTER && counting) {
-                    Modifier.press(haptic = true, label = "${z.text}، المس للعدّ") { vm.addDhikr(z.id, 1) }
+                    Modifier.press(haptic = true, label = "${z.text}، المس للعدّ") { add(1) }
                 } else {
                     Modifier
                 },
@@ -284,9 +292,13 @@ private fun ZikrCard(z: Zikr, count: Int, mode: DhikrMode, vm: WirdActions) {
                 color = if (done) c.ink else c.muted,
                 modifier = Modifier.weight(1f),
             )
+            // لمسة زائدة تُرَدّ وحدها، بلا تصفير العدد كله
+            if (mode != DhikrMode.TAP && z.target > 1 && count > 0) {
+                ActionBox("−1", primary = false, Modifier.padding(end = 8.dp)) { vm.addDhikr(z.id, -1) }
+            }
             if (counting && mode == DhikrMode.ROUNDS) {
                 val step = Dhikr.roundStep(z.target)
-                ActionBox("+$step", primary = false, Modifier.padding(end = 8.dp)) { vm.addDhikr(z.id, step) }
+                ActionBox("+$step", primary = false, Modifier.padding(end = 8.dp)) { add(step) }
             }
             ActionBox(if (done) "تمّ ✓" else "تمّ", primary = !done) {
                 vm.setDhikr(z.id, if (done) 0 else z.target)

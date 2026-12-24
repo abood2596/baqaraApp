@@ -46,6 +46,8 @@ data class PaceSettings(
     val volume: Int = 30,
     /** تقف عند العدد؟ وإلا رنّت عنده وأكملت حتى يوقفها صاحبها. */
     val stopAtGoal: Boolean = false,
+    /** «بدون صوت»: العدّ على الإيقاع نفسه بلا نبضة ولا رنّة ولا ختام. */
+    val muted: Boolean = false,
 ) {
     val pulseSet: PaceSet get() = PaceSet.of(pulse, PaceSet.QATRA)
     val hundredSet: PaceSet get() = PaceSet.of(hundred, PaceSet.ZAYTOUN)

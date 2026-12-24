@@ -207,4 +207,16 @@ class PaceTest {
         assertEquals(0, Pace.suggestGoal(1_000, 1_000, 2_150, 5_000, 2))
         assertEquals(1_000, Pace.suggestGoal(0, 0, 2_150, 5_000, null))
     }
+
+    /** «بدون صوت»: العدّ نفسه في المواضع نفسها، ولا يخرج أي صوت، ويقف عند العدد. */
+    @Test
+    fun silentSessionCountsTheSameAndMakesNoSound() {
+        val loud = mixer(60.0, 120)
+        val quiet = PaceMixer(bank, 60.0, 1f, 120, 0, cue = true, lead = 1.5, random = Random(3), muted = true)
+        val (a, _) = run(loud, 130)
+        val (b, out) = run(quiet, 130)
+        assertEquals(a, b)
+        assertEquals(loud.endFrame, quiet.endFrame)
+        assertTrue(out.all { it.toInt() == 0 })
+    }
 }
