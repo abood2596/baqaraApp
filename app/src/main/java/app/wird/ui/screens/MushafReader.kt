@@ -37,7 +37,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.wird.data.MushafFonts
 import app.wird.domain.Mushaf
+import app.wird.domain.MushafClose
 import app.wird.domain.MushafText
 import app.wird.domain.ReadWindow
 import app.wird.ui.WirdActions
@@ -98,8 +103,15 @@ object MushafPrefs {
     /** أين وصلت في سورة البقرة من المصحف، لتكمل منه ولو قرأتها على دفعات بين الصلوات. */
     fun baqara(c: Context): Int =
         c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("baqara_page", Mushaf.BAQARA_FIRST).coerceIn(Mushaf.BAQARA_FIRST, Mushaf.BAQARA_LAST)
-    fun saveBaqara(c: Context, p: Int) =
-        c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("baqara_page", p.coerceIn(Mushaf.BAQARA_FIRST, Mushaf.BAQARA_LAST)).apply()
+    fun saveBaqara(c: Context, p: Int) {
+        val e = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("baqara_page", p.coerceIn(Mushaf.BAQARA_FIRST, Mushaf.BAQARA_LAST))
+        if (p <= Mushaf.BAQARA_FIRST) e.remove("baqara_end")
+        e.apply()
+    }
+
+    /** اليوم الذي قرأت فيه آخر صفحة من البقرة ولم تؤكّد بعد، أو null. */
+    fun baqaraEnd(c: Context): String? = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("baqara_end", null)
+    fun saveBaqaraEnd(c: Context, day: String) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("baqara_end", day).apply()
 }
 
 /** يظهر الشريطان عند الفتح؟ (اللقطات تطفئهما لترى الصفحة كاملة.) */
@@ -125,7 +137,10 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     val page = pager.currentPage + 1
     var chrome by rememberSaveable { mutableStateOf(readerChromeOnOpen) }
     var sheet by rememberSaveable { mutableStateOf(readerStartSheet) }
-    val read = remember { mutableStateListOf<Int>() }
+    // تبقى لو أعاد النظام بناء الشاشة، فلا تضيع صفحات ختمتك
+    val read = rememberSaveable(
+        saver = listSaver<SnapshotStateList<Int>, Int>(save = { it.toList() }, restore = { it.toMutableStateList() }),
+    ) { mutableStateListOf<Int>() }
     // ساعة القراءة: مخفية وأنت تقرأ، وتظهر حين تُتم. تقف حين تغيب الشاشة
     val range = if (baqara) Mushaf.BAQARA_FIRST..Mushaf.BAQARA_LAST else 1..Mushaf.TOTAL
     val startAt = remember { System.currentTimeMillis() }
@@ -198,23 +213,46 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
         launch { MushafFonts.ensure(ctx, page + 2) }
         delay(DWELL_MS)
         if (page !in read) read += page
+        if (baqara && page == Mushaf.BAQARA_LAST) MushafPrefs.saveBaqaraEnd(ctx, day)
     }
 
-    val maxRead = read.maxOrNull() ?: 0
+    // آخر البقرة: نسأله حين يبلغها لا عند الإغلاق فقط، ومن أي باب دخل المصحف
+    var answered by rememberSaveable { mutableStateOf(false) }
+    var askedInPlace by rememberSaveable { mutableStateOf(false) }
+    fun finishedBaqara(): Boolean = !answered && if (baqara) {
+        sawBaqaraEnd
+    } else {
+        MushafClose.finishedElsewhere(state.acts, day, read, state.days[day]?.baqara ?: 0)
+    }
+    val khatmaTo = if (baqara || state.finished) null else MushafClose.khatmaTo(read, state.next)
+    fun askBaqara(inPlace: Boolean) {
+        askedInPlace = inPlace
+        meter.hide(SystemClock.elapsedRealtime())
+        sheet = "baqara"
+    }
+    /** بعد جواب سؤال البقرة: يرجع للقراءة، أو يسأل عن الختمة، أو يُغلق. */
+    fun afterBaqara() {
+        answered = true
+        when {
+            askedInPlace -> {
+                sheet = null
+                meter.show(SystemClock.elapsedRealtime())
+            }
+            khatmaTo != null -> sheet = "log"
+            else -> onClose()
+        }
+    }
     fun close() {
         when {
             sheet != null -> onClose()
-            baqara && sawBaqaraEnd -> {
-                meter.hide(SystemClock.elapsedRealtime())
-                sheet = "baqara"
-            }
+            finishedBaqara() -> askBaqara(inPlace = false)
             baqara -> {
                 part()?.let {
                     vm.toast("${Fmt.pages(it.amount)} في ${Istighfar.duration(it.activeSec)}. مكانك محفوظ")
                 }
                 onClose()
             }
-            !baqara && !state.finished && maxRead >= state.next -> sheet = "log"
+            khatmaTo != null -> sheet = "log"
             else -> onClose()
         }
     }
@@ -238,6 +276,11 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
             )
         }
 
+        val atEnd = page == Mushaf.BAQARA_LAST || page == Mushaf.BAQARA_LAST + 1
+        if (!chrome && sheet == null && atEnd && finishedBaqara()) {
+            BaqaraEndBar(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) { askBaqara(inPlace = true) }
+        }
+
         AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
             Column(Modifier.fillMaxSize()) {
                 ReaderTop(
@@ -250,6 +293,7 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
                     onMark = { marks = MushafPrefs.toggleMark(ctx, page) },
                 )
                 Spacer(Modifier.weight(1f))
+                if (sheet == null && atEnd && finishedBaqara()) BaqaraEndBar { askBaqara(inPlace = true) }
                 ReaderBottom(
                     page = page,
                     baqara = baqara,
@@ -276,28 +320,57 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
             "more" -> MushafMore(style = style, onStyle = { style = it; MushafPrefs.saveStyle(ctx, it) }, onClose = { sheet = null })
             "log" -> LogSheet(
                 from = state.next,
-                to = maxRead,
+                to = khatmaTo ?: state.next,
                 onLog = {
                     val a = part()
                     sealed = true
-                    if (a == null) vm.saveSession(state.window, false, maxRead) else vm.saveKhatma(state.window, maxRead, a)
+                    val to = khatmaTo ?: state.next
+                    if (a == null) vm.saveSession(state.window, false, to) else vm.saveKhatma(state.window, to, a)
                     onClose()
                 },
                 onSkip = onClose,
             )
             "baqara" -> BaqaraDone(
-                reading = remember { finished(state.acts, runId, part()) },
+                // من غير باب البقرة لا نعرض وقتًا: قعدة المصحف ليست كلها بقرة
+                reading = if (baqara) remember { finished(state.acts, runId, part()) } else null,
                 before = state.readings.filter { it.full && it.id != runId },
                 onSave = { keepStops ->
-                    part()?.let { vm.saveAct(it) }
-                    sealed = true
-                    vm.finishBaqara(state.window, runId, keepStops)
-                    MushafPrefs.saveBaqara(ctx, Mushaf.BAQARA_FIRST)
-                    onClose()
+                    if (baqara) {
+                        part()?.let { vm.saveAct(it) }
+                        sealed = true
+                        vm.finishBaqara(state.window, runId, keepStops)
+                        MushafPrefs.saveBaqara(ctx, Mushaf.BAQARA_FIRST)
+                        onClose()
+                    } else {
+                        // إن كانت له قراءة بدأها اليوم من باب البقرة تُغلق معها
+                        val open = state.readings.lastOrNull { !it.closed && it.day == day }
+                        if (open != null) vm.finishBaqara(state.window, open.id, false) else vm.saveSession(state.window, true, state.last)
+                        afterBaqara()
+                    }
                 },
-                onNo = onClose,
+                onNo = ::afterBaqara,
             )
         }
+    }
+}
+
+/** يظهر على آخر صفحة من البقرة: لمسة تحسبها. */
+@Composable
+private fun BaqaraEndBar(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = Wird.colors
+    Row(
+        modifier
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .background(c.ink, RoundedCornerShape(12.dp))
+            .border(1.dp, c.gold.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+            .press(haptic = true, label = "أتممتَ البقرة، احسبها", onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("وصلتَ آخر البقرة", style = WirdType.body.copy(fontWeight = FontWeight.SemiBold), color = c.paper, modifier = Modifier.weight(1f))
+        Text("احسبها ←", style = WirdType.label.copy(fontWeight = FontWeight.Bold), color = c.accent)
     }
 }
 

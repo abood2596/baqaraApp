@@ -65,6 +65,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -389,7 +390,8 @@ fun WirdContent(
                 IsgOverlay(lastIsg, state, vm, onClose = { vm.isgFlush(); isg = null }, onOpen = { isg = it })
             }
 
-            mushaf?.let { p -> MushafReader(p, state, vm, baqara = mushafBaqara) { mushaf = null } }
+            // إشعار يُلمس والمصحف مفتوح يبدّل الصفحة والباب، فيبدأ القارئ من جديد
+            mushaf?.let { p -> key(p, mushafBaqara) { MushafReader(p, state, vm, baqara = mushafBaqara) { mushaf = null } } }
 
             if (paper) PaperPage(state, vm) { paper = false }
 

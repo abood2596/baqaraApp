@@ -125,7 +125,7 @@ internal fun PacePage(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
     val s by PaceStore.session.collectAsStateWithLifecycle()
     var measuring by rememberSaveable { mutableStateOf(paceStartMeasuring) }
     when {
-        s.active -> PaceRunning(s, state, onClose)
+        s.active -> PaceRunning(s, state, vm, onClose)
         s.phase == PacePhase.DONE -> PaceDone(s, vm, onClose)
         measuring -> {
             BackHandler { measuring = false }
@@ -253,7 +253,7 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                 if (p.stopAtGoal) 1 else 0,
                 { vm.isgPace(p.copy(stopAtGoal = it == 1)); if (it == 1 && goal == 0) goal = 100 },
             )
-            ValueRow(if (p.stopAtGoal) "تقف عند" else "رنّة الختام عند", if (goal > 0) Istighfar.num(goal) else "بلا عدد") { editGoal = true }
+            ValueRow(if (p.stopAtGoal) "تقف عند" else if (p.muted) "عددك" else "رنّة الختام عند", if (goal > 0) Istighfar.num(goal) else "بلا عدد") { editGoal = true }
             // على قدّ الوقت الباقي قبل الصلاة، من سرعة النبضة نفسها
             val (prayer, minutes) = state.nextPrayer
             val fit = Sittings.fit(minutes, rate)
@@ -292,13 +292,21 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                     val left = slot?.let { state.isgSettings.slots[it] - today.slots[it] } ?: (state.isgSettings.goal - today.count)
                     if (left > 0) append("باقي لك ${Istighfar.num(left)} ${if (slot != null) "من جلسة ${Istighfar.SLOTS[slot]}" else "من ورد اليوم"}. ")
                     if (goal > 0) append("العدد ${Istighfar.num(goal)} نحو ${Istighfar.durationMinutes((goal / rate).roundToInt().coerceAtLeast(1))}. ")
-                    append(if (p.stopAtGoal) "تقف الجلسة عنده وحدها." else if (goal > 0) "ترنّ عنده وتكمل العدّ حتى توقفها." else "تعدّ حتى توقفها.")
+                    append(if (p.stopAtGoal) "تقف الجلسة عنده وحدها." else if (goal > 0 && !p.muted) "ترنّ عنده وتكمل العدّ حتى توقفها." else "تعدّ حتى توقفها.")
                     append(" وإن قاطعها اتصال أخبرناك فورًا.")
                 },
             )
         }
 
-        SectionHeader("الأصوات", "المس لتسمع")
+        SectionHeader("الصوت", if (p.muted) "بيعدّ وهو ساكت" else "المس لتسمع")
+        Segments(listOf("بصوت", "بدون صوت"), if (p.muted) 1 else 0, {
+            PaceAudio.silence()
+            vm.isgPace(p.copy(muted = it == 1))
+        })
+        if (p.muted) {
+            Spacer(Modifier.height(8.dp))
+            Note("لا نبضة ولا رنّة ولا ختام. العدّ ماشي على سرعتك، واستغفر معه. وإن وقفت عند عدد وصلك إشعار.")
+        } else {
         SoundRow("النبضة، مع كل استغفار", p.pulseSet) {
             vm.isgPace(p.copy(pulse = it.key))
             hear(it)
@@ -318,6 +326,7 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
             onMore = { p.copy(volume = (p.volume + 5).coerceAtMost(150)).let { n -> vm.isgPace(n); hear(n.pulseSet, n) } },
         )
         Note("الصوت يتبع مستوى الوسائط في هاتفك.")
+        }
         Spacer(Modifier.height(8.dp))
         Note("إن انقطعت الجلسة والشاشة مطفأة: من إعدادات الهاتف، التطبيقات، وِرد، البطارية، اختر «بلا قيود».")
     }
@@ -423,7 +432,7 @@ internal fun DarkPage(title: String, trailing: String, onBack: () -> Unit, conte
 }
 
 @Composable
-private fun PaceRunning(s: PaceSession, state: WirdState, onClose: () -> Unit) {
+private fun PaceRunning(s: PaceSession, state: WirdState, vm: WirdActions, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val running = s.phase == PacePhase.RUNNING
     val turn by animateFloatAsState(
@@ -469,6 +478,7 @@ private fun PaceRunning(s: PaceSession, state: WirdState, onClose: () -> Unit) {
                 when {
                     running && s.count == 0 -> "ضع الهاتف بجانبك. تبدأ النبضة الآن"
                     running && s.goal > 0 && s.count >= s.goal && !s.stopAtGoal -> "أتممتَ ${Istighfar.num(s.goal)}، والعدّ مستمر حتى توقفه"
+                    running && state.isg.pace.muted -> "بدون صوت: استغفر على إيقاعك. يمكنك إطفاء الشاشة"
                     running -> "استغفار مع كل نبضة. يمكنك إطفاء الشاشة"
                     s.stop == null || s.stop == PaceStop.USER -> "متوقفة. تكمل من العدد نفسه"
                     else -> s.stop.text + ". تكمل من العدد نفسه"
@@ -494,6 +504,19 @@ private fun PaceRunning(s: PaceSession, state: WirdState, onClose: () -> Unit) {
             }
             DarkButton("أسرع", Modifier.widthIn(min = 84.dp)) { PaceService.tune(ctx, Pace.step(s.perMinute, 1)) }
         }
+        val muted = state.isg.pace.muted
+        Text(
+            if (muted) "رجّع الصوت" else "اكتم الصوت",
+            style = WirdType.label.copy(fontWeight = FontWeight.SemiBold),
+            color = GOLD,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .press(haptic = true, label = if (muted) "رجّع الصوت" else "اكتم الصوت") {
+                    vm.isgPace(state.isg.pace.copy(muted = !muted))
+                    PaceService.sound(ctx)
+                }
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+        )
         Row(
             Modifier
                 .fillMaxWidth()

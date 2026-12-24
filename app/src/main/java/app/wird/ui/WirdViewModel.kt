@@ -428,12 +428,15 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     override fun isgFlush() {
         flushJob?.cancel()
         flushJob = null
+        // ما تراكم يُلتقط الآن: لمسة بعد الفجر تبدأ يومًا جديدًا قبل أن تُكتب لمسات أمس
+        val p = _pending.value
         // يُكمل الكتابة حتى لو أُغلقت الشاشة
-        appScope.launch { writePending() }
+        appScope.launch { write(p) }
     }
 
-    private suspend fun writePending() {
-        val p = _pending.value
+    private suspend fun writePending() = write(_pending.value)
+
+    private suspend fun write(p: IsgPending) {
         val day = p.day ?: return
         if (p.written) return
         repo.saveIstighfar(day, p.values, _isg.value.settings.goal)

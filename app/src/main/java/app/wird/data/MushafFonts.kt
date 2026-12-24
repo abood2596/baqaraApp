@@ -119,7 +119,8 @@ object MushafFonts {
                     }
                 }
             }.awaitAll()
-            results.all { it }
+            // صفحة كانت تنزل من القارئ في اللحظة نفسها ليست فشلًا
+            results.all { it } || missing.all { file(context, it).length() > 1024 || it in inFlight.keys }
         } finally {
             // عند الإيقاف المؤقت أو الانتهاء
             bulk.value = null
@@ -171,7 +172,8 @@ object MushafFonts {
                                 }
                             }
                         }
-                        return true
+                        // نت ضعيف قد يقطع الملف قبل آخره بلا خطأ، فلا نحفظ خطًّا ناقصًا
+                        return total == null || to.length() == total
                     }
                     else -> return false
                 }
