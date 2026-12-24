@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wird.data.DhikrSettings
+import app.wird.domain.AfterPrayer
 import app.wird.domain.Dhikr
 import app.wird.domain.DhikrMode
 import app.wird.domain.Fmt
@@ -59,7 +60,7 @@ private val SEGMENTS = listOf("الاستغفار", "التسبيح", "الأد�
 
 /** تبويب الذكر: الاستغفار والتسبيح والأدعية، بلا عدّاد إلا لمن أراده. */
 @Composable
-fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions, startSegment: Int = 0, onIsg: (String) -> Unit = {}) {
+fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions, startSegment: Int = 0, onIsg: (String) -> Unit = {}, onTasbih: (String) -> Unit = {}) {
     var seg by rememberSaveable(startSegment) { mutableIntStateOf(startSegment) }
     val ds = state.dhikrSettings
     Column(
@@ -78,8 +79,8 @@ fun DhikrScreen(state: WirdState, insets: ScreenInsets, vm: WirdActions, startSe
         }
         Spacer(Modifier.height(8.dp))
         when (seg) {
-            0 -> IstighfarPage(state, vm, onIsg)
-            1 -> TasbihPage(state, vm)
+            0 -> IstighfarPage(state, vm, onIsg, onTasbih)
+            1 -> TasbihPage(state, vm, onTasbih)
             2 -> DuaPage()
             else -> ReflectPage(state, vm::setDhikr)
         }
@@ -149,7 +150,7 @@ private fun ModePicker(ds: DhikrSettings, onChange: (DhikrSettings) -> Unit) {
 }
 
 @Composable
-private fun IstighfarPage(state: WirdState, vm: WirdActions, onIsg: (String) -> Unit) {
+private fun IstighfarPage(state: WirdState, vm: WirdActions, onIsg: (String) -> Unit, onTasbih: (String) -> Unit) {
     val c = Wird.colors
     IstighfarHome(state, vm, onOpen = onIsg)
 
@@ -174,7 +175,7 @@ private fun IstighfarPage(state: WirdState, vm: WirdActions, onIsg: (String) -> 
     }
 
     SectionHeader("صيغ أخرى للاستغفار", "تُعدّ وحدها")
-    Dhikr.ISTIGHFAR_MORE.forEach { z2 -> ZikrCard(z2, state.dhikrToday[z2.id] ?: 0, state.dhikrSettings.mode, vm) }
+    Dhikr.ISTIGHFAR_MORE.forEach { z2 -> ZikrCard(z2, state.dhikrToday[z2.id] ?: 0, state.dhikrSettings.mode, vm) { onTasbih(z2.id) } }
 }
 
 @Composable
@@ -213,7 +214,7 @@ private fun SayyidCard(done: Boolean, onDone: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun TasbihPage(state: WirdState, vm: WirdActions) {
+private fun TasbihPage(state: WirdState, vm: WirdActions, onTasbih: (String) -> Unit) {
     val c = Wird.colors
     val minute = state.now.hour * 60 + state.now.minute
     val t = state.times
@@ -243,14 +244,16 @@ private fun TasbihPage(state: WirdState, vm: WirdActions) {
             Text(Dhikr.TASBIH_TIMES_SOURCE, style = WirdType.small, color = c.muted)
         }
     }
+    Spacer(Modifier.height(12.dp))
+    AfterPrayerCard(state.dhikrToday[AfterPrayer.ID] ?: 0) { onTasbih(AfterPrayer.ID) }
     SectionHeader("صيغ التسبيح", "${Dhikr.TASBIH.count { Dhikr.done(it, state.dhikrToday[it.id] ?: 0) }} من ${Dhikr.TASBIH.size}", numeric = true)
-    Dhikr.TASBIH.forEach { z -> ZikrCard(z, state.dhikrToday[z.id] ?: 0, state.dhikrSettings.mode, vm) }
+    Dhikr.TASBIH.forEach { z -> ZikrCard(z, state.dhikrToday[z.id] ?: 0, state.dhikrSettings.mode, vm) { onTasbih(z.id) } }
     Note("لا لوم إن نقص العدد، والبند يُحسب بمجرد «تمّ».")
 }
 
 /** بطاقة ذكر: نصه ومصدره، و«تمّ» أو العدّ بحسب طريقة الذكر المختارة. */
 @Composable
-private fun ZikrCard(z: Zikr, count: Int, mode: DhikrMode, vm: WirdActions) {
+private fun ZikrCard(z: Zikr, count: Int, mode: DhikrMode, vm: WirdActions, onFull: () -> Unit) {
     val c = Wird.colors
     val done = Dhikr.done(z, count)
     val counting = mode != DhikrMode.TAP && z.target > 1 && !done
@@ -280,8 +283,16 @@ private fun ZikrCard(z: Zikr, count: Int, mode: DhikrMode, vm: WirdActions) {
             color = c.ink,
         )
         if (z.hint != null) Text(z.hint, style = WirdType.note, color = c.ink)
-        Text(z.source, style = WirdType.small, color = c.muted)
-        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(z.source, style = WirdType.small, color = c.muted, modifier = Modifier.weight(1f))
+            Text(
+                "ملء الشاشة ←",
+                style = WirdType.small.copy(fontWeight = FontWeight.SemiBold),
+                color = c.accent,
+                modifier = Modifier.press(haptic = true, label = "${z.text}، افتح المسبحة بملء الشاشة", onClick = onFull).padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
+            )
+        }
+        Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when {
@@ -304,6 +315,31 @@ private fun ZikrCard(z: Zikr, count: Int, mode: DhikrMode, vm: WirdActions) {
                 vm.setDhikr(z.id, if (done) 0 else z.target)
             }
         }
+    }
+}
+
+/** باب جلسة التسبيح بعد الصلاة. */
+@Composable
+private fun AfterPrayerCard(today: Int, onClick: () -> Unit) {
+    val c = Wird.colors
+    Row(
+        Modifier
+            .padding(horizontal = Gutter)
+            .fillMaxWidth()
+            .background(c.ink)
+            .press(haptic = true, label = "تسبيح بعد الصلاة", onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("تسبيح بعد الصلاة", style = WirdType.title, color = c.paper)
+            Text(
+                "سبحان الله، الحمد لله، الله أكبر" + if (today > 0) " · اليوم $today" else "",
+                style = WirdType.small,
+                color = c.paper.copy(alpha = 0.65f),
+            )
+        }
+        Text("←", style = WirdType.value, color = c.accent)
     }
 }
 

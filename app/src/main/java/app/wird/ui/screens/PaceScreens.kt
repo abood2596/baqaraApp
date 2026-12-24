@@ -305,7 +305,7 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
         })
         if (p.muted) {
             Spacer(Modifier.height(8.dp))
-            Note("لا نبضة ولا رنّة ولا ختام. العدّ ماشي على سرعتك، واستغفر معه. وإن وقفت عند عدد وصلك إشعار.")
+            Note("لا نبضة ولا رنّة ولا ختام. العدّ ماشي على سرعتك، واستغفر معه. هزّة خفيفة كل 100، وإن وقفت عند عدد وصلك إشعار.")
         } else {
         SoundRow("النبضة، مع كل استغفار", p.pulseSet) {
             vm.isgPace(p.copy(pulse = it.key))

@@ -17,6 +17,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.media.AudioAttributes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -110,6 +113,10 @@ class PaceService : Service() {
             onBeat = { n, sec ->
                 PaceStore.beat(this, n, before + sec)
                 if (n % NOTE_EVERY == 0) main.post { if (player === p) refresh() }
+                // بلا صوت: هزّة خفيفة كل مئة، وهزّتان عند العدد إن كانت الجلسة تكمل بعده
+                if (m.muted) {
+                    if (n == s.goal && !s.stopAtGoal) buzz(twice = true) else if (n % 100 == 0) buzz(twice = false)
+                }
                 // بلا حجز للصوت لا يصلنا خبر الاتصال، فنسأل عنه مع كل عدّة
                 if (m.muted && audio.mode != AudioManager.MODE_NORMAL) main.post { if (player === p) pause(PaceStop.CALL) }
                 // جلسة بلا حدّ لا تعدّ ساعات وصاحبها نائم
@@ -211,6 +218,20 @@ class PaceService : Service() {
         // إن أنهى النظام الخدمة أثناء العدّ يبقى العدد محفوظًا
         if (s.active) PaceStore.set(this, PaceStore.session.value.recovered())
         super.onDestroy()
+    }
+
+    private fun buzz(twice: Boolean) {
+        runCatching {
+            val v = getSystemService(Vibrator::class.java) ?: return
+            val effect = if (twice) {
+                VibrationEffect.createWaveform(longArrayOf(0, 180, 140, 180), -1)
+            } else {
+                VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE)
+            }
+            // بصفة تنبيه، وإلا أهملها النظام والشاشة مطفأة
+            @Suppress("DEPRECATION")
+            v.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+        }
     }
 
     private fun cue() = runCatching {
