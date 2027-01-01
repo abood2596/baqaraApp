@@ -61,7 +61,7 @@ private fun Ready(title: String, hint: String, on: Boolean, onOpen: () -> Unit) 
     ListRow(onClick = onOpen) {
         Column(Modifier.weight(1f)) {
             Text(title, style = WirdType.body, color = c.ink)
-            Text(hint, style = WirdType.small, color = c.muted)
+            Text(hint, style = WirdType.small, color = if (on) c.muted else c.accent)
         }
         if (on) CheckSquare(true) else LineButton("اضبط", minHeight = 40.dp, onClick = onOpen)
     }

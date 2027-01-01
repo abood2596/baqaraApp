@@ -1,14 +1,10 @@
 package app.wird.ui.screens
 
 import android.Manifest
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -18,7 +14,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -50,7 +45,6 @@ fun RemindersSection(s: SettingsEntity, vm: WirdActions) {
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
     val canNotify = remember(resumes) { Reminders.canNotify(context) }
-    val canExact = remember(resumes) { Reminders.canExact(context) }
 
     var editing by remember { mutableStateOf<Reminder?>(null) }
     var pendingOn by remember { mutableStateOf<Reminder?>(null) }
@@ -113,33 +107,6 @@ fun RemindersSection(s: SettingsEntity, vm: WirdActions) {
         EditorialSwitch(baqaraOn)
     }
 
-    val anyOn = Reminder.entries.any { it.isOn(s) }
-    if (anyOn && !canNotify) {
-        ListRow {
-            Column(Modifier.weight(1f)) {
-                Text("الإشعارات متوقفة", style = WirdType.body, color = c.accent)
-                Text("لن تظهر التنبيهات حتى تسمح بها", style = WirdType.small, color = c.muted)
-            }
-            LineButton("السماح") {
-                context.startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                )
-            }
-        }
-    }
-    if (anyOn && !canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        ListRow {
-            Column(Modifier.weight(1f)) {
-                Text("التنبيه في الوقت بالضبط", style = WirdType.body, color = c.ink)
-                Text("دون هذا الإذن قد يتأخر التنبيه دقائق", style = WirdType.small, color = c.muted)
-            }
-            LineButton("السماح") {
-                context.startActivity(
-                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)),
-                )
-            }
-        }
-    }
     Note("لا يصلك التنبيه إن كنت قد سجّلت العبادة قبل موعده. ويمكنك تسجيلها من الإشعار نفسه.")
 
     editing?.let { r ->
