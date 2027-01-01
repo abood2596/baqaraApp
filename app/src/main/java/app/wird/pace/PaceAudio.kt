@@ -173,7 +173,16 @@ class PacePlayer(
         if (lag - base >= Pace.GAP_MS) credited += onGap(lag - base)
     }
 
-    private fun head(t: AudioTrack): Long = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+    private var raw = 0L
+    private var turns = 0L
+
+    /** موضع السماعة عدّاد من 32 بتًّا يعود إلى الصفر، فنعدّ دوراته حتى لا نظن العودة فجوة في الساعة. */
+    private fun head(t: AudioTrack): Long {
+        val now = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+        if (now < raw - (1L shl 31)) turns += 1L shl 32
+        raw = now
+        return turns + now
+    }
 
     private fun announce(head: Long) {
         while (true) {
