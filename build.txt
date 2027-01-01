@@ -1,0 +1,42 @@
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+exit 0
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:kspDebugUnitTestKotlin
+
+> Task :app:compileDebugUnitTestKotlin
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:79:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:81:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:111:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:114:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:135:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:165:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:170:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/baqaraApp/baqaraApp/app/src/test/java/app/wird/PaceServiceTest.kt:190:11 'fun withIntent(p0: Intent!): ServiceController<PaceService!>!' is deprecated. Deprecated in Java.
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798840439956.json
+
+BUILD SUCCESSFUL in 2m 15s
+30 actionable tasks: 30 executed
+exit 0

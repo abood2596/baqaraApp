@@ -1,0 +1,300 @@
+01-01 22:00:13.625  2165  2165 E tatementservice: Not starting debugger since process cannot load the jdwp agent.
+01-01 22:00:13.653  1006  1006 E CarrierConfigLoader: Received response for stale request.
+01-01 22:00:13.670   325   346 E NetlinkEvent: NetlinkEvent::FindParam(): Parameter 'INTERFACE' not found
+01-01 22:00:13.670   325   346 E NetlinkEvent: NetlinkEvent::FindParam(): Parameter 'STATE' not found
+01-01 22:00:13.670   325   346 E NetlinkEvent: NetlinkEvent::FindParam(): Parameter 'TIME_NS' not found
+01-01 22:00:13.670   325   346 E NetlinkEvent: NetlinkEvent::FindParam(): Parameter 'UID' not found
+01-01 22:00:13.671   508   720 E WifiStaIfaceAidlImpl: stopRssiMonitoring failed with service-specific exception: android.os.ServiceSpecificException:  (code 5)
+01-01 22:00:13.783   508   733 E AppOps  : attributionTag VCN not declared in manifest of android
+01-01 22:00:13.795   508   733 E AppOps  : attributionTag VCN not declared in manifest of android
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: No service published for: ethernet
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: ethernet
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:166)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$139.createService(SystemServiceRegistry.java:1872)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$CachedServiceFetcher.getService(SystemServiceRegistry.java:1971)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1645)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2212)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.content.ContextWrapper.getSystemService(ContextWrapper.java:934)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.isEthernetSupported(Tethering.java:1582)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.makeSupportedDownstreams(Tethering.java:2550)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateSupportedDownstreams(Tethering.java:2524)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.updateConfiguration(Tethering.java:546)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.lambda$new$3(Tethering.java:345)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering.$r8$lambda$bts3FsOwVdwDhrwMjvAr9kV3Jgs(Tethering.java:0)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.Tethering$$ExternalSyntheticLambda7.accept(R8$$SyntheticClass:0)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at com.android.networkstack.tethering.util.VersionedBroadcastListener$Receiver.onReceive(VersionedBroadcastListener.java:103)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.lambda$getRunnable$0(LoadedApk.java:1802)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args.$r8$lambda$gDuJqgxY6Zb-ifyeubKeivTLAwk(Unknown Source:0)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.app.LoadedApk$ReceiverDispatcher$Args$$ExternalSyntheticLambda0.run(Unknown Source:2)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.os.Handler.handleCallback(Handler.java:958)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.os.Looper.loopOnce(Looper.java:205)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.os.Looper.loop(Looper.java:294)
+01-01 22:00:13.828   957   980 E SystemServiceRegistry: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: Cannot create worker: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: java.lang.NoSuchMethodException: com.android.devicelockcontroller.provision.worker.DeviceCheckInWorker.<init> [class android.content.Context, class androidx.work.WorkerParameters, interface com.google.common.util.concurrent.ListeningExecutorService]
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at java.lang.Class.getConstructor0(Class.java:3325)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at java.lang.Class.getDeclaredConstructor(Class.java:3063)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at com.android.devicelockcontroller.policy.TaskWorkerFactory.createWorker(TaskWorkerFactory.java:53)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at androidx.work.DelegatingWorkerFactory.createWorker(DelegatingWorkerFactory.java:71)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at androidx.work.WorkerFactory.createWorkerWithDefaultFallback(WorkerFactory.java:82)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at androidx.work.impl.WorkerWrapper.runWorker(WorkerWrapper.java:240)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at androidx.work.impl.WorkerWrapper.run(WorkerWrapper.java:142)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at androidx.work.impl.utils.SerialExecutorImpl$Task.run(SerialExecutorImpl.java:96)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+01-01 22:00:13.882  1582  1915 E TaskWorkerFactory: 	at java.lang.Thread.run(Thread.java:1012)
+01-01 22:00:13.929  2096  2208 E DrmHalHidl: Failed to find passthrough drm factories
+01-01 22:00:13.967  2213  2213 E clearkey-DrmFactory: Clearkey Drm HAL: failed to create drm plugin, invalid crypto scheme
+01-01 22:00:13.967  2096  2208 E DrmHalAidl: uuid=[edef8ba979d64ace a3c827dcd51d21ed] Failed to make drm plugin: 6
+01-01 22:00:13.967  2096  2208 E DrmHalHidl: uuid=[edef8ba979d64ace a3c827dcd51d21ed] No supported hal instance found
+01-01 22:00:13.968   508  2205 E GnssPsdsDownloader: No Long-Term PSDS servers were specified in the GnssConfiguration
+01-01 22:00:14.233  2096  2209 E RkpdServerInterface: Server connection failed for url: https://remoteprovisioning.googleapis.com/v1:signCertificates?challenge=AAABotNEiu4BILStY67waUvH8_7OZnj-sLFl4Io=&request_id=c904af87-b725-4db9-99f3-bf716a09743f, response code: 400
+01-01 22:00:14.233  2096  2209 E RkpdServerInterface: Repeated failure count: 1
+01-01 22:00:14.233  2096  2209 E RkpdServerInterface: {
+01-01 22:00:14.233  2096  2209 E RkpdServerInterface:   "error": {
+01-01 22:00:14.233  2096  2209 E RkpdServerInterface:     "code": 400,
+01-01 22:00:14.233  2096  2209 E RkpdServerInterface:     "message": "Invalid request payload: vendor_patch_level`0` should be in the format YYYYMMDD or YYYYMM if present.\nRequestId: c904af87-b725-4db9-99f3-bf716a09743f",
+01-01 22:00:14.233  2096  2209 E RkpdServerInterface:     "status": "INVALID_ARGUMENT"
+01-01 22:00:14.233  2096  2209 E RkpdServerInterface:   }
+01-01 22:00:14.233  2096  2209 E RkpdServerInterface: }
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: Error provisioning keys for com.android.rkpdapp.interfaces.SystemInterface{android.hardware.security.keymint.IRemotelyProvisionedComponent/default}
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: com.android.rkpdapp.RkpdException: HTTP error status encountered: 400
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.interfaces.ServerInterface.requestData(ServerInterface.java:341)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.interfaces.ServerInterface.connectAndGetData(ServerInterface.java:287)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.interfaces.ServerInterface.requestSignedCertificates(ServerInterface.java:121)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.provisioner.Provisioner.batchProvision(Provisioner.java:157)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.provisioner.Provisioner.fetchCertificates(Provisioner.java:136)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.provisioner.Provisioner.provisionKeys(Provisioner.java:89)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at com.android.rkpdapp.provisioner.PeriodicProvisioner.doWork(PeriodicProvisioner.java:110)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at androidx.work.Worker$1.run(Worker.java:82)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+01-01 22:00:14.234  2096  2209 E RkpdPeriodicProvisioner: 	at java.lang.Thread.run(Thread.java:1012)
+01-01 22:00:14.503   325   356 E netd    : Error adding route ::/0 -> fe80::2 wlan0 to table 1016: File exists
+01-01 22:00:14.504   508   720 E WifiStaIfaceAidlImpl: setDtimMultiplier failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+01-01 22:00:14.504   508   720 E WifiStaIfaceAidlImpl: installApfPacketFilter failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+01-01 22:00:15.057  1451  1605 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android to set project id.: Operation not permitted
+01-01 22:00:15.060  1451  1605 E StorageManager: Failed to set extended attributes for /storage/emulated/0/Android/media to set project id.: Operation not permitted
+01-01 22:00:15.755   448   448 E idmap2d : no resources were overlaid
+01-01 22:00:15.962   508   536 E system_server: No package ID 7f found for resource ID 0x7f08025b.
+01-01 22:00:15.962   508   536 E system_server: No package ID 7f found for resource ID 0x7f1315be.
+01-01 22:00:15.962   508   536 E system_server: No package ID 7f found for resource ID 0x7f08025a.
+01-01 22:00:15.962   508   536 E system_server: No package ID 7f found for resource ID 0x7f13067c.
+01-01 22:00:15.962   508   536 E system_server: No package ID 7f found for resource ID 0x7f080259.
+01-01 22:00:15.962   508   536 E system_server: No package ID 7f found for resource ID 0x7f130e50.
+01-01 22:00:25.904   508  1394 E AdbDebuggingManager: Caught an exception opening the socket: java.io.IOException: Connection refused
+01-01 22:00:30.322   799  2320 E BackupHelper: Could not parse delayed permissions
+01-01 22:00:30.322   799  2320 E BackupHelper: java.io.FileNotFoundException: /data/user_de/0/com.android.permissioncontroller/files/delayed_restore_permissions.xml: open failed: ENOENT (No such file or directory)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at libcore.io.IoBridge.open(IoBridge.java:574)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at java.io.FileInputStream.<init>(FileInputStream.java:160)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at android.app.ContextImpl.openFileInput(ContextImpl.java:745)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at com.android.permissioncontroller.permission.service.BackupHelper.restoreDelayedState(BackupHelper.java:409)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl.onRestoreDelayedRuntimePermissionsBackup(PermissionControllerServiceImpl.java:426)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl.lambda$onApplyStagedRuntimePermissionBackup$4(PermissionControllerServiceImpl.java:420)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl.$r8$lambda$tLRxnveBSElsWBMXSZfvxMhS6zQ(PermissionControllerServiceImpl.java:0)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl$$ExternalSyntheticLambda10.run(R8$$SyntheticClass:0)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at android.os.AsyncTask$SerialExecutor$1.run(AsyncTask.java:305)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at java.lang.Thread.run(Thread.java:1012)
+01-01 22:00:30.322   799  2320 E BackupHelper: Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at libcore.io.Linux.open(Native Method)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at android.app.ActivityThread$AndroidOs.open(ActivityThread.java:8063)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	at libcore.io.IoBridge.open(IoBridge.java:560)
+01-01 22:00:30.322   799  2320 E BackupHelper: 	... 11 more
+01-01 22:00:30.330   508   733 E AppOps  : attributionTag VCN not declared in manifest of android
+01-01 22:00:30.481   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:00:32.036  2336  2359 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:00:33.569   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:00:38.698   508   529 E IPCThreadState: Binder transaction failure: 117188/29189/-3
+01-01 22:00:38.728  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:00:39.303   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:00:39.913   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:00:41.372  2422  2446 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:00:43.249   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:00:48.078  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:00:48.477   508   537 E libprocessgroup: No such cgroup attribute: /sys/fs/cgroup/uid_4294877437/cgroup.freeze
+01-01 22:00:48.477   508   537 E libprocessgroup: No such cgroup attribute: /sys/fs/cgroup/uid_4294877437/cgroup.freeze
+01-01 22:00:48.604   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:00:48.635   508   733 E AppOps  : attributionTag VCN not declared in manifest of android
+01-01 22:00:48.643   508   733 E AppOps  : attributionTag VCN not declared in manifest of android
+01-01 22:00:48.757   508   733 E AppOps  : attributionTag VCN not declared in manifest of android
+01-01 22:00:48.982   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:00:50.532  2514  2536 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:00:51.868   508   720 E WifiHealthMonitor:  Hit PackageManager exception
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: android.content.pm.PackageManager$NameNotFoundException: No module info for package: com.android.wifi
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at android.app.ApplicationPackageManager.getModuleInfo(ApplicationPackageManager.java:1190)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.getWifiStackVersion(WifiHealthMonitor.java:367)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.extractCurrentSoftwareBuildInfo(WifiHealthMonitor.java:588)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.postBootSwBuildCheck(WifiHealthMonitor.java:523)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.postBootDetectionHandler(WifiHealthMonitor.java:514)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor.-$$Nest$mpostBootDetectionHandler(WifiHealthMonitor.java:0)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at com.android.server.wifi.WifiHealthMonitor$2.onAlarm(WifiHealthMonitor.java:190)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at android.app.AlarmManager$ListenerWrapper.run(AlarmManager.java:375)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at android.os.Handler.handleCallback(Handler.java:958)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at com.android.server.wifi.RunnerHandler.dispatchMessage(RunnerHandler.java:122)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at android.os.Looper.loopOnce(Looper.java:205)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at android.os.Looper.loop(Looper.java:294)
+01-01 22:00:51.868   508   720 E WifiHealthMonitor: 	at android.os.HandlerThread.run(HandlerThread.java:67)
+01-01 22:00:52.561   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:01:07.394  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:01:07.394   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:01:08.203   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:01:08.902  2646  2670 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:01:09.415   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:01:11.343   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:01:47.223   508   554 E EGL_emulation: eglQueryContext 32c0  EGL_BAD_ATTRIBUTE
+01-01 22:01:47.223   508   554 E EGL_emulation: tid 554: eglQueryContext(2146): error 0x3004 (EGL_BAD_ATTRIBUTE)
+01-01 22:01:48.726   508   554 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+01-01 22:01:48.727   508   554 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-01 22:01:48.803   508   554 E libEGL  : call to OpenGL ES API with no current context (logged once per thread)
+01-01 22:01:48.823   155   746 E android.system.suspend-service: error writing zygote_kwl to /sys/power/wake_unlock: Invalid argument
+01-01 22:02:54.062   508   508 E ActivityManager: Cancel pending or running compactions as system is awake
+01-01 22:02:54.067   508   554 E ActivityTaskManager: setVisibility=true while transition is not collecting or finishing ActivityRecord{4db5e1c u0 app.wird.debug/app.wird.MainActivity t11} caller=com.android.server.wm.ActivityRecord.setVisibility:5287 com.android.server.wm.TaskFragment.resumeTopActivity:1393 com.android.server.wm.Task.resumeTopActivityInnerLocked:5044 com.android.server.wm.Task.resumeTopActivityUncheckedLocked:4974 com.android.server.wm.Task.resumeTopActivityUncheckedLocked:5025 com.android.server.wm.RootWindowContainer.lambda$applySleepTokens$20:2428 com.android.server.wm.RootWindowContainer.$r8$lambda$9xL80GDJRExKql35hTmQVg_ieD8:0 com.android.server.wm.RootWindowContainer$$ExternalSyntheticLambda10.accept:0 
+01-01 22:02:54.087   379   422 E RanchuHwc: getLayer Unknown layer:30
+01-01 22:02:54.087   390   390 E HWComposer: getDeviceCompositionChanges: presentOrValidate failed for display 4619827259835644672: BadLayer (3)
+01-01 22:02:54.087   390   390 E CompositionEngine: chooseCompositionStrategy failed for EMU_display_0: -2147483648 (Unknown error -2147483648)
+01-01 22:02:54.095   508   508 E NearbyManager: Cannot stop scan with this callback because it is never registered.
+01-01 22:02:54.132  2646  2670 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:02:59.234   508   554 E EGL_emulation: eglQueryContext 32c0  EGL_BAD_ATTRIBUTE
+01-01 22:02:59.234   508   554 E EGL_emulation: tid 554: eglQueryContext(2146): error 0x3004 (EGL_BAD_ATTRIBUTE)
+01-01 22:03:00.562   508   554 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+01-01 22:03:00.563   508   554 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-01 22:03:29.418   508   536 E Binder  : Outgoing transactions from this process must be FLAG_ONEWAY
+01-01 22:03:29.418   508   536 E Binder  : java.lang.Throwable
+01-01 22:03:29.418   508   536 E Binder  : 	at android.os.BinderProxy.transact(BinderProxy.java:541)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.content.ContentProviderProxy.openTypedAssetFile(ContentProviderNative.java:812)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.content.ContentResolver.openTypedAssetFileDescriptor(ContentResolver.java:2043)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.content.ContentResolver.openTypedAssetFileDescriptor(ContentResolver.java:1981)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.provider.MediaStore.getOriginalMediaFormatFileDescriptor(MediaStore.java:1128)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.os.FileUtils.convertToModernFd(FileUtils.java:1563)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.MediaPlayer.setDataSource(MediaPlayer.java:1296)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.MediaPlayer.setDataSource(MediaPlayer.java:1279)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.MediaPlayer.setDataSource(MediaPlayer.java:1236)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.MediaPlayer.setDataSource(MediaPlayer.java:1213)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.MediaPlayer.setDataSource(MediaPlayer.java:1178)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.MediaPlayer.setDataSource(MediaPlayer.java:1103)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.MediaPlayer.setDataSource(MediaPlayer.java:1049)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.Ringtone.createLocalMediaPlayer(Ringtone.java:207)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.RingtoneManager.getRingtone(RingtoneManager.java:769)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.RingtoneManager.getRingtone(RingtoneManager.java:752)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.media.RingtoneManager.getRingtone(RingtoneManager.java:681)
+01-01 22:03:29.418   508   536 E Binder  : 	at com.android.server.power.Notifier.lambda$playChargingStartedFeedback$8(Notifier.java:971)
+01-01 22:03:29.418   508   536 E Binder  : 	at com.android.server.power.Notifier.$r8$lambda$ZtJYTOODvR6knVD0WJm9aMjioog(Notifier.java:0)
+01-01 22:03:29.418   508   536 E Binder  : 	at com.android.server.power.Notifier$$ExternalSyntheticLambda7.run(R8$$SyntheticClass:0)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.os.Handler.handleCallback(Handler.java:958)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.os.Handler.dispatchMessage(Handler.java:99)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.os.Looper.loopOnce(Looper.java:205)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.os.Looper.loop(Looper.java:294)
+01-01 22:03:29.418   508   536 E Binder  : 	at android.os.HandlerThread.run(HandlerThread.java:67)
+01-01 22:03:29.439   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:03:51.558   508   508 E ActivityManager: Cancel pending or running compactions as system is awake
+01-01 22:03:51.559   508   554 E ActivityTaskManager: setVisibility=true while transition is not collecting or finishing ActivityRecord{4db5e1c u0 app.wird.debug/app.wird.MainActivity t11} caller=com.android.server.wm.ActivityRecord.setVisibility:5287 com.android.server.wm.TaskFragment.resumeTopActivity:1393 com.android.server.wm.Task.resumeTopActivityInnerLocked:5044 com.android.server.wm.Task.resumeTopActivityUncheckedLocked:4974 com.android.server.wm.Task.resumeTopActivityUncheckedLocked:5025 com.android.server.wm.RootWindowContainer.lambda$applySleepTokens$20:2428 com.android.server.wm.RootWindowContainer.$r8$lambda$9xL80GDJRExKql35hTmQVg_ieD8:0 com.android.server.wm.RootWindowContainer$$ExternalSyntheticLambda10.accept:0 
+01-01 22:03:51.564   508   508 E NearbyManager: Cannot stop scan with this callback because it is never registered.
+01-01 22:03:51.570   379   422 E RanchuHwc: getLayer Unknown layer:32
+01-01 22:03:51.570   390   390 E HWComposer: getDeviceCompositionChanges: presentOrValidate failed for display 4619827259835644672: BadLayer (3)
+01-01 22:03:51.570   390   390 E CompositionEngine: chooseCompositionStrategy failed for EMU_display_0: -2147483648 (Unknown error -2147483648)
+01-01 22:03:51.698  2980  3002 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:04:13.740   390   438 E IPCThreadState: Binder transaction failure: 149854/29189/-3
+01-01 22:04:13.740   390   438 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:04:13.757  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:04:13.766   508   529 E IPCThreadState: Binder transaction failure: 149885/29189/-3
+01-01 22:04:14.353   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:04:14.863   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:04:16.223  3178  3201 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:04:18.233   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:04:51.366   508   554 E EGL_emulation: eglQueryContext 32c0  EGL_BAD_ATTRIBUTE
+01-01 22:04:51.366   508   554 E EGL_emulation: tid 554: eglQueryContext(2146): error 0x3004 (EGL_BAD_ATTRIBUTE)
+01-01 22:04:52.784   508   554 E Surface : freeAllBuffers: 1 buffers were freed while being dequeued!
+01-01 22:04:52.784   508   554 E Surface : getSlotFromBufferLocked: unknown buffer: 0x0
+01-01 22:05:13.970   508  3327 E GnssPsdsDownloader: No Long-Term PSDS servers were specified in the GnssConfiguration
+01-01 22:05:45.213   508   508 E ActivityManager: Cancel pending or running compactions as system is awake
+01-01 22:05:45.216   508   554 E ActivityTaskManager: setVisibility=true while transition is not collecting or finishing ActivityRecord{8dc4386 u0 app.wird.debug/app.wird.MainActivity t12} caller=com.android.server.wm.ActivityRecord.setVisibility:5287 com.android.server.wm.TaskFragment.resumeTopActivity:1393 com.android.server.wm.Task.resumeTopActivityInnerLocked:5044 com.android.server.wm.Task.resumeTopActivityUncheckedLocked:4974 com.android.server.wm.Task.resumeTopActivityUncheckedLocked:5025 com.android.server.wm.RootWindowContainer.lambda$applySleepTokens$20:2428 com.android.server.wm.RootWindowContainer.$r8$lambda$9xL80GDJRExKql35hTmQVg_ieD8:0 com.android.server.wm.RootWindowContainer$$ExternalSyntheticLambda10.accept:0 
+01-01 22:05:45.223   508   508 E NearbyManager: Cannot stop scan with this callback because it is never registered.
+01-01 22:05:45.237   379   379 E RanchuHwc: getLayer Unknown layer:38
+01-01 22:05:45.237   390   390 E HWComposer: getDeviceCompositionChanges: presentOrValidate failed for display 4619827259835644672: BadLayer (3)
+01-01 22:05:45.237   390   390 E CompositionEngine: chooseCompositionStrategy failed for EMU_display_0: -2147483648 (Unknown error -2147483648)
+01-01 22:05:45.279  3178  3201 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:05:51.118   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:05:51.188   796   870 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+01-01 22:05:55.495   796   870 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+01-01 22:05:55.497   796   870 E QuickAccessWalletKeyguardQuickAffordanceConfig: Wallet card retrieval error, message: "null"
+01-01 22:06:00.345  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:06:00.451   508  2640 E IPCThreadState: Binder transaction failure: 163551/29189/-3
+01-01 22:06:00.461   981   981 E IPCThreadState: Binder transaction failure: 163628/29189/-22
+01-01 22:06:00.463   981   981 E MediaControllerCompat: Dead object in unregisterCallback.
+01-01 22:06:00.463   981   981 E MediaControllerCompat: android.os.DeadObjectException
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.os.BinderProxy.transactNative(Native Method)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.support.v4.media.session.IMediaSession$Stub$Proxy.unregisterCallbackListener(IMediaSession.java:727)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.support.v4.media.session.MediaControllerCompat$MediaControllerImplApi21.unregisterCallback(MediaControllerCompat.java:2057)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.support.v4.media.session.MediaControllerCompat.unregisterCallback(MediaControllerCompat.java:589)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at com.android.bluetooth.audio_util.PlayerSettingsManager.activePlayerChanged(PlayerSettingsManager.java:74)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at com.android.bluetooth.audio_util.PlayerSettingsManager.lambda$new$0(PlayerSettingsManager.java:46)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at com.android.bluetooth.audio_util.PlayerSettingsManager.$r8$lambda$-fLcIDEM7wRNmT1VPKptBzgiQwY(PlayerSettingsManager.java:0)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at com.android.bluetooth.audio_util.PlayerSettingsManager$$ExternalSyntheticLambda0.onActivePlayerChanged(R8$$SyntheticClass:0)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at com.android.bluetooth.audio_util.MediaPlayerList$1.onActiveSessionsChanged(MediaPlayerList.java:718)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.media.session.MediaSessionManager$SessionsChangedWrapper.callOnActiveSessionsChangedListener(MediaSessionManager.java:1292)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.media.session.MediaSessionManager$SessionsChangedWrapper.-$$Nest$mcallOnActiveSessionsChangedListener(Unknown Source:0)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.media.session.MediaSessionManager$SessionsChangedWrapper$1.lambda$onActiveSessionsChanged$0(MediaSessionManager.java:1277)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.media.session.MediaSessionManager$SessionsChangedWrapper$1.$r8$lambda$NetPXD-Q0acpZ2Og94ZheKLhP_c(Unknown Source:0)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.media.session.MediaSessionManager$SessionsChangedWrapper$1$$ExternalSyntheticLambda0.run(Unknown Source:4)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.os.Handler.handleCallback(Handler.java:958)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.os.Handler.dispatchMessage(Handler.java:99)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.os.Looper.loopOnce(Looper.java:205)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.os.Looper.loop(Looper.java:294)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at java.lang.reflect.Method.invoke(Native Method)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+01-01 22:06:00.463   981   981 E MediaControllerCompat: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+01-01 22:06:00.885   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:06:02.193   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:06:03.451  3428  3450 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:06:04.849   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:06:12.216  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:06:12.311   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:06:13.020   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:06:13.806  3505  3528 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:06:16.313   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:06:22.618  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:06:22.699   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:06:23.403   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:06:24.177  3578  3601 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:06:26.641   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:07:06.686   508   889 E Transition: Trying to add a ready-group twice: Display{#0 state=ON size=1080x2340 ROTATION_0}
+01-01 22:07:06.774  1464  1464 E oid.documentsui: No package ID ff found for resource ID 0xffffffff.
+01-01 22:07:06.779  1464  1464 E oid.documentsui: No package ID ff found for resource ID 0xffffffff.
+01-01 22:07:06.781  1464  1464 E oid.documentsui: No package ID ff found for resource ID 0xffffffff.
+01-01 22:07:06.888  1464  3875 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:06.964  1464  1464 E oid.documentsui: No package ID ff found for resource ID 0xffffffff.
+01-01 22:07:06.975  1464  1464 E oid.documentsui: No package ID ff found for resource ID 0xffffffff.
+01-01 22:07:09.687   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:07:16.056  1464  3875 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:20.061  3578  3601 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:24.226   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:07:27.144  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:27.687   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:07:30.196   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:31.486  4031  4054 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:31.522   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:07:35.937  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:36.437   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:07:37.041   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:38.366  4086  4109 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:40.324   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:07:42.755  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:43.271   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:07:43.796   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:45.127  4140  4163 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:47.164   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+01-01 22:07:49.584  1051  1471 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:50.070   390   390 E BpTransactionCompletedListener: Failed to transact (-32)
+01-01 22:07:50.626   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:52.009  4195  4218 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:52.395   796   871 E OpenGLRenderer: Unable to match the desired swap behavior.
+01-01 22:07:53.965   508  1868 E TaskPersister: File error accessing recents directory (directory doesn't exist?).

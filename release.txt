@@ -1,0 +1,8 @@
+     4428  1981-01-01 01:01   assets/dexopt/baseline.prof
+      501  1981-01-01 01:01   assets/dexopt/baseline.profm
+  2917540  1981-01-01 01:01   classes.dex
+    88580  1981-01-01 01:01   resources.arsc
+total 3544
+-rw-r--r-- 1 runner runner 3616867 Jan  1 21:59 app-release-unsigned.apk
+drwxr-xr-x 4 runner runner    4096 Jan  1 21:59 baselineProfiles
+-rw-r--r-- 1 runner runner     726 Jan  1 21:59 output-metadata.json
