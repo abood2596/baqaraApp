@@ -229,11 +229,12 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         flushJob?.cancel()
         flushJob = null
         // لمسة تصل أثناء الكتابة لا تضيع: نكتب حتى لا يبقى جديد، ثم نرفع ما كُتب وحده
-        while (true) {
+        repeat(20) {
             writePending()
             val p = _pending.value
             if (p.written && _pending.compareAndSet(p, IsgPending())) return
         }
+        // تعذّرت الكتابة (ذاكرة ممتلئة مثلًا): تبقى الأعداد في الذاكرة وتُكتب لاحقًا
     }
 
     private val actLock = Mutex()

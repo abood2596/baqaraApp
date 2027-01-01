@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_AR">
 <meta property="og:title" content="وِرد · سورة البقرة كل يوم">
-<meta property="og:description" content="تطبيق أندرويد مجاني: تابع ختمتك وقراءتك لسورة البقرة على أوقات الصلاة. بلا إنترنت، بلا حساب، بلا إعلانات.">
+<meta property="og:description" content="تطبيق أندرويد مجاني: ختمتك، وسورة البقرة على أوقات الصلاة، ووردك من الاستغفار. يعمل بلا إنترنت، بلا حساب، بلا إعلانات.">
 <meta property="og:image" content="__PAGE_URL__img/og.png">
 <meta property="og:url" content="__PAGE_URL__">
 <meta name="twitter:card" content="summary_large_image">
@@ -203,9 +203,11 @@ footer p{margin:4px 0}
     <ul class="feat">
       <li><b>01</b><div><strong>مكانك في الختمة محفوظ</strong><span>الصفحة التالية، والجزء والحزب، ونسبة ما أنجزت.</span></div></li>
       <li><b>02</b><div><strong>قراءتك مرتبطة بأوقات الصلاة</strong><span>مواقيت تُحسب على جوالك، وتسجّل كل جلسة بوقتها، مثل «من الفجر إلى الظهر».</span></div></li>
-      <li><b>03</b><div><strong>عدّاد البقرة وسلسلة الأيام</strong><span>اضغط «قرأتُها الآن» بلمسة، وشاهد أيامك المتتالية تكبر.</span></div></li>
-      <li><b>04</b><div><strong>تذكير لطيف</strong><span>بالضحى، وبسورة الملك قبل النوم، وبالكهف يوم الجمعة.</span></div></li>
-      <li><b>05</b><div><strong>«الدرع» عند الفتور</strong><span>شاشة تهدّئك بخطوات بسيطة: قم من مكانك، توضّأ، اقرأ صفحة.</span></div></li>
+      <li><b>03</b><div><strong>مصحف المدينة داخل التطبيق</strong><span>صفحاته كما في المطبوع، وبحث في آياته، ويُحسب ما تقرؤه وحده.</span></div></li>
+      <li><b>04</b><div><strong>استغفار بلا لمس</strong><span>يعدّ على سرعتك أنت، والشاشة مطفأة والجوال في جيبك.</span></div></li>
+      <li><b>05</b><div><strong>يومك كله في شمسة واحدة</strong><span>تكتمل مع قراءتك وأذكارك، ولكل يوم مضى شمسته.</span></div></li>
+      <li><b>06</b><div><strong>تذكير لطيف</strong><span>بالضحى، وبسورة الملك قبل النوم، وبالكهف يوم الجمعة.</span></div></li>
+      <li><b>07</b><div><strong>«الملجأ» عند الفتور</strong><span>شاشة تهدّئك بخطوات بسيطة: قم من مكانك، توضّأ، اقرأ صفحة.</span></div></li>
     </ul>
   </section>
 
@@ -217,7 +219,7 @@ footer p{margin:4px 0}
         <li>يستعمل الإنترنت لتنزيل صفحات المصحف فقط، ولا يرسل بياناتك لأحد.<span>ولا توجد فيه حسابات ولا إعلانات.</span></li>
         <li>لا يطلب إلا الإشعارات والمنبّه، ليذكّرك في وقتك.<span>لا يصل إلى صورك أو ملفاتك أو جهات اتصالك.</span></li>
         <li>بلا حساب، بلا إعلانات، بلا مشتريات.</li>
-        <li>بياناتك على جوالك فقط، ومعها نسخة احتياطية تحفظها وتستعيدها بنفسك.</li>
+        <li>بياناتك على جوالك فقط، ومعها نسخة احتياطية كل يوم في مجلد تختاره أنت.</li>
         <li>كوده منشور للعامة، وكل إصدار يُبنى منه مباشرة.<span><a href="https://github.com/abood2596/baqaraApp">مستودع وِرد على GitHub</a></span></li>
       </ul>
     </div>
@@ -281,7 +283,7 @@ footer p{margin:4px 0}
 <script>
 (function(){
   var url = location.href.split('#')[0];
-  var msg = 'تطبيق وِرد: يعينك على قراءة سورة البقرة كل يوم على أوقات الصلاة. مجاني وبلا إنترنت:\n' + url;
+  var msg = 'تطبيق وِرد: يعينك على قراءة سورة البقرة كل يوم على أوقات الصلاة، ويعدّ استغفارك وجوالك في جيبك. مجاني ويعمل بلا إنترنت:\n' + url;
   document.getElementById('wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
   var c = document.getElementById('copy'), live = document.getElementById('copied');
   function done(){ c.textContent = 'نُسخ الرابط ✓'; live.textContent = 'نُسخ الرابط'; setTimeout(function(){ c.textContent = 'نسخ الرابط'; }, 2500); }

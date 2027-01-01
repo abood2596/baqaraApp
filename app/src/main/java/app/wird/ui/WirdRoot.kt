@@ -438,8 +438,9 @@ fun WirdContent(
             }
             if (onboarding == true) Onboarding(state, vm) { onboarding = false }
 
+            // في الترحيب يكفي أن الخطوة تقدّمت، والتنبيه يغطي زر «التالي»
             Toast(
-                message = toast,
+                message = toast.takeIf { onboarding != true },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = navBottom + BottomBarHeight + 14.dp + stripSpace),

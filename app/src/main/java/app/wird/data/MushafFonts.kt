@@ -1,5 +1,10 @@
 package app.wird.data
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.update
 import android.content.Context
 import app.wird.domain.Mushaf
 import app.wird.domain.MushafText
@@ -37,7 +42,7 @@ object MushafFonts {
     /** تقدّم تنزيل كل صفحة جارٍ تنزيلها، من 0 إلى 1. */
     val progress = MutableStateFlow<Map<Int, Float>>(emptyMap())
 
-    /** هل في اتصال بالنت الآن؟ */
+    /** هل الهاتف متصل بالإنترنت الآن؟ */
     fun online(context: Context): Boolean = runCatching {
         val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
         val caps = cm.getNetworkCapabilities(cm.activeNetwork)
@@ -55,7 +60,7 @@ object MushafFonts {
         val tf = runCatching { android.graphics.Typeface.createFromFile(f) }.getOrNull()
         if (tf == null) {
             f.delete()
-            _have.value = _have.value - page
+            _have.update { it - page }
         }
         return tf
     }
@@ -80,7 +85,7 @@ object MushafFonts {
         if (page !in 1..Mushaf.TOTAL) return@withContext false
         val f = file(context, page)
         if (f.length() > 1024) {
-            if (page !in _have.value) _have.value = _have.value + page
+            if (page !in _have.value) _have.update { it + page }
             return@withContext true
         }
         if (!allowNetwork) return@withContext false
@@ -88,10 +93,10 @@ object MushafFonts {
         try {
             val tmp = File(f.parentFile, "p$page.part")
             val ok = runCatching {
-                fetch("$BASE/p$page.ttf", tmp) { f -> progress.value = progress.value + (page to f) }
+                fetch("$BASE/p$page.ttf", tmp) { f -> progress.update { it + (page to f) } }
             }.getOrDefault(false)
             if (ok && tmp.length() > 1024 && tmp.renameTo(f)) {
-                _have.value = _have.value + page
+                _have.update { it + page }
                 true
             } else {
                 tmp.delete()
@@ -99,8 +104,27 @@ object MushafFonts {
             }
         } finally {
             inFlight.remove(page)
-            progress.value = progress.value - page
+            progress.update { it - page }
         }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var job: Job? = null
+
+    /** نتيجة آخر تنزيل كامل: تمّ أو وقف قبل آخره، وnull قبلها. */
+    val bulkDone = MutableStateFlow<Boolean?>(null)
+
+    /** يبدأ تنزيل المصحف كاملًا، ويكمل ولو أُغلقت النافذة أو القارئ ما دام وِرد مفتوحًا. */
+    fun startAll(context: Context) {
+        if (job?.isActive == true) return
+        val app = context.applicationContext
+        bulkDone.value = null
+        job = scope.launch { bulkDone.value = downloadAll(app) }
+    }
+
+    fun stopAll() {
+        job?.cancel()
+        job = null
     }
 
     /** ينزّل كل الصفحات الناقصة، أربعًا في وقت واحد، ويكمل من حيث وقف إن انقطع النت. */
