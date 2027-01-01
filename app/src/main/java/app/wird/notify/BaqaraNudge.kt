@@ -119,6 +119,8 @@ class BaqaraNudgeReceiver : BroadcastReceiver() {
                 val read = (repo.day(Fmt.key(s.appDay()))?.baqara ?: 0) > 0
                 if (BaqaraNudge.isOn(app) && !read) BaqaraNudge.show(app, runCatching { Readings.full(repo.acts()) }.getOrDefault(emptyList()))
                 BaqaraNudge.schedule(app, s)
+            } catch (_: Exception) {
+                // لا يُسقط خطأٌ في الخلفية التطبيقَ كله
             } finally {
                 pending.finish()
             }

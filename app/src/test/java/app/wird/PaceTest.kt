@@ -196,6 +196,59 @@ class PaceTest {
         assertEquals(PaceSession(), s.copy(count = 0).recovered())
     }
 
+    /** الهاتف جمّد التطبيق والشاشة مطفأة: ما فات يُحسب من ساعة الجهاز، لا من الصوت الذي وقف. */
+    @Test
+    fun clockGivesTheCountTheScreenMissed() {
+        // جلسته هو: 58.4 في الدقيقة، وقفت عند 55، ومشى بعدها عشر دقائق
+        assertEquals(584, Pace.gap(600_000, 58.4).count)
+        assertEquals(600, Pace.gap(600_000, 58.4).seconds)
+        // تقف عند عددها ولا تتجاوزه
+        assertEquals(45, Pace.gap(600_000, 58.4, left = 45).count)
+        assertEquals(0, Pace.gap(600_000, 58.4, left = 0).count)
+        // وبلا عدد لا تعدّ أكثر من ساعتين وصاحبها غائب
+        assertEquals(7_200, Pace.gap(20 * 3_600_000L, 60.0).count)
+        assertEquals(60, Pace.gap(20 * 3_600_000L, 60.0, secondsLeft = 60).count)
+        assertEquals(0, Pace.gap(-5, 60.0).count)
+        assertEquals(0, Pace.gap(900, 60.0).count)
+    }
+
+    @Test
+    fun killedWhileCountingOffersWhatTheClockSaw() {
+        val s = PaceSession(PacePhase.RUNNING, "2027-01-01", 2, 55, 0, 60.0, 57, mark = 1_000_000, boot = 7)
+        val r = s.recovered(now = 1_600_000, boot = 7)
+        assertEquals(55, r.count)
+        assertEquals(600, r.missed)
+        assertEquals(655, r.settled(true).count)
+        assertEquals(657, r.settled(true).seconds)
+        assertEquals(55, r.settled(false).count)
+        assertEquals(0, r.settled(false).missed)
+        // أُعيد تشغيل الجهاز: ساعته بدأت من جديد، فلا نخترع عددًا
+        assertEquals(0, s.recovered(now = 1_600_000, boot = 8).missed)
+        // كانت متوقفة بيده: لم يفته شيء
+        assertEquals(0, s.copy(phase = PacePhase.PAUSED).recovered(now = 1_600_000, boot = 7).missed)
+        // والعرض لا يتجاوز عددًا تقف عنده
+        assertEquals(45, s.copy(goal = 100).recovered(now = 1_600_000, boot = 7).offer)
+    }
+
+    @Test
+    fun wakesForTheNextHundredOrTheGoal() {
+        val s = PaceSession(PacePhase.RUNNING, "2027-01-01", 2, 55, 0, 60.0)
+        assertEquals(45_400, Pace.wakeIn(s))
+        assertEquals(30_400, Pace.wakeIn(s.copy(goal = 85)))
+        assertEquals(20_000, Pace.wakeIn(s.copy(count = 99)))
+        assertEquals(180_000, Pace.wakeIn(s.copy(count = 0, perMinute = 20.0)))
+    }
+
+    @Test
+    fun jumpMovesTheCountButNotTheRhythm() {
+        val m = mixer(60.0, 0)
+        val (a, _) = run(m, 10)
+        m.jump(584)
+        val (b, _) = run(m, 10)
+        assertEquals(a.last().count + 585, b.first().count)
+        assertEquals(PACE_RATE.toLong(), b.first().frame - a.last().frame)
+    }
+
     @Test
     fun pacedCountStaysMarkedAndNeverExceedsTotal() {
         val row = mapOf(Istighfar.TOTAL to 500, Istighfar.PACED to 300)
@@ -217,6 +270,8 @@ class PaceTest {
         val (b, out) = run(quiet, 130)
         assertEquals(a, b)
         assertEquals(loud.endFrame, quiet.endFrame)
-        assertTrue(out.all { it.toInt() == 0 })
+        // رجفة بأصغر وحدة: لا تُسمع، ولا يراها الهاتف صمتًا تامًّا فيجمّد التطبيق
+        assertTrue(out.all { it in -1..1 })
+        assertTrue(out.any { it.toInt() != 0 })
     }
 }

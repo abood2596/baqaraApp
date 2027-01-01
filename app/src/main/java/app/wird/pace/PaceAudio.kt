@@ -5,11 +5,14 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Process
+import android.os.SystemClock
 import app.wird.R
+import app.wird.domain.Pace
 import app.wird.domain.PaceSet
 import app.wird.domain.PaceSettings
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 /** تحميل الأصوات وتشغيلها. الأصوات كلها داخل التطبيق، بلا تنزيل. */
@@ -86,13 +89,29 @@ object PaceAudio {
 /**
  * خيط يكتب صوت الجلسة في AudioTrack. العدد المعلن هو ما خرج من السماعة فعلًا (playbackHeadPosition)،
  * لا ما كُتب في الذاكرة.
+ *
+ * والصوت وحده لا يكفي: بعض الهواتف تجمّد التطبيق كله بعد دقيقة من إطفاء الشاشة، فيقف الصوت والعدّ معه
+ * ثم يكملان من مكانهما حين تُضاء. لذلك نقارن الصوت بساعة الجهاز التي لا تقف، وما سبقتنا به نبلّغ عنه [onGap].
  */
 class PacePlayer(
     private val mixer: PaceMixer,
     private val onBeat: (count: Int, seconds: Int) -> Unit,
     private val onEnd: () -> Unit,
     private val onError: () -> Unit,
+    /** سبقتنا ساعة الجهاز بهذه المدة. يعيد ما حُسب منها. */
+    private val onGap: (ms: Long) -> Long = { it },
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
+    /** أقلّ تأخّر رأيناه بين الساعة والصوت: تأخّر السماعة المعتاد. */
+    private var base = Long.MAX_VALUE
+    private var credited = 0L
+    private val extra = AtomicInteger(0)
+
+    /** يضيف إلى العدد من خارج الخيط (ما فات وقبله صاحبه). */
+    fun jump(n: Int) {
+        extra.addAndGet(n)
+    }
+
     @Volatile private var running = true
     private var heard = 0
     private val thread = Thread({ loop() }, "wird-pace")
@@ -129,6 +148,8 @@ class PacePlayer(
                 }
                 val head = head(t)
                 announce(head)
+                extra.getAndSet(0).let { if (it > 0) mixer.jump(it) }
+                if (head > 0) catchUp(head)
                 val end = mixer.endFrame
                 if (end != null && head >= end) {
                     ended = true
@@ -144,6 +165,12 @@ class PacePlayer(
         }
         if (running && ended) onEnd()
         if (running && failed) onError()
+    }
+
+    private fun catchUp(head: Long) {
+        val lag = clock() - head * 1_000 / PACE_RATE - credited
+        if (lag < base) base = lag
+        if (lag - base >= Pace.GAP_MS) credited += onGap(lag - base)
     }
 
     private fun head(t: AudioTrack): Long = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL

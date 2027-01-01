@@ -16,8 +16,8 @@ android {
         applicationId = "app.wird"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "3.2.0"
+        versionCode = 32
+        versionName = "4.0.0"
     }
 
     signingConfigs {
@@ -96,6 +96,7 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.haze)
+    implementation(libs.androidx.media)
     implementation(libs.adhan)
     implementation(libs.kotlinx.serialization.json)
 

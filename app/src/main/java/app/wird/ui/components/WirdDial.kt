@@ -43,12 +43,13 @@ private val PETAL_DIAL = lancet(128f, 151f, 1.6f, 5.2f)
 /** شمسة يومك، على قرص ليلي ثابت في المظهرين، فالذهب يضيء عليه في النهار والليل. */
 @Composable
 fun WirdDial(data: DialData, modifier: Modifier = Modifier, center: @Composable BoxScope.() -> Unit) {
-    val pal = shamsaPalette(DarkColors)
+    val pal = androidx.compose.runtime.remember { shamsaPalette(DarkColors) }
     Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
         Spacer(
             Modifier
                 .fillMaxSize()
                 .clearAndSetSemantics {}
+                .still()
                 .drawBehind {
                     val s = size.minDimension / 2f / 172f
                     translate(size.width / 2f, size.height / 2f) {

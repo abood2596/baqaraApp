@@ -29,14 +29,18 @@ class ReminderReceiver : BroadcastReceiver() {
                         // لا نذكّر بما أُنجز، ولا بالكهف في غير الجمعة
                         val done = repo.day(key)?.has(r.habit) == true
                         val wrongDay = r == Reminder.KAHF && !DayClock.isFriday(day)
-                        if (r.isOn(s) && !done && !wrongDay) Reminders.show(app, r)
+                        if (r.isOn(s) && !done && !wrongDay) Reminders.show(app, r, key)
                         Reminders.schedule(app, s)
                     }
                     Reminders.ACTION_DONE -> {
-                        repo.setHabit(key, r.habit, true)
+                        // إشعار الملك من الليل قد يُضغط بعد الفجر: يُسجَّل لليلته لا لليوم الجديد
+                        val of = intent.getStringExtra(Reminders.EXTRA_DAY)?.takeIf { Fmt.parseKey(it) != null } ?: key
+                        repo.setHabit(of, r.habit, true)
                         Reminders.dismiss(app, r)
                     }
                 }
+            } catch (_: Exception) {
+                // خطأ في القراءة لا يُسقط التطبيق من الخلفية، والموعد القادم يُجدول عند فتحه
             } finally {
                 pending.finish()
             }

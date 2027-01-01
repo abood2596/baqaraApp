@@ -73,6 +73,7 @@ import app.wird.notify.Reminders
 import app.wird.pace.PaceAudio
 import app.wird.pace.PaceService
 import app.wird.pace.PaceStore
+import app.wird.pace.PhoneCare
 import app.wird.ui.WirdActions
 import app.wird.ui.WirdState
 import app.wird.ui.components.StatusBarIcons
@@ -85,6 +86,7 @@ import app.wird.ui.components.SectionHeader
 import app.wird.ui.components.Shamsa
 import app.wird.ui.components.fixedScale
 import app.wird.ui.components.interlace
+import app.wird.ui.components.still
 import app.wird.ui.components.press
 import app.wird.ui.theme.Alexandria
 import app.wird.ui.theme.Amiri
@@ -190,7 +192,7 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                 .background(if (c.isDark) c.night else INK_FIELD),
         ) {
             Box {
-                Canvas(Modifier.matchParentSize()) {
+                Canvas(Modifier.matchParentSize().still()) {
                     interlace(Color(0xFFC9A24E).copy(alpha = 0.12f), 34.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
                 }
                 Column(Modifier.padding(18.dp)) {
@@ -245,9 +247,9 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
                 }
             }
         }
+        CareCard(Modifier.padding(top = 14.dp))
         if (rate != null) {
-            Spacer(Modifier.height(8.dp))
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(14.dp))
             Segments(
                 listOf("حتى أوقفها أنا", "تقف عند عدد"),
                 if (p.stopAtGoal) 1 else 0,
@@ -328,7 +330,7 @@ private fun PaceSetup(slot: Int?, state: WirdState, vm: WirdActions, onClose: ()
         Note("الصوت يتبع مستوى الوسائط في هاتفك.")
         }
         Spacer(Modifier.height(8.dp))
-        Note("إن انقطعت الجلسة والشاشة مطفأة: من إعدادات الهاتف، التطبيقات، وِرد، البطارية، اختر «بلا قيود».")
+        Note("العدد من ساعة الهاتف نفسها: لو جمّد الهاتف التطبيق والشاشة مطفأة، يلحق العدّاد بما فات حين يستيقظ.")
     }
     if (editGoal) {
         NumberDialog(
@@ -355,6 +357,102 @@ internal fun VellumButton(text: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = WirdType.body.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp), color = INK_FIELD)
+    }
+}
+
+/** خطوتان في إعدادات الهاتف حتى لا ينام التطبيق في الجيب. تظهر لمن يحتاجها، وتختفي بعد ضبطها. */
+@Composable
+internal fun CareCard(modifier: Modifier = Modifier) {
+    val c = Wird.colors
+    val ctx = LocalContext.current
+    var shown by remember { mutableStateOf(PhoneCare.worth(ctx)) }
+    if (!shown) return
+    val froze = PhoneCare.froze(ctx)
+    Column(
+        modifier
+            .padding(horizontal = Gutter)
+            .fillMaxWidth()
+            .background(c.gold.copy(alpha = 0.10f))
+            .border(1.5.dp, c.gold.copy(alpha = 0.6f))
+            .padding(16.dp),
+    ) {
+        Text("حتى لا ينام وِرد في جيبك", style = WirdType.title.copy(fontWeight = FontWeight.Bold), color = c.ink)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            (if (froze > 0) "جمّد هاتفك التطبيق ${Istighfar.duration(froze)} والشاشة مطفأة. " else "هاتفك من النوع الذي يجمّد التطبيقات حين تُطفأ الشاشة. ") +
+                "العدد يبقى صحيحًا، لكن ليصلك الصوت والهزّة في وقتهما اضبط هاتفك مرة واحدة:",
+            style = WirdType.label, color = c.ink,
+        )
+        Spacer(Modifier.height(12.dp))
+        CareStep("1", "البطارية", "اختر «بلا قيود»") { PhoneCare.openBattery(ctx) }
+        if (PhoneCare.xiaomi) {
+            Spacer(Modifier.height(8.dp))
+            CareStep("2", "التشغيل التلقائي", "فعّل وِرد في القائمة") { PhoneCare.openAutostart(ctx) }
+        }
+        Text(
+            "ضبطتهما، لا تذكّرني",
+            style = WirdType.label.copy(fontWeight = FontWeight.SemiBold),
+            color = c.accent,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .press(haptic = true, label = "ضبطتهما، لا تذكّرني") { PhoneCare.setDone(ctx); shown = false }
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun CareStep(n: String, title: String, hint: String, onOpen: () -> Unit) {
+    val c = Wird.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .background(c.ink)
+            .press(haptic = true, label = "$title: $hint. افتح الإعداد", onClick = onOpen)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(n, style = WirdType.statSmall.fixedScale(), color = c.accent)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = WirdType.body.copy(fontWeight = FontWeight.Bold), color = c.paper)
+            Text(hint, style = WirdType.small, color = c.paper.copy(alpha = 0.7f))
+        }
+        Text("←", style = WirdType.value, color = c.accent)
+    }
+}
+
+/** ما فات والصوت مقطوع: سؤال واحد بجوابين، ولا يُضاف شيء وحده. */
+@Composable
+private fun MissedOffer(s: PaceSession, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    if (s.offer <= 0) return
+    Column(
+        modifier
+            .padding(horizontal = Gutter)
+            .fillMaxWidth()
+            .background(Color(0xFF1E3129))
+            .border(1.5.dp, GOLD.copy(alpha = 0.7f))
+            .padding(14.dp),
+    ) {
+        Text(
+            (if (s.stop == PaceStop.KILLED) "مضت ${Istighfar.duration(s.missedSec)} بعد أن أُغلق التطبيق. " else "انقطع الصوت ${Istighfar.duration(s.missedSec)} والشاشة مطفأة. ") +
+                "إن كنت تستغفر وقتها فهي نحو ${Istighfar.num(s.offer)}.",
+            style = WirdType.label, color = VELLUM,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .background(GOLD)
+                    .press(haptic = true, label = "أضف ${s.offer}") { PaceService.settle(ctx, take = true) },
+                contentAlignment = Alignment.Center,
+            ) { Text("أضف ${Istighfar.num(s.offer)}", style = WirdType.label.copy(fontWeight = FontWeight.Bold), color = INK_FIELD) }
+            DarkButton("لا، اتركها", Modifier.weight(1f)) { PaceService.settle(ctx, take = false) }
+        }
     }
 }
 
@@ -414,7 +512,7 @@ private fun StepRow(label: String, value: String, onLess: () -> Unit, onMore: ()
 internal fun DarkPage(title: String, trailing: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     StatusBarIcons(dark = false)
     Box(Modifier.fillMaxSize().background(INK_FIELD)) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().still()) {
             interlace(Color(0xFFC9A24E).copy(alpha = 0.07f), 40.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
         }
         Column(
@@ -461,7 +559,7 @@ private fun PaceRunning(s: PaceSession, state: WirdState, vm: WirdActions, onClo
                 progress = if (s.goal > 0) s.count.toFloat() / s.goal else (s.count % 100) / 100f,
                 plate = true,
                 plateRadius = 52f,
-                rotation = turn,
+                rotation = { turn },
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -488,7 +586,9 @@ private fun PaceRunning(s: PaceSession, state: WirdState, vm: WirdActions, onClo
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = Gutter),
             )
+            FilledLine(s)
         }
+        MissedOffer(s, Modifier.padding(bottom = 14.dp))
         // إن سبقتك النبضة أو تأخرت: تضبطها وأنت في الجلسة، وقياسك يبقى كما هو
         Row(
             Modifier
@@ -540,6 +640,17 @@ private fun PaceRunning(s: PaceSession, state: WirdState, vm: WirdActions, onClo
     }
 }
 
+/** سطر يقول إن جزءًا من العدد جاء من الساعة والهاتف نائم، فلا يبدو الرقم غريبًا. */
+@Composable
+private fun FilledLine(s: PaceSession) {
+    if (s.filled <= 0) return
+    Text(
+        "منها ${Istighfar.num(s.filled)} من ساعة الهاتف، حين جمّد التطبيق والشاشة مطفأة",
+        style = WirdType.small, color = GOLD, textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 6.dp),
+    )
+}
+
 /* ───────────────────────── بعد الجلسة ───────────────────────── */
 
 @Composable
@@ -548,6 +659,8 @@ private fun PaceDone(s: PaceSession, vm: WirdActions, onClose: () -> Unit) {
     var count by rememberSaveable(s.count) { mutableIntStateOf(s.count) }
     var editing by remember { mutableStateOf(false) }
     var dropping by remember { mutableStateOf(false) }
+    // رآها صاحبها: لا تعود إلى العدّ وحدها
+    LaunchedEffect(Unit) { PaceStore.seen = true }
     DarkPage("راجع العدد", "", onClose) {
         Column(
             Modifier
@@ -583,7 +696,9 @@ private fun PaceDone(s: PaceSession, vm: WirdActions, onClose: () -> Unit) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 32.dp),
             )
+            FilledLine(s)
         }
+        MissedOffer(s)
         Column(Modifier.padding(horizontal = Gutter, vertical = 14.dp)) {
             VellumButton(if (count > 0) "احفظ ${Istighfar.num(count)}" else "أغلق بلا حفظ") { vm.isgSavePaced(s, count) }
             Spacer(Modifier.height(10.dp))

@@ -8,6 +8,7 @@ lifecycle = "2.8.7"
 coreKtx = "1.15.0"
 room = "2.6.1"
 haze = "1.1.1"
+media = "1.7.0"
 adhan = "1.2.1"
 serialization = "1.7.3"
 junit = "4.13.2"
@@ -28,6 +29,7 @@ compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+androidx-media = { module = "androidx.media:media", version.ref = "media" }
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 adhan = { module = "com.batoulapps.adhan:adhan", version.ref = "adhan" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }

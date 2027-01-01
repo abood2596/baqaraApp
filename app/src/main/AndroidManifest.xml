@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- التنبيهات فقط. لا إذن للإنترنت: كل البيانات تبقى على الجهاز. -->
+    <!-- التنبيهات -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -54,6 +54,11 @@
             android:name=".pace.PaceService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- يوقظ الجلسة إن جمّدها الهاتف في الجيب، فيلحق العدد بالساعة -->
+        <receiver
+            android:name=".pace.PaceTickReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".notify.ReminderReceiver"

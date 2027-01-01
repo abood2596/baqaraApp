@@ -21,6 +21,6 @@ class WirdApp : Application() {
     }
 
     fun rescheduleReminders() {
-        scope.launch { Reminders.schedule(this@WirdApp, WirdRepository.get(this@WirdApp).currentSettings()) }
+        scope.launch { runCatching { Reminders.schedule(this@WirdApp, WirdRepository.get(this@WirdApp).currentSettings()) } }
     }
 }

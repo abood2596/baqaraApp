@@ -71,6 +71,7 @@ object Reminders {
     const val ACTION_FIRE = "app.wird.REMINDER_FIRE"
     const val ACTION_DONE = "app.wird.REMINDER_DONE"
     const val EXTRA_KIND = "kind"
+    const val EXTRA_DAY = "day"
 
     fun createChannel(context: Context) {
         val ch = NotificationChannel(CHANNEL, "تذكير الوِرد", NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -128,7 +129,8 @@ object Reminders {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    fun show(context: Context, r: Reminder) {
+    /** [day] يوم الورد الذي يخصّه التنبيه: «تمّ» تُسجَّل فيه ولو ضُغطت بعد الفجر. */
+    fun show(context: Context, r: Reminder, day: String? = null) {
         if (!canNotify(context)) return
         val open = PendingIntent.getActivity(
             context,
@@ -139,7 +141,7 @@ object Reminders {
         val done = PendingIntent.getBroadcast(
             context,
             r.id + 1000,
-            Intent(context, ReminderReceiver::class.java).setAction(ACTION_DONE).putExtra(EXTRA_KIND, r.key),
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_DONE).putExtra(EXTRA_KIND, r.key).putExtra(EXTRA_DAY, day),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
