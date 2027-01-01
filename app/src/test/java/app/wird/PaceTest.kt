@@ -243,6 +243,7 @@ class PaceTest {
     fun jumpMovesTheCountButNotTheRhythm() {
         val m = mixer(60.0, 0)
         val (a, _) = run(m, 10)
+        m.beats.clear()
         m.jump(584)
         val (b, _) = run(m, 10)
         assertEquals(a.last().count + 585, b.first().count)

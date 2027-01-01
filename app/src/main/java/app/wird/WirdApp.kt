@@ -17,7 +17,12 @@ class WirdApp : Application() {
         app.wird.pace.PaceStore.restore(this)
         rescheduleReminders()
         // نسخة احتياطية يومية تلقائية على الجهاز (آخر سبعة أيام)
-        scope.launch { runCatching { WirdRepository.get(this@WirdApp).dailySnapshot() } }
+        scope.launch {
+            val repo = WirdRepository.get(this@WirdApp)
+            runCatching { repo.dailySnapshot() }
+            // ونسخة في المجلد الخارجي إن اختاره صاحبها
+            runCatching { repo.outsideSnapshot() }
+        }
     }
 
     fun rescheduleReminders() {

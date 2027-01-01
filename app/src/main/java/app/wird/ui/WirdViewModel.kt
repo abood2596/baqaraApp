@@ -148,7 +148,17 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             repo.ensureStarted()
             runCatching { IstighfarWidget.refresh(getApplication()) }
             runCatching { repo.dailySnapshot() }
+            runCatching { repo.outsideSnapshot() }
             refreshSnapshots()
+        }
+    }
+
+    override fun backupOutside(then: () -> Unit) {
+        viewModelScope.launch {
+            settle()
+            val ok = runCatching { repo.outsideSnapshot(force = true) }.getOrDefault(false)
+            say(if (ok == true) "حُفظت نسختك في المجلد، وتتجدّد كل يوم" else if (ok == null) "تُحفظ أول نسخة مع أول تسجيل" else "تعذّرت الكتابة في المجلد. اختر غيره")
+            then()
         }
     }
 

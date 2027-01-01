@@ -83,7 +83,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wird.domain.Fmt
+import app.wird.domain.PacePhase
 import app.wird.domain.ReadWindow
+import app.wird.pace.PaceStore
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.LocalHaze
@@ -120,6 +122,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 enum class Tab(val title: String) {
     TODAY("اليوم"),
@@ -229,6 +233,15 @@ fun WirdContent(
         }
     }
 
+    // يبقى الضباب لحظة بعد الإغلاق حتى تكتمل حركة الخروج
+    var blur by remember { mutableStateOf(startSheet) }
+    LaunchedEffect(sheet, toast != null) {
+        if (sheet || toast != null) blur = true else {
+            delay(600)
+            blur = false
+        }
+    }
+
     BackHandler(enabled = sheet || shield || tab != Tab.TODAY) {
         when {
             sheet -> sheet = false
@@ -242,7 +255,10 @@ fun WirdContent(
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val insets = ScreenInsets(top = statusTop + TopBarHeight, bottom = navBottom + BottomBarHeight + 48.dp)
+    val strip by remember { PaceStore.session.map { it.phase != PacePhase.IDLE }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(PaceStore.session.value.phase != PacePhase.IDLE)
+    val stripSpace = if (strip) StripHeight + 8.dp else 0.dp
+    val insets = ScreenInsets(top = statusTop + TopBarHeight, bottom = navBottom + BottomBarHeight + 48.dp + stripSpace)
     val activeWindow = ReadWindow.at(selectedWindow ?: state.window.ordinal)
 
     // سماء «اليوم» ليلية من المغرب إلى الشروق، ولو كان المظهر فاتحًا
@@ -257,7 +273,8 @@ fun WirdContent(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .then(if (glass) Modifier.haze(haze) else Modifier)
+                    // الضباب للوحة والتنبيه وحدهما: لا يُسجَّل المحتوى كله مع كل سحبة وهما غائبان
+                    .then(if (glass && blur) Modifier.haze(haze) else Modifier)
                     .background(c.paper),
             ) {
                 AnimatedContent(
@@ -343,6 +360,13 @@ fun WirdContent(
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) }
 
+            PaceStrip(
+                onOpen = { isg = IsgRoute.pace(null) },
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = navBottom + BottomBarHeight + 10.dp),
+            )
+
             // لوحة الجلسة تنزلق من الأسفل فوق ستار مضبب
             SessionSheet(
                 visible = sheet,
@@ -418,7 +442,7 @@ fun WirdContent(
                 message = toast,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = navBottom + BottomBarHeight + 14.dp),
+                    .padding(bottom = navBottom + BottomBarHeight + 14.dp + stripSpace),
             )
         }
     }

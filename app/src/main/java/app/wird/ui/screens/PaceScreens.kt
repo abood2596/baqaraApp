@@ -740,7 +740,7 @@ private fun PaceDone(s: PaceSession, vm: WirdActions, onClose: () -> Unit) {
  * فلا تفسده جولة أسرعتَ فيها أو سهوت.
  */
 @Composable
-private fun PaceMeasuring(onBack: () -> Unit, onDone: (PaceMeasure) -> Unit) {
+internal fun PaceMeasuring(onBack: () -> Unit, onDone: (PaceMeasure) -> Unit) {
     var rounds by remember { mutableStateOf(listOf<Double>()) }
     var taps by remember { mutableStateOf(listOf<Long>()) }
     var open by remember { mutableStateOf(true) } // الجولة تنتظر اللمس أو تعمل

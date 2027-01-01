@@ -10,7 +10,6 @@ import android.support.v4.media.session.PlaybackStateCompat
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -87,7 +86,7 @@ class PaceMedia(context: Context, private val form: String, handler: Handler, on
         /** شمسة وِرد على أرضية الحبر، تُرسم مرة واحدة. */
         internal val art: Bitmap by lazy {
             val bmp = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888)
-            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bmp).asComposeCanvas(), Size(SIDE.toFloat(), SIDE.toFloat())) {
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(Canvas(bmp)), Size(SIDE.toFloat(), SIDE.toFloat())) {
                 drawRect(Color(0xFF14211C))
                 interlace(Color(0xFFC9A24E).copy(alpha = 0.16f), 56f, 1.4f, fadeDown = false)
                 translate(SIDE / 2f, SIDE / 2f) {

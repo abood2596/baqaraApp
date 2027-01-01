@@ -146,7 +146,7 @@ fun SettingsScreen(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("حساب تلقائي", style = WirdType.body, color = c.ink)
-                Text("حساب تلقائي · الهيئة المصرية العامة للمساحة", style = WirdType.small, color = c.muted)
+                Text("بطريقة الهيئة المصرية العامة للمساحة", style = WirdType.small, color = c.muted)
             }
             EditorialSwitch(s.autoTimes)
         }
@@ -169,6 +169,7 @@ fun SettingsScreen(
         )
 
         RemindersSection(s, vm)
+        PhoneSection()
 
         SectionHeader("البيانات", "محفوظة على هذا الجهاز فقط")
         Spacer(Modifier.height(20.dp))
@@ -193,9 +194,10 @@ fun SettingsScreen(
             }
             if (latest != null) LineButton("استعادة") { pickSnapshot = true }
         }
+        OutsideBackupRow(vm)
         Note(
             "بياناتك تبقى على جهازك ولا تُرسل لأي مكان، والإنترنت لتنزيل صفحات المصحف فقط. يحفظ نسخة يومية تلقائيًا (آخر سبعة أيام)، ونسخة أمان قبل كل استيراد أو استعادة. " +
-                "لكن هذه النسخ تُحذف إن حذفت التطبيق، فصدّر نسخة احتياطية كل فترة واحفظها حيث تشاء. " +
+                "هذه النسخ تُحذف إن حذفت التطبيق، فاختر مجلدًا للنسخة اليومية الخارجية، أو صدّر نسخة كل فترة. " +
                 "الملف متوافق مع نسخة الويب من التطبيق.",
         )
 

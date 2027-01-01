@@ -270,6 +270,13 @@ class WirdRepository internal constructor(
         withContext(Dispatchers.IO) { snapshots.write(SnapshotKind.DAILY, json) }
     }
 
+    /** نسخة اليوم في المجلد الذي اختاره صاحبها خارج التطبيق، مرة كل يوم. null: لا مجلد أو كُتبت. */
+    suspend fun outsideSnapshot(force: Boolean = false): Boolean? {
+        if (!force && !OutsideBackup.due(context) || OutsideBackup.folder(context) == null || isEmpty()) return null
+        val json = exportJson()
+        return withContext(Dispatchers.IO) { OutsideBackup.write(context, json) }
+    }
+
     private suspend fun safetySnapshot() {
         if (isEmpty()) return
         val json = exportJson()

@@ -1,105 +1,53 @@
 package app.wird.ui.screens
 
-import android.view.SoundEffectConstants
+import app.wird.domain.Pace
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wird.domain.Fmt
 import app.wird.domain.IsgDay
-import app.wird.domain.IsgSettings
 import app.wird.domain.Istighfar
-import app.wird.domain.SpeedTest
 import app.wird.ui.WirdActions
 import app.wird.ui.WirdState
-import app.wird.ui.components.CheckSquare
 import app.wird.ui.components.EditorialDialog
-import app.wird.ui.components.FoldBody
-import app.wird.ui.components.FoldHeader
 import app.wird.ui.components.Gutter
-import app.wird.ui.components.rememberFold
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.InkButton
 import app.wird.ui.components.LineButton
 import app.wird.ui.components.Note
 import app.wird.ui.components.SectionHeader
 import app.wird.ui.components.Shamsa
-import app.wird.ui.components.ShamsaMark
-import app.wird.ui.components.Stat
-import app.wird.ui.components.StatsRow
 import app.wird.ui.components.fixedScale
-import app.wird.ui.components.interlace
 import app.wird.ui.components.press
-import app.wird.ui.components.westernDigits
 import app.wird.ui.theme.Alexandria
-import app.wird.ui.theme.Amiri
 import app.wird.ui.theme.Wird
 import app.wird.ui.theme.WirdType
-import kotlinx.coroutines.delay
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 // اختبار السرعة والسجل اليومي.
@@ -108,98 +56,73 @@ import java.time.LocalDateTime
 internal fun SpeedPage(state: WirdState, vm: WirdActions, onClose: () -> Unit) {
     val c = Wird.colors
     val tests = state.isg.tests
-    val rate = Istighfar.rate(tests)
-    var running by remember { mutableStateOf(false) }
-    var startAt by remember { mutableLongStateOf(0L) }
-    var elapsed by remember { mutableLongStateOf(0L) }
-    var count by remember { mutableIntStateOf(0) }
-    var last by remember { mutableStateOf<SpeedTest?>(null) }
-    val haptic = LocalHapticFeedback.current
+    val base = Pace.base(state.isg)
+    val rate = Pace.rate(state.isg)
+    var measuring by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(running) {
-        while (running) {
-            elapsed = System.currentTimeMillis() - startAt
-            delay(37)
+    if (measuring) {
+        // القياس نفسه الذي في «بلا لمس»: رقم واحد للتطبيق كله
+        BackHandler { measuring = false }
+        PaceMeasuring(onBack = { measuring = false }) {
+            vm.isgPace(state.isg.pace.copy(measure = it, tuned = null))
+            vm.toast("سرعتك الآن ${Pace.label(it.perMinute)} في الدقيقة")
+            measuring = false
         }
+        return
     }
 
-    Page("قياس السرعة", onClose) {
-        Spacer(Modifier.height(14.dp))
-        Note(Istighfar.SPEED_NOTE)
-        Spacer(Modifier.height(14.dp))
-        Column(
+    Page("السرعة", onClose) {
+        Row(
             Modifier
                 .padding(horizontal = Gutter)
+                .padding(top = 14.dp)
                 .fillMaxWidth()
-                .heightIn(min = 260.dp)
                 .background(INK_FIELD)
-                .press(enabled = running, label = "المس مع كل استغفار") {
-                    count++
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .border(1.dp, Color(0xFFC9992F))
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(Istighfar.stopwatch(elapsed), style = WirdType.stat.copy(fontSize = 44.sp, lineHeight = 48.sp).fixedScale(), color = VELLUM)
-            Spacer(Modifier.height(8.dp))
-            Text(Istighfar.num(count), style = WirdType.stepper.fixedScale(), color = Color(0xFFE8C77A))
-            Text(if (running) "المس هنا مع كل استغفار" else "عدد الاختبار", style = WirdType.small, color = Color(0xFFCFC6AE))
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!running) {
-                InkButton("ابدأ الاختبار", Modifier.weight(1f)) {
-                    count = 0
-                    elapsed = 0
-                    startAt = System.currentTimeMillis()
-                    last = null
-                    running = true
-                }
-            } else {
-                InkButton("أنهِ الاختبار", Modifier.weight(1f)) {
-                    running = false
-                    val ms = System.currentTimeMillis() - startAt
-                    elapsed = ms
-                    if (count > 0 && ms > 0) {
-                        val t = SpeedTest(LocalDateTime.now().withNano(0).toString(), count, ms)
-                        vm.isgAddTest(t)
-                        last = t
-                    }
-                }
+            Shamsa(size = 128.dp, plate = true, plateRadius = 50f, muted = rate == null) {
+                Text(
+                    rate?.let(Pace::label) ?: "؟",
+                    style = WirdType.stat.copy(fontSize = 26.sp, lineHeight = 30.sp).fixedScale(), color = INK_FIELD, maxLines = 1,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (rate == null) "لم تقس سرعتك بعد" else "سرعتك في الدقيقة",
+                    style = WirdType.section.copy(fontSize = 20.sp, lineHeight = 28.sp), color = VELLUM,
+                )
+                Text(
+                    when {
+                        base == null -> "ثلاث جولات، كل منها نصف دقيقة"
+                        state.isg.pace.tuned != null -> "ضبطتها بنفسك، وقياسك ${Pace.label(base.perMinute)}"
+                        base.fromTests -> "من اختباراتك السابقة"
+                        else -> "وسط ثلاث جولات، " + (runCatching { Fmt.date(LocalDateTime.parse(base.at).toLocalDate()) }.getOrDefault(""))
+                    },
+                    style = WirdType.label, color = Color(0xFFCFC6AE),
+                )
             }
         }
-        last?.let { t ->
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "${Istighfar.num(t.count)} استغفارًا في ${Istighfar.stopwatch(t.millis)}: ${"%.1f".format(java.util.Locale.US, t.perMinute)} في الدقيقة",
-                style = WirdType.body,
-                color = c.ink,
-                modifier = Modifier.padding(horizontal = Gutter),
+        Spacer(Modifier.height(12.dp))
+        InkButton(if (rate == null) "قِس سرعتك" else "قِس من جديد", Modifier.padding(horizontal = Gutter).fillMaxWidth()) { measuring = true }
+        Note("بها تسير نبضة «بلا لمس» ويُحسب وقت وردك. " + Istighfar.SPEED_NOTE)
+        if (rate != null) {
+            val goal = state.isgSettings.goal
+            SectionHeader("وقت وردك", "تقدير")
+            IsgStats(
+                listOf(
+                    Istighfar.durationShort((Istighfar.minutesFor(goal, rate) ?: 0) * 60) to "ورد ${Istighfar.num(goal)}",
+                    Istighfar.durationShort((1_000 * 60 / rate).toInt()) to "كل ألف",
+                    Istighfar.durationShort((100 * 60 / rate).toInt()) to "كل مئة",
+                ),
             )
         }
 
         SittingSpeed(state, vm)
-        SectionHeader("من اختباراتك", "${tests.size} اختبار", numeric = false)
-        if (rate == null) {
-            Note("لم تجرِ اختبارًا بعد. جرّب دقيقة واحدة بلفظ واضح، وكرّرها في أوقات مختلفة.")
-        } else {
-            val mins = Istighfar.minutesFor(state.isgSettings.goal, rate) ?: 0
-            IsgStats(
-            listOf(
-                    "%.1f".format(java.util.Locale.US, rate) to "استغفار في الدقيقة",
-                    Istighfar.durationShort(mins * 60) to "تقدير ورد ${Istighfar.num(state.isgSettings.goal)}",
-                ),
-            )
-            Note("المتوسط موزون من كل الاختبارات. التقدير حسابي، والتعب والراحة يزيدان المدة.")
-            // رقم واحد معتمد في التطبيق كله: نقول هنا على أي سرعة تسير «بلا لمس» ومن أين جاءت
-            app.wird.domain.Pace.base(state.isg)?.let { b ->
-                Note(
-                    "جلسة «بلا لمس» تعتمد ${app.wird.domain.Pace.label(b.perMinute)} في الدقيقة، " +
-                        if (b.fromTests) "من هذه الاختبارات." else "من آخر قياس بثلاث جولات.",
-                )
-            }
-            Spacer(Modifier.height(6.dp))
+        if (tests.isNotEmpty()) {
+            SectionHeader("اختباراتك السابقة", "${tests.size}")
             tests.withIndex().reversed().forEach { (i, t) ->
                 Column(Modifier.padding(horizontal = Gutter)) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
