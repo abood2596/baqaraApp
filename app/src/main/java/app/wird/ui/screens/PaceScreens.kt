@@ -606,12 +606,12 @@ private fun PaceRunning(s: PaceSession, state: WirdState, vm: WirdActions, onClo
         }
         val muted = state.isg.pace.muted
         Text(
-            if (muted) "رجّع الصوت" else "اكتم الصوت",
+            if (muted) "أعد الصوت" else "اكتم الصوت",
             style = WirdType.label.copy(fontWeight = FontWeight.SemiBold),
             color = GOLD,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .press(haptic = true, label = if (muted) "رجّع الصوت" else "اكتم الصوت") {
+                .press(haptic = true, label = if (muted) "أعد الصوت" else "اكتم الصوت") {
                     vm.isgPace(state.isg.pace.copy(muted = !muted))
                     PaceService.sound(ctx)
                 }

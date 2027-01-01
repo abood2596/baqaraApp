@@ -115,6 +115,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
             rule.mainClock.autoAdvance = false
             app.wird.data.MushafFonts.progress.value = mapOf(3 to 0.42f)
         }
+        if (name == "first-reports") app.wird.ui.screens.OnboardPrefs.finish(rule.activity)
         rule.setContent {
             WirdTheme(dark = dark) {
                 WirdContent(

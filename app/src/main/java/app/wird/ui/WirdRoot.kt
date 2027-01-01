@@ -262,7 +262,7 @@ fun WirdContent(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val strip by remember { PaceStore.session.map { it.phase != PacePhase.IDLE }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(PaceStore.session.value.phase != PacePhase.IDLE)
-    val stripSpace = if (strip) StripHeight + 8.dp else 0.dp
+    val stripSpace = if (strip) StripHeight + 18.dp else 0.dp
     val insets = ScreenInsets(top = statusTop + TopBarHeight, bottom = navBottom + BottomBarHeight + 48.dp + stripSpace)
     val activeWindow = ReadWindow.at(selectedWindow ?: state.window.ordinal)
 
@@ -369,7 +369,7 @@ fun WirdContent(
                 onOpen = { isg = IsgRoute.pace(null) },
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = navBottom + BottomBarHeight + 10.dp),
+                    .padding(bottom = navBottom + BottomBarHeight + 20.dp),
             )
 
             // لوحة الجلسة تنزلق من الأسفل فوق ستار مضبب

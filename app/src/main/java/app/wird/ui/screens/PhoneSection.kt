@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,14 +92,17 @@ internal fun OutsideBackupRow(vm: WirdActions) {
         }
     }
     fun choose() {
-        if (runCatching { pick.launch(null) }.isFailure) vm.toast("لا يوجد في هاتفك مدير ملفات يختار مجلدًا")
+        if (runCatching {
+            // نبدأ من «المستندات»: أندرويد لا يسمح باختيار مجلد التنزيلات نفسه
+            pick.launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents"))
+        }.isFailure) vm.toast("لا يوجد في هاتفك مدير ملفات يختار مجلدًا")
     }
     ListRow(onClick = { if (name == null || bad) choose() else stopping = true }) {
         Column(Modifier.weight(1f)) {
             Text("نسخة كل يوم خارج التطبيق", style = WirdType.body, color = c.ink)
             Text(
                 when {
-                    name == null -> "اختر مجلدًا، فتبقى بياناتك ولو حُذف التطبيق"
+                    name == null -> "اختر «المستندات» أو مجلدًا فيها، فتبقى بياناتك ولو حُذف التطبيق"
                     bad -> "تعذّرت الكتابة في «$name». اختر المجلد من جديد"
                     last != null -> "في «$name»، آخرها ${Fmt.date(last)}"
                     else -> "في «$name»"

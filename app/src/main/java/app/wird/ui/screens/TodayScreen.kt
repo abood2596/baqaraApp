@@ -515,7 +515,7 @@ private fun Peek(day: Day) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text("اسحب لتشوف طريق يومك ⌄", style = WirdType.small.copy(fontSize = 11.sp), color = c.muted)
+        Text("اسحب لترى طريق يومك ⌄", style = WirdType.small.copy(fontSize = 11.sp), color = c.muted)
     }
 }
 
