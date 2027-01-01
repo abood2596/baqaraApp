@@ -81,7 +81,7 @@ class PaceMedia(context: Context, private val form: String, handler: Handler, on
 
     companion object {
         private const val FINISH = "app.wird.FINISH"
-        private const val SIDE = 420
+        private const val SIDE = 256
 
         /** شمسة وِرد على أرضية الحبر، تُرسم مرة واحدة. */
         internal val art: Bitmap by lazy {

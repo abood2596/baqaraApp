@@ -185,7 +185,7 @@ class PaceService : Service() {
                 if (n % NOTE_EVERY == 0) {
                     // تحديث واحد ينتظر يكفي: لا تتراكم التحديثات إن انشغل الخيط الرئيسي
                     main.removeCallbacks(renew)
-                    main.post(renew)
+                    main.postDelayed(renew, 200)
                 }
                 // بلا صوت: هزّة خفيفة كل مئة، وهزّتان عند العدد إن كانت الجلسة تكمل بعده
                 if (m.muted) {
