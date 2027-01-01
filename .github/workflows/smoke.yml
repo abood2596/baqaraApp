@@ -1,0 +1,64 @@
+name: Release smoke
+on:
+  push:
+    branches: ['claude/wird-4-0-smoke']
+permissions: { contents: write }
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: |
+          mkdir -p out
+          ./gradlew --no-daemon assembleRelease > out/b.txt 2>&1 || { tail -40 out/b.txt; exit 1; }
+          A=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1); cp app/build/outputs/apk/release/*.apk r.apk
+          $A sign --ks app/debug.keystore --ks-pass pass:android --key-pass pass:android r.apk
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin; export ANDROID_AVD_HOME=$HOME/avd PATH=$ANDROID_HOME/platform-tools:$PATH; mkdir -p $ANDROID_AVD_HOME
+          I="system-images;android-34;default;x86_64"
+          (yes || true) | $S/sdkmanager --install "$I" emulator platform-tools > /dev/null 2>&1
+          echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_5 > /dev/null 2>&1
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu guest -memory 4096 > /dev/null 2>&1 &
+          timeout 300 adb wait-for-device
+          for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done; sleep 15
+          adb root; sleep 3; adb wait-for-device; adb install r.apk
+          adb shell pm grant app.wird android.permission.POST_NOTIFICATIONS
+          cat > s.xml <<'X'
+          <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+          <map><string name="data">{&quot;tests&quot;:[{&quot;at&quot;:&quot;2026-01-01T12:00:00&quot;,&quot;count&quot;:60,&quot;millis&quot;:60000}]}</string></map>
+          X
+          sed -i 's/^ *//' s.xml
+          go() { adb shell am start -W -n app.wird/app.wird.MainActivity $1 > /dev/null; sleep 6; }
+          tapd() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull /sdcard/u.xml u.xml >/dev/null; python3 - "$1" <<'P'
+          import re,sys,subprocess
+          x=open('u.xml').read()
+          for n in re.findall(r'<node [^>]*>',x):
+              if sys.argv[1] in n:
+                  a,b,c,d=map(int,re.findall(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)[0]); subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)]); print('tap',sys.argv[1]); break
+          else: print('miss',sys.argv[1])
+          P
+          sleep 3; }
+          go; tapd "تخطّي"; adb shell am force-stop app.wird
+          U=$(adb shell stat -c %u /data/data/app.wird | tr -d '\r'); adb push s.xml /data/data/app.wird/shared_prefs/wird_isg.xml; adb shell chown $U:$U /data/data/app.wird/shared_prefs/wird_isg.xml; adb shell restorecon /data/data/app.wird/shared_prefs/wird_isg.xml
+          go "--es app.wird.OPEN_ISG pace:-1"; tapd "ابدأ الجلسة"; sleep 25
+          adb exec-out screencap -p > out/rel-pace.png
+          adb shell input keyevent 4; sleep 2; adb exec-out screencap -p > out/rel-strip.png
+          adb shell cmd statusbar expand-settings; sleep 10; adb exec-out screencap -p > out/rel-shade.png; adb shell cmd statusbar collapse
+          go "--es app.wird.OPEN_ISG reports"; adb exec-out screencap -p > out/rel-reports.png
+          go "--es app.wird.OPEN_ISG mushaf:50"; sleep 15; adb exec-out screencap -p > out/rel-mushaf.png
+          adb shell cat /data/data/app.wird/shared_prefs/wird_pace.xml | tee out/rel.txt
+          adb shell dumpsys package dexopt | grep -A3 "\[app.wird\]" >> out/rel.txt
+          adb logcat -d -b crash | tail -60 | tee -a out/rel.txt
+      - if: always()
+        run: |
+          cd out && git init -q && git checkout -q -b review-smoke && git add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -q -m "smoke ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" review-smoke
