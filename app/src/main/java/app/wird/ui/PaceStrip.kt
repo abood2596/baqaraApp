@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wird.domain.Istighfar
-import app.wird.domain.Pace
 import app.wird.domain.PacePhase
 import app.wird.domain.PaceStop
 import app.wird.pace.PaceService
@@ -72,11 +71,11 @@ internal fun PaceStrip(onOpen: () -> Unit, modifier: Modifier = Modifier) {
         Shamsa(size = 36.dp, rotation = { turn })
         Column(Modifier.weight(1f)) {
             Text(
-                "${Istighfar.num(s.count)}  ${Pace.ofGoal(s.count, s.goal)}",
+                if (s.goal > 0 && s.count <= s.goal) "${Istighfar.num(s.count)} من ${Istighfar.num(s.goal)}" else Istighfar.num(s.count),
                 style = WirdType.value.copy(fontSize = 17.sp, fontWeight = FontWeight.ExtraBold).fixedScale(), color = VELLUM, maxLines = 1,
             )
             Text(
-                when {
+                (if (s.goal > 0 && s.count >= s.goal && s.active) "أتممتَ ${Istighfar.num(s.goal)} · " else "") + when {
                     running -> if (s.muted) "تعدّ بصمت" else "تعدّ معك"
                     s.phase == PacePhase.DONE -> if (s.stop == PaceStop.KILLED) "أغلقها الهاتف، راجعها" else "انتهت ولم تُحفظ بعد"
                     else -> "متوقفة"
