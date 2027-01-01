@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="session">{&quot;phase&quot;:&quot;RUNNING&quot;,&quot;day&quot;:&quot;2027-01-01&quot;,&quot;slot&quot;:null,&quot;count&quot;:70,&quot;goal&quot;:1000,&quot;perMinute&quot;:60.0,&quot;seconds&quot;:70,&quot;stop&quot;:null,&quot;stopAtGoal&quot;:false,&quot;startAt&quot;:1798840775010,&quot;endAt&quot;:1798840845796,&quot;muted&quot;:false,&quot;filled&quot;:0,&quot;missed&quot;:0,&quot;missedSec&quot;:0,&quot;mark&quot;:134694,&quot;boot&quot;:1}</string>
+</map>
+  [app.wird]
+    path: /data/app/~~62kDwwO9AcYyFORhoXJNuw==/app.wird-FULt9Y07yaJSP2wjNv4GFQ==/base.apk
+      x86_64: [status=run-from-apk] [reason=unknown] [primary-abi]
+        [location is error]
