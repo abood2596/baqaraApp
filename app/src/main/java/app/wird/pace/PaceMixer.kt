@@ -131,13 +131,19 @@ class PaceMixer(
     }
 
     private fun place(at: Long) {
+        // الساعة أوصلتنا إلى العدد تمامًا: يبقى الختام وحده، بلا نبضة زائدة
+        if (goal > 0 && stopAtGoal && scheduled >= goal) {
+            voices += Voice(bank.end, 1f, at)
+            endFrame = at + bank.end.size
+            return
+        }
         scheduled++
         beats.addLast(PaceBeat(at, scheduled))
         var t = random.nextInt(bank.pulse.pulses.size)
         if (t == take) t = (t + 1) % bank.pulse.pulses.size
         take = t
         voices += Voice(bank.pulse.pulses[t], pulseGain * (0.94f + random.nextFloat() * 0.12f), at)
-        if (goal > 0 && (scheduled == goal || stopAtGoal && scheduled > goal)) {
+        if (goal > 0 && scheduled == goal) {
             val s = at + PACE_RATE / 20
             voices += Voice(bank.end, 1f, s)
             if (stopAtGoal) endFrame = s + bank.end.size

@@ -250,6 +250,19 @@ class PaceTest {
         assertEquals(PACE_RATE.toLong(), b.first().frame - a.last().frame)
     }
 
+    /** الساعة أوصلتنا إلى العدد: الختام وحده، ولا عدّة بعده. */
+    @Test
+    fun jumpToTheGoalAddsNoBeatAfterIt() {
+        val m = mixer(60.0, 100)
+        run(m, 10)
+        m.beats.clear()
+        m.jump(100 - m.scheduled)
+        val (after, _) = run(m, 5)
+        assertEquals(emptyList<Any>(), after)
+        assertEquals(100, m.scheduled)
+        assertTrue(m.endFrame != null)
+    }
+
     @Test
     fun pacedCountStaysMarkedAndNeverExceedsTotal() {
         val row = mapOf(Istighfar.TOTAL to 500, Istighfar.PACED to 300)
