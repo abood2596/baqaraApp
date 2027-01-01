@@ -53,6 +53,8 @@ class PaceService : Service() {
     private var lostAt = 0L
     private val late = Runnable { tell(this, PaceStore.session.value) }
 
+    private val renew = Runnable { if (player != null) refresh() }
+
     /** ثواني الجلسة قبل هذا التشغيل، ومعها ما أُكمل من الساعة أثناءه. يكتبها خيط الصوت أيضًا. */
     @Volatile private var base = 0
 
@@ -180,7 +182,11 @@ class PaceService : Service() {
             onBeat = { n, sec ->
                 val total = base + sec
                 PaceStore.beat(this, n, total)
-                if (n % NOTE_EVERY == 0) main.post { if (player === p) refresh() }
+                if (n % NOTE_EVERY == 0) {
+                    // تحديث واحد ينتظر يكفي: لا تتراكم التحديثات إن انشغل الخيط الرئيسي
+                    main.removeCallbacks(renew)
+                    main.post(renew)
+                }
                 // بلا صوت: هزّة خفيفة كل مئة، وهزّتان عند العدد إن كانت الجلسة تكمل بعده
                 if (m.muted) {
                     if (n == s.goal && !s.stopAtGoal) buzz(twice = true) else if (n % 100 == 0) buzz(twice = false)
