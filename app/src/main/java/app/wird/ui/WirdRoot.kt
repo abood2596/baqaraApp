@@ -101,7 +101,9 @@ import app.wird.ui.screens.AhdActions
 import app.wird.ui.screens.DhikrScreen
 import app.wird.ui.screens.Segments
 import app.wird.ui.screens.SessionSheet
+import app.wird.ui.screens.News
 import app.wird.ui.screens.SettingsScreen
+import app.wird.ui.screens.WhatsNew
 import app.wird.ui.screens.TasbihOverlay
 import app.wird.ui.screens.IsgOverlay
 import app.wird.ui.screens.DayPage
@@ -150,7 +152,7 @@ fun WirdRoot(vm: WirdViewModel, open: String? = null, onOpened: () -> Unit = {})
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     WirdContent(
         state, vm.messages, vm, themeMode = themeMode, onThemeMode = vm::setThemeMode,
-        openIsg = open, onOpenedIsg = onOpened,
+        openIsg = open, onOpenedIsg = onOpened, news = true,
     )
 }
 
@@ -172,6 +174,8 @@ fun WirdContent(
     /** صفحة من نظام الاستغفار طُلب فتحها من خارج التطبيق (الويدجت). */
     openIsg: String? = null,
     onOpenedIsg: () -> Unit = {},
+    /** يعرض «الجديد» مرة واحدة بعد التحديث. */
+    news: Boolean = false,
     glass: Boolean = true,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeMode: (ThemeMode) -> Unit = {},
@@ -216,6 +220,7 @@ fun WirdContent(
         }
     }
     if (isg != null) lastIsg = isg!!
+    var toPhone by rememberSaveable { mutableStateOf(false) }
     var selectedWindow by rememberSaveable { mutableStateOf<Int?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastId by remember { mutableStateOf(0) }
@@ -337,7 +342,7 @@ fun WirdContent(
                             onIstighfar = { isg = IsgRoute.REPORTS },
                             pastDays = traceSeg == 2,
                         )
-                        Tab.SETTINGS -> SettingsScreen(state, insets, vm, themeMode, onThemeMode)
+                        Tab.SETTINGS -> SettingsScreen(state, insets, vm, themeMode, onThemeMode, toPhone) { toPhone = false }
                     }
                 }
             }
@@ -437,6 +442,15 @@ fun WirdContent(
                 if (state.ready && onboarding == null) onboarding = shouldOnboard(state, OnboardPrefs.done(ctx))
             }
             if (onboarding == true) Onboarding(state, vm) { onboarding = false }
+            // لا يقطع من جاء من إشعار أو ويدجت إلى صفحة بعينها
+            var fresh by remember { mutableStateOf(false) }
+            LaunchedEffect(state.ready) { if (news && state.ready && isg == null && mushaf == null && News.due(ctx, state)) fresh = true }
+            if (fresh && onboarding == false) {
+                WhatsNew(
+                    onPhone = { News.seen(ctx); fresh = false; toPhone = true; tab = Tab.SETTINGS },
+                    onClose = { News.seen(ctx); fresh = false },
+                )
+            }
 
             // في الترحيب يكفي أن الخطوة تقدّمت، والتنبيه يغطي زر «التالي»
             Toast(

@@ -1,5 +1,10 @@
 package app.wird.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -67,7 +72,19 @@ fun SettingsScreen(
     vm: WirdActions,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeMode: (ThemeMode) -> Unit = {},
+    /** جاء من «الجديد»: ينزل إلى «جاهزية الهاتف» مباشرة. */
+    toPhone: Boolean = false,
+    onPhoneShown: () -> Unit = {},
 ) {
+    val scroll = rememberScrollState()
+    var phoneY by remember { mutableIntStateOf(0) }
+    val above = with(LocalDensity.current) { insets.top.roundToPx() }
+    LaunchedEffect(toPhone, phoneY > 0) {
+        if (toPhone && phoneY > 0) {
+            scroll.animateScrollTo((phoneY - above).coerceAtLeast(0))
+            onPhoneShown()
+        }
+    }
     val c = Wird.colors
     val s = state.settings
     var editPage by remember { mutableStateOf(false) }
@@ -85,7 +102,7 @@ fun SettingsScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(top = insets.top, bottom = insets.bottom),
     ) {
         Text(
@@ -169,7 +186,7 @@ fun SettingsScreen(
         )
 
         RemindersSection(s, vm)
-        PhoneSection()
+        Column(Modifier.onGloballyPositioned { phoneY = it.positionInParent().y.toInt() }) { PhoneSection() }
 
         SectionHeader("البيانات", "محفوظة على هذا الجهاز فقط")
         Spacer(Modifier.height(20.dp))

@@ -161,6 +161,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         else -> null
                     },
                     glass = false,
+                    news = name == "news",
                 )
             }
         }
@@ -185,7 +186,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "today-night", "today-done", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "pace-filled", "pace-missed", "pace-killed", "strip-run", "strip-done", "first-reports", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
+            listOf("today", "today-night", "today-done", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "pace-filled", "pace-missed", "pace-killed", "strip-run", "strip-done", "first-reports", "news", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }

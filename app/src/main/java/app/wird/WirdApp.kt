@@ -22,6 +22,7 @@ class WirdApp : Application() {
             runCatching { repo.dailySnapshot() }
             // ونسخة في المجلد الخارجي إن اختاره صاحبها
             runCatching { repo.outsideSnapshot() }
+            runCatching { Shortcuts.publish(this@WirdApp) }
         }
     }
 

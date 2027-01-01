@@ -1,5 +1,6 @@
 package app.wird.data
 
+import kotlinx.coroutines.sync.withLock
 import android.content.Context
 import androidx.room.withTransaction
 import app.wird.domain.Istighfar
@@ -271,11 +272,13 @@ class WirdRepository internal constructor(
     }
 
     /** نسخة اليوم في المجلد الذي اختاره صاحبها خارج التطبيق، مرة كل يوم. null: لا مجلد أو كُتبت. */
-    suspend fun outsideSnapshot(force: Boolean = false): Boolean? {
-        if (!force && !OutsideBackup.due(context) || OutsideBackup.folder(context) == null || isEmpty()) return null
+    suspend fun outsideSnapshot(force: Boolean = false): Boolean? = outside.withLock {
+        if (!force && !OutsideBackup.due(context) || OutsideBackup.folder(context) == null || isEmpty()) return@withLock null
         val json = exportJson()
-        return withContext(Dispatchers.IO) { OutsideBackup.write(context, json) }
+        withContext(Dispatchers.IO) { OutsideBackup.write(context, json) }
     }
+
+    private val outside = kotlinx.coroutines.sync.Mutex()
 
     private suspend fun safetySnapshot() {
         if (isEmpty()) return
