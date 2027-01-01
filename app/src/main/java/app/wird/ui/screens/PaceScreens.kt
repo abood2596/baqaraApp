@@ -106,7 +106,7 @@ internal var paceStartMeasuring = false
 
 /** الرقم في قلب الشمسة، أصغر قليلًا من الألف فصاعدًا فلا يلمس الحافة. */
 @Composable
-private fun countStyle(n: Int) =
+internal fun countStyle(n: Int) =
     WirdType.stat.copy(fontSize = if (n >= 10_000) 32.sp else if (n >= 1_000) 38.sp else 46.sp, lineHeight = 50.sp).fixedScale()
 
 /** باب الجلسة في لوحة الاستغفار. يعرض الجلسة القائمة أو التي تنتظر الحفظ إن وُجدت. */

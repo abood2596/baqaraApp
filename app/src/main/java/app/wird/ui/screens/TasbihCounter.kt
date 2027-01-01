@@ -227,7 +227,7 @@ private fun Dial(count: Int, of: String?, progress: Float) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 Istighfar.num(count),
-                style = WirdType.stat.copy(fontSize = 46.sp, lineHeight = 50.sp).fixedScale(),
+                style = countStyle(count),
                 color = INK_FIELD,
                 maxLines = 1,
             )

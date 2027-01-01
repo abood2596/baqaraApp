@@ -297,7 +297,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             Istighfar.num(big),
-                            style = WirdType.stat.copy(fontSize = if (big >= 10_000) 38.sp else 46.sp, lineHeight = 50.sp).fixedScale(),
+                            style = countStyle(big),
                             color = INK_FIELD,
                             maxLines = 1,
                         )
