@@ -1,0 +1,39 @@
+name: Quick tests
+on:
+  push:
+    branches: ['claude/wird-4-0-review']
+permissions: { contents: read }
+concurrency:
+  group: quick-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - "--tests *PaceServiceTest*"
+          - "--tests *CounterOverlayTest* --tests *Mushaf* --tests *Ledger* --tests *IsgPending* --tests *Nudge* --tests *PaceTest* --tests *OutsideBackup*"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-14-10818077-i7
+      - name: Run
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest ${{ matrix.part }} -i > log.txt 2>&1 &
+          P=$!
+          for i in $(seq 1 70); do kill -0 $P 2>/dev/null || break; sleep 5; done
+          if kill -0 $P 2>/dev/null; then
+            echo "HANG"; grep -E "STARTED|PASSED" log.txt | tail -3
+            for w in $(jps -l | grep -i GradleWorkerMain | cut -d' ' -f1); do jstack $w | grep -A45 -E '"(SDK|Test worker|wird|main)' | head -230; done
+            kill $P; exit 1
+          fi
+          wait $P; E=$?
+          grep -E "^e: |FAILED|Error:|tests completed|at app\.wird" log.txt | head -80; exit $E
