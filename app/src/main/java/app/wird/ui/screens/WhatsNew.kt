@@ -92,9 +92,9 @@ internal fun WhatsNew(onPhone: () -> Unit, onClose: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            VellumButton("جهّز هاتفي للجيب", onPhone)
+            VellumButton("تمام", onClose)
             Spacer(Modifier.height(10.dp))
-            DarkButton("لاحقًا", Modifier.fillMaxWidth(), onClick = onClose)
+            DarkButton("جهّز هاتفي للجيب", Modifier.fillMaxWidth(), onClick = onPhone)
         }
     }
 }

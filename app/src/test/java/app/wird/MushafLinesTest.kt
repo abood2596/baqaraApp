@@ -37,6 +37,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -78,6 +79,7 @@ class MushafLinesTest {
 
     private lateinit var text: MushafText
     private var pages = emptyList<Int>()
+    private var measurer: TextMeasurer? = null
 
     /** شاشات التجربة: الاسم، وعرضها، وارتفاعها بعد أشرطة النظام. */
     private val screens = listOf(
@@ -124,11 +126,16 @@ class MushafLinesTest {
         val c = Canvas(b.asImageBitmap())
         all.forEach {
             c.save()
-            // التخطيط المُعاد هنا بعرض السطر كله: الآيات على يمينه، والبسملة في وسطه
-            val spare = it.layout.size.width - it.layout.multiParagraph.width
-            val middle = it.layout.layoutInput.style.textAlign == TextAlign.Center
-            c.translate(it.x + if (middle) spare / 2 else spare, it.y)
-            it.layout.multiParagraph.paint(c)
+            val paragraph = it.layout.multiParagraph
+            if (it.layout.layoutInput.style.textAlign == TextAlign.Center) {
+                // البسملة في وسط سطرها: نقيسها وحدها حتى لا يفرق نصف بكسل
+                c.translate(it.x, it.y)
+                measurer!!.measure(it.text, it.layout.layoutInput.style, density = it.layout.layoutInput.density).multiParagraph.paint(c)
+            } else {
+                // التخطيط المُعاد هنا بعرض السطر كله، والكلام على يمينه
+                c.translate(it.x + it.layout.size.width - paragraph.width, it.y)
+                paragraph.paint(c)
+            }
             c.restore()
         }
         return b
@@ -160,7 +167,7 @@ class MushafLinesTest {
                         key(page, shape) {
                             val d = LocalDensity.current
                             val family = remember { pageFamily(MushafFonts.typeface(rule.activity, page)!!) }
-                            val m = rememberTextMeasurer()
+                            val m = rememberTextMeasurer().also { measurer = it }
                             val long = remember { longestLine(text.page(page), family, m, d) }
                             val (col, room) = listOf(345 to PageFit.ROOM, 271 to PageFit.ROOM, 620 to PageFit.EASY)[shape]
                             val w = with(d) { col.dp.toPx() }
