@@ -54,16 +54,62 @@ object MushafFonts {
 
     private val inFlight = ConcurrentHashMap<Int, Boolean>()
 
-    /** يفتح خط الصفحة، ويحذفه إن كان تالفًا ليُنزَّل من جديد. */
-    fun typeface(context: Context, page: Int): android.graphics.Typeface? {
-        val f = file(context, page)
-        val tf = runCatching { android.graphics.Typeface.createFromFile(f) }.getOrNull()
-        if (tf == null) {
-            f.delete()
-            _have.update { it - page }
+    /** بصمات ملفات الخطوط الرسمية، صفحة صفحة، محفوظة داخل التطبيق. تُستبدل في الاختبارات فقط. */
+    @Volatile internal var prints: List<String>? = null
+
+    private fun prints(context: Context): List<String> =
+        prints ?: synchronized(this) {
+            prints ?: context.assets.open("mushaf/v2.sha256").bufferedReader().use { it.readLines() }.filter { it.isNotBlank() }.also { prints = it }
         }
-        return tf
+
+    /** ما فُحص في هذا التشغيل: الصفحة وبجانبها حجم ملفها ووقته، فلو تغيّر الملف فُحص من جديد. */
+    private val checked = ConcurrentHashMap<Int, Pair<Long, Long>>()
+
+    private fun stamp(f: File) = f.length() to f.lastModified()
+
+    private fun genuine(context: Context, page: Int, f: File): Boolean = runCatching {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        md.digest().joinToString("") { "%02x".format(it) } == prints(context)[page - 1]
+    }.getOrDefault(false)
+
+    /** هل ملف الصفحة على الجهاز هو الملف الرسمي حرفًا حرفًا؟ */
+    fun verified(context: Context, page: Int): Boolean {
+        val f = file(context, page)
+        if (!f.exists()) return false
+        val now = stamp(f)
+        if (checked[page] == now) return true
+        if (!genuine(context, page, f)) return false
+        checked[page] = now
+        return true
     }
+
+    private fun drop(context: Context, page: Int) {
+        file(context, page).delete()
+        checked.remove(page)
+        _have.update { it - page }
+    }
+
+    /**
+     * يفتح خط الصفحة بعد التأكد من بصمته. غير المطابق يُحذف ليُنزَّل من جديد.
+     * لا يعيد خط النظام أبدًا: أندرويد يعيده بلا خطأ حين يتلف الملف، فتظهر مكان الآيات حروف لا علاقة لها بها.
+     */
+    fun typeface(context: Context, page: Int): android.graphics.Typeface? {
+        if (!verified(context, page)) {
+            drop(context, page)
+            return null
+        }
+        return runCatching { android.graphics.Typeface.createFromFile(file(context, page)) }.getOrNull()
+            ?.takeIf { it != android.graphics.Typeface.DEFAULT }
+    }
+
     @Volatile private var text: MushafText? = null
 
     fun dir(context: Context): File = File(context.filesDir, "mushaf/v2").apply { mkdirs() }
@@ -84,18 +130,21 @@ object MushafFonts {
     suspend fun ensure(context: Context, page: Int): Boolean = withContext(Dispatchers.IO) {
         if (page !in 1..Mushaf.TOTAL) return@withContext false
         val f = file(context, page)
-        if (f.length() > 1024) {
+        if (verified(context, page)) {
             if (page !in _have.value) _have.update { it + page }
             return@withContext true
         }
         if (!allowNetwork) return@withContext false
         if (inFlight.putIfAbsent(page, true) != null) return@withContext false
         try {
+            // ملف تالف من قبل: يُحذف وينزل مكانه السليم
+            if (f.exists()) drop(context, page)
             val tmp = File(f.parentFile, "p$page.part")
             val ok = runCatching {
                 fetch("$BASE/p$page.ttf", tmp) { f -> progress.update { it + (page to f) } }
             }.getOrDefault(false)
-            if (ok && tmp.length() > 1024 && tmp.renameTo(f)) {
+            if (ok && genuine(context, page, tmp) && tmp.renameTo(f)) {
+                checked[page] = stamp(f)
                 _have.update { it + page }
                 true
             } else {
@@ -129,11 +178,12 @@ object MushafFonts {
 
     /** ينزّل كل الصفحات الناقصة، أربعًا في وقت واحد، ويكمل من حيث وقف إن انقطع النت. */
     suspend fun downloadAll(context: Context): Boolean = coroutineScope {
-        val missing = (1..Mushaf.TOTAL).filter { file(context, it).length() <= 1024 }
-        val done = AtomicInteger(Mushaf.TOTAL - missing.size)
-        bulk.value = done.get()
         val gate = Semaphore(4)
         try {
+            bulk.value = _have.value.size
+            val missing = withContext(Dispatchers.IO) { (1..Mushaf.TOTAL).filterNot { verified(context, it) } }
+            val done = AtomicInteger(Mushaf.TOTAL - missing.size)
+            bulk.value = done.get()
             val results = missing.map { p ->
                 async {
                     gate.withPermit {
@@ -154,10 +204,9 @@ object MushafFonts {
     /** يفحص كل الصفحات على الجهاز، ويحذف التالف منها ليُنزَّل من جديد. يعيد عدد ما حُذف. */
     suspend fun repair(context: Context): Int = withContext(Dispatchers.IO) {
         scan(context)
-        val before = _have.value
-        before.forEach { p -> if (file(context, p).length() <= 1024 || typeface(context, p) == null) { file(context, p).delete() } }
-        scan(context)
-        (before - _have.value).size
+        val bad = _have.value.filterNot { verified(context, it) }
+        bad.forEach { drop(context, it) }
+        bad.size
     }
 
     /** الحجم التقريبي لصفحة واحدة بالميغا. */
@@ -165,6 +214,7 @@ object MushafFonts {
 
     fun deleteAll(context: Context) {
         dir(context).listFiles()?.forEach { it.delete() }
+        checked.clear()
         _have.value = emptySet()
     }
 

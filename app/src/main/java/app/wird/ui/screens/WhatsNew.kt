@@ -37,13 +37,12 @@ import app.wird.ui.theme.WirdType
 /** «الجديد»: يظهر مرة واحدة بعد التحديث لمن له بيانات قبله، ولا يظهر لمن يفتح وِرد أول مرة. */
 object News {
     private const val KEY = "news_seen"
-    private const val LATEST = 40
+    private const val LATEST = 41
 
     val LINES = listOf(
-        "بلا لمس في جيبك" to "العدد من ساعة الهاتف لا من الشاشة. لو جمّد الهاتف التطبيق لحق بما فات.",
-        "الجلسة معك" to "شريطها فوق القائمة في كل شاشة، وعلى شاشة القفل وزر السماعة إن كانت بصوت.",
-        "تقارير أوضح" to "يومك في شمسة كبيرة، والأسبوع بشمساته، والمس أي عمود لترى عدده.",
-        "نسخة خارج التطبيق" to "اختر مجلدًا من الإعدادات، فتُكتب فيه نسخة من بياناتك كل يوم.",
+        "المصحف بالعرض" to "اقلب الهاتف فيكبر الخط وتُسحب الصفحة لتحت، بأسطرها كما في المطبوع. وإن رجعت وجدت سطرك.",
+        "لا كلمة تنقص" to "حجم خط هاتفك لم يعد يغيّر صفحة المصحف، فكل كلمة ونقطة وحركة في مكانها.",
+        "صفحات موثوقة" to "لكل صفحة بصمتها. إن تلف ملفها عُرف فورًا ونزل من جديد، ولا تظهر حروف مكان الآيات.",
     )
 
     private fun prefs(c: Context) = c.getSharedPreferences("wird_ui", Context.MODE_PRIVATE)
@@ -78,7 +77,7 @@ internal fun WhatsNew(onPhone: () -> Unit, onClose: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Shamsa(size = 64.dp, progress = 1f)
                 Column {
-                    Text("وِرد 4.0", style = WirdType.section.copy(fontSize = 28.sp, lineHeight = 36.sp), color = VELLUM)
+                    Text("وِرد 4.1", style = WirdType.section.copy(fontSize = 28.sp, lineHeight = 36.sp), color = VELLUM)
                     Text("بياناتك كلها كما هي", style = WirdType.label, color = Color(0xFFE8C77A))
                 }
             }
