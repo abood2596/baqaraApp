@@ -40,8 +40,9 @@ data class PageFit(
             val full = width * k
             val room = slot / (ROOM * full)
             return when {
+                // لا تُسحب صفحة إلا لتكبر: إن كان خطها كاملةً ليس أصغر من خطها مسحوبةً بقيت كاملة
                 room >= 1f -> PageFit(false, width, full, slot)
-                room >= SHRINK -> PageFit(false, width * room, full * room, slot)
+                room >= SHRINK || full * room >= easyWidth * k -> PageFit(false, width * room, full * room, slot)
                 else -> PageFit(true, easyWidth, easyWidth * k, easyWidth * k * EASY)
             }
         }

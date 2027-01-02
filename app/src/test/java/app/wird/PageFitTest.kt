@@ -41,6 +41,15 @@ class PageFitTest {
         assertTrue(f.size > 1.7f * 345f * 0.96f / longest)
     }
 
+    /** لا تُسحب الصفحة إلا ليكبر خطها عمّا كان كاملًا. */
+    @Test
+    fun scrollingAlwaysGains() {
+        for (w in 300..1400 step 11) for (h in 200..1400 step 13) {
+            val f = PageFit.of(185, w.toFloat(), h.toFloat(), minOf(620f, w.toFloat()), longest)
+            if (f.scroll) assertTrue("$w×$h", f.size > h / 15f / PageFit.ROOM)
+        }
+    }
+
     /** على أي مقاس: السطر يتّسع لعلاماته، ونسبة الخط إلى العمود واحدة. */
     @Test
     fun everySizeHasRoom() {
