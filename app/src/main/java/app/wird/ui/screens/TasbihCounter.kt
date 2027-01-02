@@ -57,6 +57,7 @@ import app.wird.ui.components.Shamsa
 import app.wird.ui.components.StatusBarIcons
 import app.wird.ui.components.fixedScale
 import app.wird.ui.components.interlace
+import app.wird.ui.components.still
 import app.wird.ui.components.press
 import app.wird.ui.theme.Amiri
 import app.wird.ui.theme.WirdType
@@ -182,7 +183,7 @@ private fun CounterFrame(
     BackHandler(onBack = onClose)
     StatusBarIcons(dark = false)
     Box(Modifier.fillMaxSize().background(INK_FIELD)) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().still()) {
             interlace(Color(0xFFC9A24E).copy(alpha = 0.07f), 40.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
         }
         Column(
@@ -226,7 +227,7 @@ private fun Dial(count: Int, of: String?, progress: Float) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 Istighfar.num(count),
-                style = WirdType.stat.copy(fontSize = 46.sp, lineHeight = 50.sp).fixedScale(),
+                style = countStyle(count),
                 color = INK_FIELD,
                 maxLines = 1,
             )

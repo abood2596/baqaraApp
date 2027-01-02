@@ -44,6 +44,7 @@ import app.wird.ui.components.Shamsa
 import app.wird.ui.components.StatusBarIcons
 import app.wird.ui.components.fixedScale
 import app.wird.ui.components.interlace
+import app.wird.ui.components.still
 import app.wird.ui.components.press
 import app.wird.ui.theme.Amiri
 import app.wird.ui.theme.LightColors
@@ -74,7 +75,7 @@ fun ShelterScreen(
             // يحجب اللمس عمّا تحته
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().still()) {
             interlace(ink.copy(alpha = 0.12f), 40.dp.toPx(), 0.9.dp.toPx(), fadeDown = false)
         }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {

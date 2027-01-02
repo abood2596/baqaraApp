@@ -62,7 +62,7 @@ class PaceMixer(
     private val random: Random = Random.Default,
     /** تقف الجلسة عند العدد، أو ترنّ عنده وتكمل. */
     private val stopAtGoal: Boolean = true,
-    /** بلا صوت: المواضع والعدّ كما هي، والخارج صمت. */
+    /** بلا صوت: المواضع والعدّ كما هي، والخارج لا يُسمع. */
     val muted: Boolean = false,
 ) {
     private class Voice(val data: ShortArray, val gain: Float, val at: Long)
@@ -106,20 +106,44 @@ class PaceMixer(
                 val p = f - v.at
                 if (!muted && p >= 0 && p < v.data.size) s += v.data[p.toInt()] * v.gain
             }
-            out[i] = s.coerceIn(-32768f, 32767f).toInt().toShort()
+            out[i] = if (muted) hush() else s.coerceIn(-32768f, 32767f).toInt().toShort()
         }
         frame = until
         voices.removeAll { it.at + it.data.size <= frame }
     }
 
+    private var seed = 1
+
+    /**
+     * «بدون صوت» ليس صمتًا تامًّا: رجفة بأصغر وحدة صوت، لا تُسمع ولو رفعتَ الصوت كله.
+     * بعض الهواتف ترى الصمت التام تطبيقًا لا يعمل فتجمّده.
+     */
+    private fun hush(): Short {
+        seed = seed * 1_103_515_245 + 12_345
+        return ((seed ushr 16) % 3 - 1).toShort()
+    }
+
+    /** يقفز بالعدد حين تسبقنا الساعة، ومعه ما وُضع في الصوت ولم يُسمع بعد. */
+    fun jump(n: Int) {
+        if (n <= 0) return
+        scheduled += n
+        for (i in beats.indices) beats[i] = beats[i].let { it.copy(count = it.count + n) }
+    }
+
     private fun place(at: Long) {
+        // الساعة أوصلتنا إلى العدد تمامًا: يبقى الختام وحده، بلا نبضة زائدة
+        if (goal > 0 && stopAtGoal && scheduled >= goal) {
+            voices += Voice(bank.end, 1f, at)
+            endFrame = at + bank.end.size
+            return
+        }
         scheduled++
         beats.addLast(PaceBeat(at, scheduled))
         var t = random.nextInt(bank.pulse.pulses.size)
         if (t == take) t = (t + 1) % bank.pulse.pulses.size
         take = t
         voices += Voice(bank.pulse.pulses[t], pulseGain * (0.94f + random.nextFloat() * 0.12f), at)
-        if (goal > 0 && (scheduled == goal || stopAtGoal && scheduled > goal)) {
+        if (goal > 0 && scheduled == goal) {
             val s = at + PACE_RATE / 20
             voices += Voice(bank.end, 1f, s)
             if (stopAtGoal) endFrame = s + bank.end.size

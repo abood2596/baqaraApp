@@ -92,6 +92,7 @@ import app.wird.ui.components.Stat
 import app.wird.ui.components.StatsRow
 import app.wird.ui.components.fixedScale
 import app.wird.ui.components.interlace
+import app.wird.ui.components.still
 import app.wird.ui.components.press
 import app.wird.ui.components.westernDigits
 import app.wird.ui.theme.Alexandria
@@ -138,7 +139,7 @@ fun IstighfarHome(state: WirdState, vm: WirdActions, onOpen: (String) -> Unit) {
             .background(if (c.isDark) c.night else INK_FIELD),
     ) {
         Box {
-            Canvas(Modifier.matchParentSize()) {
+            Canvas(Modifier.matchParentSize().still()) {
                 interlace(Color(0xFFC9A24E).copy(alpha = 0.12f), 34.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
             }
             Column(Modifier.padding(18.dp)) {

@@ -101,6 +101,7 @@ import app.wird.ui.components.Stat
 import app.wird.ui.components.StatsRow
 import app.wird.ui.components.fixedScale
 import app.wird.ui.components.interlace
+import app.wird.ui.components.still
 import app.wird.ui.components.press
 import app.wird.ui.components.westernDigits
 import app.wird.ui.theme.Alexandria
@@ -127,6 +128,8 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
     val bigTarget = if (slot != null) slotTarget else s.goal
 
     var paused by rememberSaveable { mutableStateOf(false) }
+    // وقف وحده بعد سكوت، لا بيدك: أول لمسة بعده استغفار يُحسب
+    var idle by rememberSaveable { mutableStateOf(false) }
     var lastTap by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // الوقت من فواصل النقرات نفسها، فالسكوت لا يُحسب ذكرًا
     var meter by remember(slot) { mutableStateOf(TapMeter.of(Sittings.rate(state.acts)?.perMinute)) }
@@ -167,6 +170,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
             delay(1_000)
             if (System.currentTimeMillis() - lastTap > 60_000) {
                 paused = true
+                idle = true
             } else {
                 pending = meter.activeSec - reported
                 if (pending >= 15) keepNow()
@@ -182,8 +186,9 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
         if (paused) {
             paused = false
             lastTap = System.currentTimeMillis()
-            return
+            if (!idle) return
         }
+        idle = false
         lastTap = System.currentTimeMillis()
         // دخل الفجر والمسبحة مفتوحة: ما مضى جلسة أمس، وما بعده جلسة اليوم، كما تُحسب الأعداد
         if (day != state.todayKey) {
@@ -244,7 +249,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
             .fillMaxSize()
             .background(INK_FIELD),
     ) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().still()) {
             interlace(Color(0xFFC9A24E).copy(alpha = 0.07f), 40.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
         }
         Column(
@@ -287,12 +292,12 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
                     progress = if (bigTarget > 0) big.toFloat() / bigTarget else 0f,
                     plate = true,
                     plateRadius = 52f,
-                    rotation = turn,
+                    rotation = { turn },
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             Istighfar.num(big),
-                            style = WirdType.stat.copy(fontSize = if (big >= 10_000) 38.sp else 46.sp, lineHeight = 50.sp).fixedScale(),
+                            style = countStyle(big),
                             color = INK_FIELD,
                             maxLines = 1,
                         )
@@ -306,6 +311,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
                 Spacer(Modifier.height(18.dp))
                 Text(
                     when {
+                        paused && idle -> "الوقت متوقف، والعدّ جاهز. المس وأكمل"
                         paused -> "متوقف مؤقتًا. المس للمتابعة"
                         slot != null && slotTarget > 0 && slotCount >= slotTarget && !doneDay -> "تمّت جلسة $title. يمكنك المتابعة"
                         doneDay -> Istighfar.DONE
@@ -342,6 +348,7 @@ internal fun CounterPage(slot: Int?, state: WirdState, vm: WirdActions, onClose:
                 }
                 DarkButton(if (paused) "متابعة" else "إيقاف", Modifier.weight(1f)) {
                     paused = !paused
+                    idle = false
                     lastTap = System.currentTimeMillis()
                 }
                 DarkButton("تصحيح", Modifier.weight(1f)) { editing = true }
@@ -401,7 +408,7 @@ internal fun DayDone(count: Int, reduced: Boolean, onDismiss: () -> Unit) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 32.dp)) {
             Box(Modifier.graphicsLayer { scaleX = grow; scaleY = grow }) {
-                Shamsa(size = 240.dp, rotation = spin)
+                Shamsa(size = 240.dp, rotation = { spin })
             }
             Spacer(Modifier.height(24.dp))
             Text("تمّ وردك اليوم", style = WirdType.section.copy(fontSize = 34.sp, lineHeight = 44.sp), color = VELLUM)

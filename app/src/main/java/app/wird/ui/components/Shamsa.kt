@@ -6,14 +6,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -186,45 +189,53 @@ fun Shamsa(
     progress: Float? = null,
     plate: Boolean = false,
     plateRadius: Float = 28f,
-    /** تدوير الزخرفة وحدها، لا ما في القلب. */
-    rotation: Float = 0f,
+    /** تدوير الزخرفة وحدها، لا ما في القلب. دالة حتى تدور الطبقة المرسومة بلا إعادة رسم. */
+    rotation: () -> Float = { 0f },
     muted: Boolean = false,
     ornate: Boolean = size >= 40.dp,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val c = Wird.colors
-    val pal = shamsaPalette(c, muted)
+    val pal = remember(c, muted) { shamsaPalette(c, muted) }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        // الزخرفة مئات الأشكال: تُرسم مرة في طبقة وحدها، وما يتغيّر مع كل استغفار حلقةٌ وزاوية
         Spacer(
             Modifier
                 .fillMaxSize()
                 .clearAndSetSemantics {}
+                .graphicsLayer {
+                    rotationZ = rotation()
+                    if (ornate) compositingStrategy = CompositingStrategy.Offscreen
+                }
                 .drawBehind {
                     val half = this.size.minDimension / 2f
-                    val extent = if (progress != null) 116f else 100f
+                    val extent = if (progress != null) 116f else 100.6f
                     translate(this.size.width / 2f, this.size.height / 2f) {
-                        scale(half / extent, half / extent, pivot = Offset.Zero) {
-                            if (progress != null) {
-                                drawCircle(pal.goldLine.copy(alpha = 0.3f), 110f, Offset.Zero, style = Stroke(1.6f))
-                                val sweep = 360f * progress.coerceIn(0f, 1f)
-                                if (sweep > 0f) {
-                                    drawArc(
-                                        c.accent, -90f, sweep, false,
-                                        topLeft = Offset(-110f, -110f),
-                                        size = androidx.compose.ui.geometry.Size(220f, 220f),
-                                        style = Stroke(3.6f, cap = StrokeCap.Round),
-                                    )
-                                }
-                            }
-                            if (rotation != 0f) {
-                                rotate(rotation, pivot = Offset.Zero) { drawShamsa(pal, ornate, plate, plateRadius) }
-                            } else {
-                                drawShamsa(pal, ornate, plate, plateRadius)
+                        scale(half / extent, half / extent, pivot = Offset.Zero) { drawShamsa(pal, ornate, plate, plateRadius) }
+                    }
+                },
+        )
+        if (progress != null) {
+            Spacer(
+                Modifier.fillMaxSize().clearAndSetSemantics {}.drawBehind {
+                    val half = this.size.minDimension / 2f
+                    translate(this.size.width / 2f, this.size.height / 2f) {
+                        scale(half / 116f, half / 116f, pivot = Offset.Zero) {
+                            drawCircle(pal.goldLine.copy(alpha = 0.3f), 110f, Offset.Zero, style = Stroke(1.6f))
+                            val sweep = 360f * progress.coerceIn(0f, 1f)
+                            if (sweep > 0f) {
+                                drawArc(
+                                    c.accent, -90f, sweep, false,
+                                    topLeft = Offset(-110f, -110f),
+                                    size = androidx.compose.ui.geometry.Size(220f, 220f),
+                                    style = Stroke(3.6f, cap = StrokeCap.Round),
+                                )
                             }
                         }
                     }
                 },
-        )
+            )
+        }
         content()
     }
 }
@@ -234,6 +245,9 @@ fun Shamsa(
 fun ShamsaMark(modifier: Modifier = Modifier, size: Dp = 24.dp) {
     Shamsa(modifier, size = size, ornate = false)
 }
+
+/** زخرفة لا تتغيّر: تُرسم مرة في طبقة وحدها، فلا تُعاد مئات خطوطها مع كل إطار يتحرّك فوقها. */
+fun Modifier.still(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
 
 /** نسيج الدوائر المتشابكة: خلفية خافتة لرؤوس الصفحات، بدل النجوم. */
 fun DrawScope.interlace(color: Color, tile: Float, stroke: Float, fadeDown: Boolean = true) {

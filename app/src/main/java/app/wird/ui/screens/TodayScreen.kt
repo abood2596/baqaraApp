@@ -70,6 +70,7 @@ import app.wird.ui.components.Shamsa
 import app.wird.ui.components.WirdDial
 import app.wird.ui.components.fixedScale
 import app.wird.ui.components.interlace
+import app.wird.ui.components.still
 import app.wird.ui.components.press
 import app.wird.ui.theme.Alexandria
 import app.wird.ui.theme.Amiri
@@ -155,10 +156,11 @@ fun TodayScreen(
             .verticalScroll(rememberScrollState())
             .padding(top = insets.top, bottom = insets.bottom),
     ) {
+        Box(Modifier.fillMaxWidth()) {
+        // السماء في طبقة وحدها: نجومها ونسيجها لا تُرسم من جديد مع كل سحبة
+        Canvas(Modifier.matchParentSize().still()) { sky(night = c.isDark, paper = c.paper) }
         Column(
-            Modifier
-                .fillMaxWidth()
-                .drawBehind { sky(night = c.isDark, paper = c.paper) },
+            Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(8.dp))
@@ -171,6 +173,7 @@ fun TodayScreen(
                 StationCard(state, day, onStation, onOpenBaqara, onOpenMushaf, onShelter)
                 Peek(day)
             }
+        }
         }
 
         if (state.isBlank) {
@@ -512,7 +515,7 @@ private fun Peek(day: Day) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text("اسحب لتشوف طريق يومك ⌄", style = WirdType.small.copy(fontSize = 11.sp), color = c.muted)
+        Text("اسحب لترى طريق يومك ⌄", style = WirdType.small.copy(fontSize = 11.sp), color = c.muted)
     }
 }
 
@@ -538,7 +541,7 @@ private fun Finished(state: WirdState, day: Day) {
         Spacer(Modifier.height(18.dp))
         val pages = state.todaySessions.sumOf { it.pages }
         Text(
-            "اليوم: $pages صفحات ختمة · ${state.day.baqara} بقرة · ${Istighfar.num(state.isgToday.count)} استغفار",
+            "اليوم: ${Fmt.pages(pages)} من الختمة · ${state.day.baqara} بقرة · ${Istighfar.num(state.isgToday.count)} استغفار",
             style = WirdType.body.copy(fontWeight = FontWeight.SemiBold),
             color = c.ink,
             textAlign = TextAlign.Center,

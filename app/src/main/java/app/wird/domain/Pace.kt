@@ -63,7 +63,7 @@ enum class PaceStop(val text: String) {
     CALL("أوقفها اتصال أو صوت تطبيق آخر"),
     HEADSET("انفصلت السماعة فتوقفت"),
     IDLE("بقيت متوقفة مدة فأنهيناها"),
-    KILLED("أغلق الجهاز التطبيق أثناءها، وهذا آخر عدد محفوظ"),
+    KILLED("أغلق الهاتف التطبيق أثناءها، وهذا آخر عدد محفوظ"),
     LONG("مضت ساعتان بلا لمسة، فتوقفنا حتى لا نعدّ وأنت بعيد"),
     FAILED("تعذّر تشغيل الصوت"),
 }
@@ -85,16 +85,52 @@ data class PaceSession(
     /** بداية الجلسة ونهايتها بساعة الجهاز. */
     val startAt: Long = 0,
     val endAt: Long = 0,
+    /** «بدون صوت»: الساعة وحدها تعدّ، فما فات والهاتف يجمّد التطبيق يُحسب منها. */
+    val muted: Boolean = false,
+    /** ما أُكمل من الساعة بعد تجمّد، وهو داخل [count]. */
+    val filled: Int = 0,
+    /** ما فات والصوت مقطوع: لا نعرف إن كنت تستغفر وقتها، فنسأل. خارج [count] حتى تقبله. */
+    val missed: Int = 0,
+    val missedSec: Int = 0,
+    /** ساعة الجهاز منذ إقلاعه عند آخر عدّة، ورقم هذا الإقلاع. */
+    val mark: Long = 0,
+    val boot: Int = 0,
 ) {
     val active: Boolean get() = phase == PacePhase.RUNNING || phase == PacePhase.PAUSED
 
-    /** بعد إغلاق مفاجئ: ما عُدّ يصير جلسة منتهية تنتظر الحفظ. */
-    fun recovered(): PaceSession = when {
-        phase == PacePhase.DONE && count > 0 -> this
-        active && count > 0 -> copy(phase = PacePhase.DONE, stop = PaceStop.KILLED)
-        else -> PaceSession()
+    /** بلغت عددًا تقف عنده. */
+    val reached: Boolean get() = stopAtGoal && goal > 0 && count >= goal
+
+    /** ما يُضاف لو قبلتَ ما فات، دون أن تتجاوز عددًا تقف عنده. */
+    val offer: Int get() = if (stopAtGoal && goal > 0) missed.coerceAtMost((goal - count).coerceAtLeast(0)) else missed
+
+    /** قبول ما فات أو تركه. */
+    fun settled(take: Boolean): PaceSession = copy(
+        count = if (take) count + offer else count,
+        seconds = if (take) seconds + missedSec else seconds,
+        filled = if (take) filled + offer else filled,
+        missed = 0, missedSec = 0,
+    )
+
+    /**
+     * بعد إغلاق مفاجئ: ما عُدّ يصير جلسة منتهية تنتظر الحفظ.
+     * [now] و[boot] ساعة الجهاز منذ إقلاعه: منهما نعرف كم مضى منذ آخر عدّة، فنعرضه لتقبله أو تتركه.
+     */
+    fun recovered(now: Long = 0, boot: Int = 0): PaceSession {
+        if (phase == PacePhase.DONE && count > 0) return this
+        if (!active) return PaceSession()
+        val lost = if (phase == PacePhase.RUNNING && mark > 0 && boot == this.boot && now > mark) {
+            Pace.gap(now - mark, perMinute, if (stopAtGoal && goal > 0) goal - count else null)
+        } else {
+            PaceGap(0, 0)
+        }
+        if (count + missed + lost.count <= 0) return PaceSession()
+        return copy(phase = PacePhase.DONE, stop = PaceStop.KILLED, missed = missed + lost.count, missedSec = missedSec + lost.seconds)
     }
 }
+
+/** ما فات من الجلسة بعدده ووقته. */
+data class PaceGap(val count: Int, val seconds: Int)
 
 /** حساب السرعة: من أزمنة النقرات نفسها، لا من تقدير. */
 object Pace {
@@ -105,6 +141,39 @@ object Pace {
     const val FASTEST = 150.0
     const val MIN_GOAL = 10
     const val MAX_GOAL = 10_000
+
+    /** جلسة بلا حدّ لا تعدّ أطول من هذا بلا لمسة: قد يكون صاحبها نائمًا. */
+    const val AWAY_SEC = 2 * 60 * 60
+
+    /** تأخّر صوت الجلسة عن ساعة الجهاز أكثر من هذا يعني أن الهاتف جمّد التطبيق. */
+    const val GAP_MS = 3_000L
+
+    /** انقطاع مسموع أقصر من هذا لا يستحق سؤالًا. */
+    const val ASK_SEC = 15
+
+    /**
+     * كم استغفارًا يمرّ في [ms] على هذا الإيقاع. العدد من الساعة لا من الشاشة ولا من الصوت.
+     * [left] ما بقي على عدد تقف عنده الجلسة، و[secondsLeft] ما بقي على حدّ الساعتين.
+     */
+    fun gap(ms: Long, perMinute: Double, left: Int? = null, secondsLeft: Int = AWAY_SEC): PaceGap {
+        if (ms <= 0 || perMinute <= 0) return PaceGap(0, 0)
+        val capped = if (left != null) ms else minOf(ms, secondsLeft.coerceAtLeast(0) * 1_000L)
+        var n = (capped * perMinute / 60_000).toLong().coerceAtMost(MAX_GOAL * 10L).toInt()
+        if (left != null) n = n.coerceAtMost(left.coerceAtLeast(0))
+        return PaceGap(n, (n * 60 / perMinute).roundToInt())
+    }
+
+    /**
+     * متى نوقظ التطبيق لنلحق العدد إن جمّده الهاتف: مع المئة القادمة أو بلوغ العدد، حتى تصلك الهزّة في وقتها.
+     * لا أقلّ من ثلث دقيقة، ولا أكثر من ثلاث دقائق.
+     */
+    fun wakeIn(s: PaceSession): Long {
+        if (s.perMinute <= 0) return 180_000
+        val beat = 60_000 / s.perMinute
+        val hundred = (100 - s.count % 100) * beat
+        val end = if (s.goal > s.count) (s.goal - s.count) * beat else Double.MAX_VALUE
+        return (minOf(hundred, end) + 400).toLong().coerceIn(20_000, 180_000)
+    }
 
     /** فرق بين الجولات يستحق إعادة القياس. */
     const val WIDE_SPREAD = 0.15

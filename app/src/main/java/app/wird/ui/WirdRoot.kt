@@ -83,7 +83,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wird.domain.Fmt
+import app.wird.domain.PacePhase
 import app.wird.domain.ReadWindow
+import app.wird.pace.PaceStore
 import app.wird.ui.components.Gutter
 import app.wird.ui.components.Hairline
 import app.wird.ui.components.LocalHaze
@@ -99,7 +101,9 @@ import app.wird.ui.screens.AhdActions
 import app.wird.ui.screens.DhikrScreen
 import app.wird.ui.screens.Segments
 import app.wird.ui.screens.SessionSheet
+import app.wird.ui.screens.News
 import app.wird.ui.screens.SettingsScreen
+import app.wird.ui.screens.WhatsNew
 import app.wird.ui.screens.TasbihOverlay
 import app.wird.ui.screens.IsgOverlay
 import app.wird.ui.screens.DayPage
@@ -120,6 +124,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 enum class Tab(val title: String) {
     TODAY("اليوم"),
@@ -146,7 +152,7 @@ fun WirdRoot(vm: WirdViewModel, open: String? = null, onOpened: () -> Unit = {})
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     WirdContent(
         state, vm.messages, vm, themeMode = themeMode, onThemeMode = vm::setThemeMode,
-        openIsg = open, onOpenedIsg = onOpened,
+        openIsg = open, onOpenedIsg = onOpened, news = true,
     )
 }
 
@@ -168,6 +174,8 @@ fun WirdContent(
     /** صفحة من نظام الاستغفار طُلب فتحها من خارج التطبيق (الويدجت). */
     openIsg: String? = null,
     onOpenedIsg: () -> Unit = {},
+    /** يعرض «الجديد» مرة واحدة بعد التحديث. */
+    news: Boolean = false,
     glass: Boolean = true,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeMode: (ThemeMode) -> Unit = {},
@@ -212,6 +220,7 @@ fun WirdContent(
         }
     }
     if (isg != null) lastIsg = isg!!
+    var toPhone by rememberSaveable { mutableStateOf(false) }
     var selectedWindow by rememberSaveable { mutableStateOf<Int?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastId by remember { mutableStateOf(0) }
@@ -229,6 +238,15 @@ fun WirdContent(
         }
     }
 
+    // يبقى الضباب لحظة بعد الإغلاق حتى تكتمل حركة الخروج
+    var blur by remember { mutableStateOf(startSheet) }
+    LaunchedEffect(sheet, toast != null) {
+        if (sheet || toast != null) blur = true else {
+            delay(600)
+            blur = false
+        }
+    }
+
     BackHandler(enabled = sheet || shield || tab != Tab.TODAY) {
         when {
             sheet -> sheet = false
@@ -242,7 +260,10 @@ fun WirdContent(
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val insets = ScreenInsets(top = statusTop + TopBarHeight, bottom = navBottom + BottomBarHeight + 48.dp)
+    val strip by remember { PaceStore.session.map { it.phase != PacePhase.IDLE }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(PaceStore.session.value.phase != PacePhase.IDLE)
+    val stripSpace = if (strip) StripHeight + 18.dp else 0.dp
+    val insets = ScreenInsets(top = statusTop + TopBarHeight, bottom = navBottom + BottomBarHeight + 48.dp + stripSpace)
     val activeWindow = ReadWindow.at(selectedWindow ?: state.window.ordinal)
 
     // سماء «اليوم» ليلية من المغرب إلى الشروق، ولو كان المظهر فاتحًا
@@ -257,7 +278,8 @@ fun WirdContent(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .then(if (glass) Modifier.haze(haze) else Modifier)
+                    // الضباب للوحة والتنبيه وحدهما: لا يُسجَّل المحتوى كله مع كل سحبة وهما غائبان
+                    .then(if (glass && blur) Modifier.haze(haze) else Modifier)
                     .background(c.paper),
             ) {
                 AnimatedContent(
@@ -320,7 +342,7 @@ fun WirdContent(
                             onIstighfar = { isg = IsgRoute.REPORTS },
                             pastDays = traceSeg == 2,
                         )
-                        Tab.SETTINGS -> SettingsScreen(state, insets, vm, themeMode, onThemeMode)
+                        Tab.SETTINGS -> SettingsScreen(state, insets, vm, themeMode, onThemeMode, toPhone) { toPhone = false }
                     }
                 }
             }
@@ -342,6 +364,13 @@ fun WirdContent(
                 onMushaf = { mushafBaqara = false; mushaf = state.next },
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) }
+
+            PaceStrip(
+                onOpen = { isg = IsgRoute.pace(null) },
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = navBottom + BottomBarHeight + 20.dp),
+            )
 
             // لوحة الجلسة تنزلق من الأسفل فوق ستار مضبب
             SessionSheet(
@@ -413,12 +442,22 @@ fun WirdContent(
                 if (state.ready && onboarding == null) onboarding = shouldOnboard(state, OnboardPrefs.done(ctx))
             }
             if (onboarding == true) Onboarding(state, vm) { onboarding = false }
+            // لا يقطع من جاء من إشعار أو ويدجت إلى صفحة بعينها
+            var fresh by remember { mutableStateOf(false) }
+            LaunchedEffect(state.ready) { if (news && state.ready && isg == null && mushaf == null && News.due(ctx, state)) fresh = true }
+            if (fresh && onboarding == false) {
+                WhatsNew(
+                    onPhone = { News.seen(ctx); fresh = false; toPhone = true; tab = Tab.SETTINGS },
+                    onClose = { News.seen(ctx); fresh = false },
+                )
+            }
 
+            // في الترحيب يكفي أن الخطوة تقدّمت، والتنبيه يغطي زر «التالي»
             Toast(
-                message = toast,
+                message = toast.takeIf { onboarding != true },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = navBottom + BottomBarHeight + 14.dp),
+                    .padding(bottom = navBottom + BottomBarHeight + 14.dp + stripSpace),
             )
         }
     }

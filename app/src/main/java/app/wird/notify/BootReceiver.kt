@@ -17,6 +17,8 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 Reminders.schedule(app, WirdRepository.get(app).currentSettings())
+            } catch (_: Exception) {
+                // لا يُسقط خطأٌ في الخلفية التطبيقَ كله
             } finally {
                 pending.finish()
             }

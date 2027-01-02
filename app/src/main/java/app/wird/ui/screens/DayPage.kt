@@ -76,6 +76,7 @@ import app.wird.ui.components.Note
 import app.wird.ui.components.SectionHeader
 import app.wird.ui.components.fixedScale
 import app.wird.ui.components.interlace
+import app.wird.ui.components.still
 import app.wird.ui.components.press
 import app.wird.ui.theme.Alexandria
 import app.wird.ui.theme.Wird
@@ -356,7 +357,7 @@ internal fun DayPage(date: LocalDate, state: WirdState, vm: WirdActions, onDay: 
                     .semantics { contentDescription = "شمسة ${Fmt.date(date)}: ${summary(r).ifEmpty { "لا شيء مسجّل" }}" },
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(Modifier.matchParentSize()) {
+                Canvas(Modifier.matchParentSize().still()) {
                     interlace(Color(0xFFC9A24E).copy(alpha = 0.10f), 40.dp.toPx(), 0.8.dp.toPx(), fadeDown = false)
                 }
                 // الأيام كما تُقرأ العربية: السابق يمينًا، والتالي يسارًا

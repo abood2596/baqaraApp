@@ -56,7 +56,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -108,8 +111,12 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     private var flushJob: kotlinx.coroutines.Job? = null
 
     /** الذكر وتفضيلاته ولقطات النسخ معًا، لأن combine يقبل خمسة تدفقات. */
-    private val extras = combine(snapshots, repo.dhikr, _dhikrSettings, _isg, _pending) { snaps, rows, ds, isg, pending ->
-        val db = rows.groupBy { it.day }.mapValues { (_, l) -> l.associate { it.item to it.count } }
+    private val extras = combine(
+        snapshots,
+        // الترتيب بالأيام يُحسب حين تتغيّر القاعدة فقط، لا مع كل لمسة، وخارج خيط الواجهة
+        repo.dhikr.map { rows -> rows.groupBy { it.day }.mapValues { (_, l) -> l.associate { it.item to it.count } } }.flowOn(Dispatchers.Default),
+        _dhikrSettings, _isg, _pending,
+    ) { snaps, db, ds, isg, pending ->
         Extras(snaps, pending.over(db), ds, isg)
     }
 
@@ -141,7 +148,17 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
             repo.ensureStarted()
             runCatching { IstighfarWidget.refresh(getApplication()) }
             runCatching { repo.dailySnapshot() }
+            runCatching { repo.outsideSnapshot() }
             refreshSnapshots()
+        }
+    }
+
+    override fun backupOutside(then: () -> Unit) {
+        viewModelScope.launch {
+            settle()
+            val ok = runCatching { repo.outsideSnapshot(force = true) }.getOrDefault(false)
+            say(if (ok == true) "حُفظت نسختك في المجلد، وتتجدّد كل يوم" else if (ok == null) "تُحفظ أول نسخة مع أول تسجيل" else "تعذّرت الكتابة في المجلد. اختر غيره")
+            then()
         }
     }
 
@@ -211,8 +228,13 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     private suspend fun settle() {
         flushJob?.cancel()
         flushJob = null
-        writePending()
-        _pending.value = IsgPending()
+        // لمسة تصل أثناء الكتابة لا تضيع: نكتب حتى لا يبقى جديد، ثم نرفع ما كُتب وحده
+        repeat(20) {
+            writePending()
+            val p = _pending.value
+            if (p.written && _pending.compareAndSet(p, IsgPending())) return
+        }
+        // تعذّرت الكتابة (ذاكرة ممتلئة مثلًا): تبقى الأعداد في الذاكرة وتُكتب لاحقًا
     }
 
     private val actLock = Mutex()
@@ -304,8 +326,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
 
     override fun importBackup(uri: Uri) {
         viewModelScope.launch {
-            writePending()
-            _pending.value = IsgPending()
+            settle()
             val result = runCatching {
                 val text = withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openInputStream(uri)!!.use {
@@ -410,7 +431,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
                 put(k, ((today[k] ?: 0) + real).coerceAtLeast(0))
             }
         }
-        _pending.value = _pending.value.with(key, values)
+        _pending.update { it.with(key, values) }
         if (real > 0) {
             if (before < s.goal && after >= s.goal) say(Istighfar.DONE)
             val totalBefore = st.isgTotal
@@ -441,7 +462,8 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         if (p.written) return
         repo.saveIstighfar(day, p.values, _isg.value.settings.goal)
         // نترك القيم فوق القاعدة (تساويها الآن)، ونعلّم أنها كُتبت
-        _pending.value = _pending.value.let { if (it.values == p.values && it.day == day) it.copy(written = true) else it }
+        // تبديل ذرّي: الكتابة على خيط واللمس على خيط، فلا تمحو إحداهما الأخرى
+        _pending.update { if (it.values == p.values && it.day == day) it.copy(written = true) else it }
         refreshWidget()
     }
 
@@ -453,8 +475,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
     override fun isgSetToday(count: Int) {
         val key = todayKey()
         viewModelScope.launch {
-            writePending()
-            _pending.value = IsgPending()
+            settle()
             val now = state.value.dhikr[key]?.get(Istighfar.TOTAL) ?: 0
             repo.istighfar(key, null, count.coerceIn(0, Istighfar.MAX_DAY) - now, _isg.value.settings.goal)
             say("صُحّح عدد اليوم إلى ${Istighfar.num(count)}")
@@ -509,8 +530,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
         if (set.start == null) saveIsg(_isg.value.copy(settings = set.copy(start = day)))
         val totalBefore = state.value.isgTotal
         appScope.launch {
-            writePending()
-            _pending.value = IsgPending()
+            settle()
             val ok = runCatching {
                 val act = if (s.startAt <= 0) null else ActEntity(
                     day = day, kind = ActKind.ISTIGHFAR.key, startAt = s.startAt, endAt = maxOf(s.endAt, s.startAt),
@@ -544,8 +564,7 @@ class WirdViewModel(app: Application) : AndroidViewModel(app), WirdActions {
 
     override fun restoreSnapshot(name: String) {
         viewModelScope.launch {
-            writePending()
-            _pending.value = IsgPending()
+            settle()
             val result = runCatching { repo.restoreSnapshot(name) }
             say(
                 result.fold(

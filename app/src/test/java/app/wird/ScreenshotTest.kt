@@ -51,7 +51,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
     @Test
     fun capture() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Gaza"))
-        val state = sampleState(blank = name == "empty").let {
+        val state = sampleState(blank = name == "empty" || name == "first-reports").let {
             if (name == "dhikr" || name == "shield" || name == "today" || name.startsWith("today-") || name.startsWith("isg") || name.startsWith("pace")) isgSample(it, name) else it
         }.let { st ->
             when (name) {
@@ -87,6 +87,11 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                 "pace-run" -> pace.copy(phase = PacePhase.RUNNING)
                 "pace-call" -> pace.copy(phase = PacePhase.PAUSED, stop = PaceStop.CALL)
                 "pace-done" -> pace.copy(phase = PacePhase.DONE, count = 350, seconds = 441, stop = PaceStop.GOAL)
+                "pace-filled" -> pace.copy(phase = PacePhase.RUNNING, muted = true, count = 604, goal = 1_000, filled = 312)
+                "pace-missed" -> pace.copy(phase = PacePhase.RUNNING, count = 55, goal = 1_000, missed = 428, missedSec = 540)
+                "pace-killed" -> pace.copy(phase = PacePhase.DONE, count = 55, goal = 1_000, seconds = 69, stop = PaceStop.KILLED, missed = 428, missedSec = 540)
+                "strip-run" -> pace.copy(phase = PacePhase.RUNNING, muted = true)
+                "strip-done" -> pace.copy(phase = PacePhase.DONE, count = 350, seconds = 441, stop = PaceStop.GOAL)
                 "pace-over" -> pace.copy(phase = PacePhase.RUNNING, count = 412, stopAtGoal = false)
                 else -> PaceSession()
             },
@@ -110,6 +115,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
             rule.mainClock.autoAdvance = false
             app.wird.data.MushafFonts.progress.value = mapOf(3 to 0.42f)
         }
+        if (name == "first-reports") app.wird.ui.screens.OnboardPrefs.finish(rule.activity)
         rule.setContent {
             WirdTheme(dark = dark) {
                 WirdContent(
@@ -120,7 +126,8 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         "khatma" -> Tab.KHATMA
                         "ledger", "trace", "times", "book-athar" -> Tab.TRACE
                         "dhikr", "book-dhikr", "isg-counter", "isg-reports", "isg-log", "isg-speed" -> Tab.DHIKR
-                        "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over" -> Tab.DHIKR
+                        "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "pace-filled", "pace-missed", "pace-killed", "strip-run", "first-reports" -> Tab.DHIKR
+                        "strip-done" -> Tab.TRACE
                         "settings" -> Tab.SETTINGS
                         else -> Tab.TODAY
                     },
@@ -129,7 +136,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                     startSheet = name == "session",
                     startIsg = when (name) {
                         "isg-counter" -> "counter:0"
-                        "isg-reports" -> "reports"
+                        "isg-reports", "first-reports" -> "reports"
                         "isg-log" -> "log"
                         "isg-speed", "book-speed" -> "speed"
                         "book-log" -> "log"
@@ -155,6 +162,7 @@ abstract class ScreenshotBase(private val name: String, private val dark: Boolea
                         else -> null
                     },
                     glass = false,
+                    news = name == "news",
                 )
             }
         }
@@ -179,7 +187,7 @@ class ScreenshotTest(name: String, dark: Boolean) : ScreenshotBase(name, dark, "
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-dark={1}")
         fun params(): List<Array<Any>> =
-            listOf("today", "today-night", "today-done", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
+            listOf("today", "today-night", "today-done", "book-today", "book-heavy", "book-athar", "book-day", "book-yesterday", "book-open-read", "book-open-isg", "book-sitting", "empty", "session", "khatma", "dhikr", "isg-counter", "isg-reports", "isg-speed", "pace-setup", "pace-tests", "pace-first", "pace-measure", "pace-run", "pace-call", "pace-done", "pace-over", "pace-filled", "pace-missed", "pace-killed", "strip-run", "strip-done", "first-reports", "news", "reading-done", "paper", "paper-run", "ledger", "trace", "shield", "settings", "mushaf", "mushaf-mid", "mushaf-baqara", "mushaf-open", "mushaf-framed", "mushaf-loading", "mushaf-library")
                 .flatMap { listOf(arrayOf<Any>(it, false), arrayOf<Any>(it, true)) }
     }
 }

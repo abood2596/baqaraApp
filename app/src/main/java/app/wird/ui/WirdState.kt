@@ -153,6 +153,8 @@ data class WirdState(
 
 /** كل ما تطلبه الواجهة من منطق التطبيق. */
 interface WirdActions {
+    /** يكتب نسخة في المجلد الخارجي الآن، ثم ينادي [then]. */
+    fun backupOutside(then: () -> Unit = {}) {}
     fun toggleHabit(h: Habit)
     fun saveSession(slot: ReadWindow, withBaqara: Boolean, toPage: Int)
     fun undoLast()

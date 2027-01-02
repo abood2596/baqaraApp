@@ -169,8 +169,15 @@ private fun PageBody(n: Int, text: MushafText) {
         if (failed) return@LaunchedEffect
         launch { MushafFonts.ensure(ctx, n) }
         // قد تكون الصفحة قيد التنزيل من مكان آخر، فننتظر ظهورها قليلًا قبل إعلان الفشل
-        val got = withTimeoutOrNull(45_000) { MushafFonts.have.first { n in it } }
-        if (got == null) failed = true
+        // وعلى الشبكة الضعيفة نمهلها ما دام التنزيل يتقدّم
+        while (n !in MushafFonts.have.value) {
+            val before = MushafFonts.progress.value[n]
+            val got = withTimeoutOrNull(20_000) { MushafFonts.have.first { n in it } }
+            if (got == null && MushafFonts.progress.value[n] == before) {
+                failed = true
+                break
+            }
+        }
     }
     PageSkeleton(n, text, failed = failed, onRetry = { failed = false })
 }
@@ -228,25 +235,25 @@ private fun PageSkeleton(n: Int, text: MushafText, failed: Boolean, onRetry: () 
             when {
                 failed && !online -> {
                     Text(
-                        "ما في نت هلأ. على جهازك ${have.size} صفحة بتقدر تقرأها.",
+                        "لا يوجد اتصال الآن. على جهازك ${have.size} صفحة تقرؤها بلا إنترنت.",
                         style = WirdType.small,
                         color = c.muted,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(10.dp))
-                    LineButton("جرّب كمان مرة", minHeight = 44.dp, onClick = onRetry)
+                    LineButton("أعد المحاولة", minHeight = 44.dp, onClick = onRetry)
                 }
                 failed -> {
-                    Text("ما كمل تنزيل خط الصفحة.", style = WirdType.small, color = c.muted, textAlign = TextAlign.Center)
+                    Text("لم يكتمل تنزيل خط الصفحة.", style = WirdType.small, color = c.muted, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(10.dp))
-                    LineButton("جرّب كمان مرة", minHeight = 44.dp, onClick = onRetry)
+                    LineButton("أعد المحاولة", minHeight = 44.dp, onClick = onRetry)
                 }
                 else -> {
                     val f = progress[n] ?: 0f
                     GoldProgress(f)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (f > 0f) "بنزّل خطها… ${arabicDigits((f * 100).toInt())}٪" else "بنزّل خطها، حوالي ثلث ميغا",
+                        if (f > 0f) "ينزل خطها… ${arabicDigits((f * 100).toInt())}٪" else "ينزل خطها، نحو ثلث ميغا",
                         style = WirdType.small,
                         color = c.muted,
                     )

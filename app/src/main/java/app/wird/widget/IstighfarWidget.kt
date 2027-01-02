@@ -26,6 +26,8 @@ class IstighfarWidget : AppWidgetProvider() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 update(context, manager, ids)
+            } catch (_: Exception) {
+                // لا يُسقط خطأٌ في الخلفية التطبيقَ كله
             } finally {
                 pending.finish()
             }
