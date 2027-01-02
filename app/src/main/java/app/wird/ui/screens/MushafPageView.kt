@@ -1,5 +1,6 @@
 package app.wird.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -105,11 +107,14 @@ private val FOOT = 44.dp
 internal interface PageSpot {
     /** السطر الذي وقفت عليه في الصفحة [page]، من صفر. */
     fun line(page: Int): Int
+    /** ظهرت الصفحة مسحوبة، فآخرها لم يُر بعد. */
+    fun opened(page: Int)
     fun moved(page: Int, line: Int)
     fun ended(page: Int)
 
     object None : PageSpot {
         override fun line(page: Int) = 0
+        override fun opened(page: Int) = Unit
         override fun moved(page: Int, line: Int) = Unit
         override fun ended(page: Int) = Unit
     }
@@ -215,21 +220,26 @@ private fun ScrolledPage(
 ) {
     val c = Wird.colors
     val d = LocalDensity.current
-    // بالإطار تُسحب الأسطر داخله، وبلا إطار تمرّ تحت شريط الحالة كالورقة نفسها
     val inset = if (frame) with(d) { 14.dp.roundToPx() } else 0
-    val leadPx = (if (frame) 0 else top) + with(d) { 10.dp.roundToPx() }
-    val view = if (frame) height - top - bottom - 2 * inset else height
+    // الآيات لا تمرّ تحت أيقونات ولا أزرار: بالعرض شريط الحالة مخفي فتملأ الأسطر مكانه،
+    // وخط الإيماءة الرفيع لا يحجب شيئًا، أما الأزرار الثلاثة فتقف الأسطر فوقها
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val above = if (frame || !landscape) top else 0
+    val below = if (frame || bottom > with(d) { 32.dp.roundToPx() }) bottom else 0
+    val leadPx = (top - above) + with(d) { 10.dp.roundToPx() }
+    val view = height - above - below - 2 * inset
     val before = leadPx + with(d) { HEAD.roundToPx() + 6.dp.roundToPx() }
     val slot = kotlin.math.ceil(fit.slot).toInt()
     val exact = remember(fit) { fit.copy(slot = slot.toFloat()) }
     val column = with(d) { fit.column.toDp() }
     // عند التدوير يرجع لنفس السطر، تحت شريط الحالة لا خلفه
-    val keep = if (frame) 0 else top
+    val keep = top - above
     val state = remember(n, before, slot) {
         val line = Snapshot.withoutReadObservation { spot.line(n) }
         ScrollState(if (line <= 0) 0 else (before + line * slot - keep).coerceAtLeast(0))
     }
     LaunchedEffect(state, view) {
+        spot.opened(n)
         snapshotFlow { state.value }.collect { v ->
             val seen = (v + keep - before).toFloat() / slot
             spot.moved(n, if (v == 0) 0 else kotlin.math.ceil(seen - 0.35f).toInt().coerceIn(0, lines.lastIndex))
@@ -239,9 +249,9 @@ private fun ScrolledPage(
     Box(
         Modifier
             .fillMaxSize()
+            .padding(top = with(d) { above.toDp() }, bottom = with(d) { below.toDp() })
             .then(
                 if (!frame) Modifier else Modifier
-                    .padding(top = with(d) { top.toDp() }, bottom = with(d) { bottom.toDp() })
                     .padding(8.dp)
                     .drawBehind { illuminatedFrame(c.gold, c.ink) }
                     .padding(vertical = with(d) { inset.toDp() } - 8.dp),
@@ -254,9 +264,9 @@ private fun ScrolledPage(
             MushafLines(lines, family, exact)
             Spacer(Modifier.height(8.dp))
             if (rail) Spacer(Modifier.height(20.dp)) else PageFoot(n, Modifier.width(column))
-            Spacer(Modifier.height(12.dp + if (frame) 0.dp else with(d) { bottom.toDp() }))
+            Spacer(Modifier.height(12.dp + with(d) { (bottom - below).toDp() }))
         }
-        val safe = if (frame) Modifier else Modifier.padding(top = with(d) { top.toDp() }, bottom = with(d) { bottom.toDp() })
+        val safe = Modifier.padding(top = with(d) { (top - above).toDp() }, bottom = with(d) { (bottom - below).toDp() })
         PageRail(n, state, rail, Modifier.align(if (outerRight) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft).then(safe))
     }
 }

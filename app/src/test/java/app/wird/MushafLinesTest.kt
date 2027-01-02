@@ -272,6 +272,7 @@ class MushafLinesTest {
         var line = 0
         val spot = object : PageSpot {
             override fun line(page: Int) = line
+            override fun opened(page: Int) { ended -= page }
             override fun moved(page: Int, line: Int) { this@MushafLinesTest.at = line }
             override fun ended(page: Int) { ended += page }
         }

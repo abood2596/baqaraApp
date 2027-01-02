@@ -276,6 +276,10 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     val spot = remember(pager) {
         object : PageSpot {
             override fun line(page: Int) = if (lineAt / 100 == page) lineAt % 100 else 0
+            override fun opened(page: Int) {
+                // ظهرت كاملة بالطول لحظة ثم قُلب الهاتف: لا تُحسب حتى يبلغ آخرها، إلا إن قرأها قبل ذلك
+                if (page !in read) ended -= page
+            }
             override fun moved(page: Int, line: Int) {
                 if (page != pager.currentPage + 1) return
                 // من يسحب الصفحة حاضر يقرأ
