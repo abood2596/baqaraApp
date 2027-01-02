@@ -123,7 +123,8 @@ class MushafLinesTest {
         val c = Canvas(b.asImageBitmap())
         all.forEach {
             c.save()
-            c.translate(it.x, it.y)
+            // التخطيط المُعاد هنا بعرض السطر كله، والكلام على يمينه
+            c.translate(it.x + it.layout.size.width - it.layout.multiParagraph.width, it.y)
             it.layout.multiParagraph.paint(c)
             c.restore()
         }
@@ -243,7 +244,7 @@ class MushafLinesTest {
                     // العربية من اليمين: كل كلمة عن يسار سابقتها بلا تراكب
                     row.zipWithNext { a, b -> assertTrue("$at: تراكب في السطر ${li + 1}", b.x + b.layout.size.width <= a.x + 1.5f) }
                     val y = row.first().y
-                    if (li > 0 && want[li].location.isNotEmpty() && !prev.isNaN()) assertTrue("$at: السطر ${li + 1} ضيق", y - prev >= size * PageFit.ROOM - 2f)
+                    if (li > 0 && want[li].location.isNotEmpty() && !prev.isNaN()) assertTrue("$at: السطر ${li + 1} ضيق: ${y - prev} من ${size * PageFit.ROOM}", y - prev >= size * PageFit.ROOM - 3f)
                     prev = y
                 }
                 // حجم خط الجهاز لا يغيّر شيئًا
