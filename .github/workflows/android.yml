@@ -35,7 +35,19 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-android-all-14-10818077-i7
 
+      # صفحات حقيقية يفحص بها الاختبار أن لا كلمة ولا نقطة تُقص من المصحف، وبصمتها تُقارن بالمحفوظة في التطبيق
+      - name: Mushaf pages for the text check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/fonts"
+          for p in 1 2 3 49 50 76 121 185 187 255 604; do
+            gh release download mushaf-fonts-v2 -p "p$p.ttf" -D "$RUNNER_TEMP/fonts" --clobber
+          done
+
       - name: Unit tests
+        env:
+          MUSHAF_FONTS: ${{ runner.temp }}/fonts
         run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Summarize test failures

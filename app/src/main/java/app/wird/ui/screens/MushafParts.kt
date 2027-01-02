@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -37,6 +36,9 @@ import app.wird.ui.components.Hairline
 import app.wird.ui.components.LineButton
 import app.wird.ui.components.ShamsaMark
 import app.wird.ui.components.press
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import app.wird.data.PaperStore
 import app.wird.domain.Istighfar
 import app.wird.domain.Readings
@@ -52,7 +54,7 @@ internal fun ReaderBottom(page: Int, baqara: Boolean, state: WirdState, onKhatma
     Column(Modifier.fillMaxWidth().background(c.paper)) {
         Hairline(color = c.gold.copy(alpha = 0.4f))
         Box(
-            Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min = 56.dp).padding(horizontal = Gutter, vertical = 8.dp),
+            Modifier.fillMaxWidth().windowInsetsPadding(pageInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).heightIn(min = 56.dp).padding(horizontal = Gutter, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             when {

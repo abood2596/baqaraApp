@@ -1,6 +1,7 @@
 package app.wird.ui.screens
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -55,6 +56,12 @@ import app.wird.domain.Mushaf
 import app.wird.domain.MushafClose
 import app.wird.domain.MushafText
 import app.wird.domain.ReadWindow
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalConfiguration
+import app.wird.ui.components.HideStatusBar
 import app.wird.ui.WirdActions
 import app.wird.ui.WirdState
 import app.wird.ui.components.Gutter
@@ -141,6 +148,12 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     val read = rememberSaveable(
         saver = listSaver<SnapshotStateList<Int>, Int>(save = { it.toList() }, restore = { it.toMutableStateList() }),
     ) { mutableStateListOf<Int>() }
+    // الصفحات التي ظهر آخر أسطرها. الصفحة الكاملة على الشاشة منها فور ظهورها، والمسحوبة حين تبلغ آخرها
+    val ended = rememberSaveable(
+        saver = listSaver<SnapshotStateList<Int>, Int>(save = { it.toList() }, restore = { it.toMutableStateList() }),
+    ) { mutableStateListOf<Int>() }
+    // السطر الذي وقفت عليه، لتجده بعد تدوير الهاتف: الصفحة ثم سطرها
+    var lineAt by rememberSaveable { mutableStateOf(0) }
     // ساعة القراءة: مخفية وأنت تقرأ، وتظهر حين تُتم. تقف حين تغيب الشاشة
     val range = if (baqara) Mushaf.BAQARA_FIRST..Mushaf.BAQARA_LAST else 1..Mushaf.TOTAL
     val startAt = remember { System.currentTimeMillis() }
@@ -152,7 +165,7 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     /** الدفعة كما هي الآن، أو null إن لم تُقرأ فيها صفحة. */
     fun part(): ActEntity? {
         meter.touch(SystemClock.elapsedRealtime())
-        val pages = meter.read(range)
+        val pages = meter.read(range).filterKeys { it in ended }
         if (pages.isEmpty()) return null
         val stops = meter.stopsIn(range).filterKeys { it in pages }
         return ActEntity(
@@ -212,6 +225,8 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
         launch { MushafFonts.ensure(ctx, page - 1) }
         launch { MushafFonts.ensure(ctx, page + 2) }
         delay(DWELL_MS)
+        // الوقت وحده لا يكفي حين تُسحب الصفحة: لا تُحسب حتى ترى آخرها
+        snapshotFlow { page in ended }.first { it }
         if (page !in read) read += page
         if (baqara && page == Mushaf.BAQARA_LAST) MushafPrefs.saveBaqaraEnd(ctx, day)
     }
@@ -258,6 +273,28 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
     }
     BackHandler { if (sheet == "surahs" || sheet == "more") sheet = null else close() }
 
+    val spot = remember(pager) {
+        object : PageSpot {
+            override fun line(page: Int) = if (lineAt / 100 == page) lineAt % 100 else 0
+            override fun opened(page: Int) {
+                // ظهرت كاملة بالطول لحظة ثم قُلب الهاتف: لا تُحسب حتى يبلغ آخرها، إلا إن قرأها قبل ذلك
+                if (page !in read) ended -= page
+            }
+            override fun moved(page: Int, line: Int) {
+                if (page != pager.currentPage + 1) return
+                // من يسحب الصفحة حاضر يقرأ
+                meter.touch(SystemClock.elapsedRealtime())
+                lineAt = page * 100 + line
+            }
+            override fun ended(page: Int) {
+                if (page !in ended) ended += page
+            }
+        }
+    }
+    // بالعرض الارتفاع ثمين: شريط الحالة يختفي وأنت تقرأ، ولمسة تعيده مع الشريطين
+    val wide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    HideStatusBar(hidden = wide && !chrome && sheet == null)
+
     Box(Modifier.fillMaxSize().background(c.paper)) {
         HorizontalPager(
             state = pager,
@@ -273,6 +310,7 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
                         meter.touch(SystemClock.elapsedRealtime())
                         chrome = !chrome
                     } },
+                spot = spot,
             )
         }
 
@@ -389,7 +427,7 @@ private fun ReaderTop(
         Modifier
             .fillMaxWidth()
             .background(c.paper)
-            .statusBarsPadding()
+            .windowInsetsPadding(pageInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
             .heightIn(min = 52.dp)
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
