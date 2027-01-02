@@ -81,11 +81,7 @@ adb("root"); time.sleep(3); adb("wait-for-device")
 say("sdk", sh("getprop ro.build.version.sdk"), sh("wm size"), sh("wm density"))
 say(adb("install", sys.argv[1])); sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
 
-@step("الترحيب بالعرض، وهل يضيع عند التدوير")
-def _():
-    launch(wait=8); shot("00-onboard"); say(texts()[:8]); tap("أبدأ من أول المصحف", 2); say("قبل التدوير", texts()[:4])
-    rot(1); shot("00-onboard-land"); say("بعد التدوير", texts()[:6])
-
+launch(wait=8); tap("تخطّي", 2); stop()
 c = pull("seed")
 today = datetime.date.fromisoformat(c.execute("select startDay from settings").fetchone()[0])
 key = lambda i: (today - datetime.timedelta(days=i)).isoformat()
@@ -98,6 +94,8 @@ c.execute("update settings set lastPage=184, startDay=?", (key(14),))
 c.commit(); c.execute("pragma wal_checkpoint(truncate)"); c.close()
 sh(f"run-as {PKG} rm -f databases/wird.db-wal databases/wird.db-shm"); put("seed.db", "databases/wird.db")
 for p in (1, 2, 3, 49, 50, 184, 185, 186, 187, 250, 604): put(f"fonts/p{p}.ttf", f"files/mushaf/v2/p{p}.ttf")
+data = json.dumps({"tests": [{"at": "2026-12-20T12:00:00", "count": 60, "millis": 60000}]}).replace('"', "&quot;")
+prefs_set("wird_isg", f'<string name="data">{data}</string>')
 launch(); 
 if has("لاحقًا"): shot("01-news"); rot(1); shot("01-news-land"); rot(0); tap("لاحقًا")
 stop()
@@ -111,113 +109,44 @@ def acts(tag):
     return [dict(zip(cols, r)) for r in c.execute(f"select * from {t}")]
 def brief(l): return [{k: a.get(k) for k in ("kind", "startAt", "activeSec", "amount", "fromPage", "toPage", "marks")} for a in l]
 
-@step("المصحف: طول ثم عرض ثم طول")
+
+@step("لوحة الجلسة بالعرض")
 def _():
-    sh("wm size 1080x2400"); launch("mushaf:185"); time.sleep(3); shot("full-10-reader-port"); rot(1); shot("full-11-reader-land"); say("شريط الحالة:", sh("dumpsys window | grep -iE 'mAppearance|LIGHT_STATUS' | head -4"))
-    sh("input tap 1200 540"); time.sleep(1); shot("12-reader-land-bars"); tap("خطوط المصحف", 2); shot("13-library-land"); say("أزرار المكتبة", where("التنزيل"), where("نزّل المصحف"), where("افحص"))
-    sh("input keyevent 4"); time.sleep(1); sh("input tap 1200 540"); time.sleep(1); tap("فهرس السور", 2); shot("14-index-land"); sh("input keyevent 4"); time.sleep(1)
-    rot(3); shot("15-reader-land-flip"); rot(0); shot("16-reader-back-port")
+    sh("wm size 1080x2400"); launch(); scroll_tap("سجّل قراءة من مصحفك", 14); shot("a1-session-port"); rot(1); shot("a1-session-land"); say("زر الحفظ:", where("حفظ الجلسة"), "إلغاء:", where("إلغاء"), "العنوان:", where("جلسة جديدة"))
 
-@step("صفحات بعناوين سور بالعرض")
+@step("مكتبة المصحف بالعرض")
 def _():
-    sh("wm size 1080x2400"); rot(1)
-    for p in (1, 2, 604): launch(f"mushaf:{p}"); time.sleep(3); shot(f"17-land-p{p}")
+    sh("wm size 1080x2400"); launch("mushaf:185"); time.sleep(3); sh("input tap 540 1200"); time.sleep(1); tap("خطوط المصحف", 2); shot("a2-library-port"); rot(1); shot("a2-library-land"); say("أزرار:", where("نزّل المصحف"), where("أكمل التنزيل"), where("افحص"), where("احذف"), "شكل الصفحة", where("شكل الصفحة"))
 
-@step("وقت القراءة عبر التدوير")
+@step("بلا لمس والتدوير")
 def _():
-    sh("wm size 1080x2400"); a = acts("a0"); launch("mushaf:185"); time.sleep(20); rot(1); time.sleep(18); rot(0); time.sleep(3)
-    sh("input keyevent 4"); time.sleep(2); shot("20-log-sheet"); say(texts()[:6]); say("جلسات جديدة بعد قعدة واحدة:", brief(acts("a1")[len(a):]))
-    tap("سجّل الجلسة", 3); say("بعد التسجيل:", brief(acts("a2")[len(a):]))
-
-@step("داكن بالعرض")
-def _():
-    sh("wm size 1080x2400"); sh("cmd uimode night yes"); launch("mushaf:185"); time.sleep(3); rot(1); shot("21-reader-land-dark"); rot(0); shot("22-reader-port-dark")
-
-for s in ("1.3", "1.5", "2.0"):
-    @step("خط الجهاز " + s)
-    def _():
-        sh("wm size 1080x2400"); sh(f"settings put system font_scale {s}"); launch("mushaf:185"); time.sleep(3); shot(f"full-30-reader-font{s}"); sh("input keyevent 4"); time.sleep(1); stop()
-        launch(); shot(f"31-today-font{s}")
-        if s != "1.5":
-            tap("الختمة", 2); shot(f"32-khatma-font{s}"); tap("الذكر", 2); shot(f"33-dhikr-font{s}"); tap("الأثر", 2); shot(f"34-trace-font{s}"); tap("الإعدادات", 2); shot(f"35-settings-font{s}")
-            stop(); launch("counter:2"); shot(f"36-counter-font{s}"); stop(); launch("pace:-1"); shot(f"37-pace-font{s}")
-
-for nm, wh, den in (("169", "1080x1920", "440"), ("small", "720x1280", "320"), ("split", "1080x1150", "440"), ("tablet", "1600x2560", "320")):
-    @step("مقاس " + nm)
-    def _():
-        sh(f"wm size {wh}"); sh(f"wm density {den}"); time.sleep(3); launch("mushaf:185"); time.sleep(3); shot(f"full-40-reader-{nm}"); stop()
-        launch(); shot(f"41-today-{nm}"); stop(); launch("counter:2"); shot(f"42-counter-{nm}"); stop()
-        if nm == "tablet": rot(1); launch("mushaf:185"); time.sleep(3); shot("43-reader-tablet-land"); stop(); launch(); shot("44-today-tablet-land")
-
-@step("بقية الشاشات بالعرض")
-def _():
-    sh("wm size 1080x2400"); launch(); rot(1); shot("50-today-land")
-    tap("سجّل قراءة من مصحفك") if has("سجّل قراءة من مصحفك") else scroll_tap("سجّل قراءة من مصحفك", 12)
-    time.sleep(1); shot("51-session-land"); say("زر الحفظ:", where("حفظ الجلسة"), "إلغاء:", where("إلغاء")); stop()
-    launch(); tap("الختمة", 2); shot("52-khatma-land"); tap("الذكر", 2); shot("53-dhikr-land"); tap("الأثر", 2); shot("54-trace-land"); tap("الإعدادات", 2); shot("55-settings-land"); stop()
-    launch("counter:2"); shot("56-counter-land"); say("نص الذكر والعدد:", [(box(n), n.get("text")[:30]) for n in nodes() if n.get("text")]); tap("تصحيح", 2); shot("57-dialog-land"); say("حوار:", [(box(n), n.get("text")[:20]) for n in nodes() if n.get("text")][:12]); stop()
-    launch("reports"); shot("58-reports-land"); stop(); launch("speed"); shot("59-speed-land"); stop()
-    launch("pace:-1"); shot("60-pace-setup-land"); stop()
-
-@step("الملجأ والتسبيح بالعرض")
-def _():
-    sh("wm size 1080x2400"); launch(); tap("لحظة ضعف", 2); rot(1); shot("61-shelter-land"); rot(0); stop()
-    launch(); tap("الذكر", 2); say(texts()[:30]); tap("التسبيح", 2); shot("62-tasbih-tab"); say(texts()[:40])
-    if scroll_tap("بعد الصلاة", 4): rot(1); shot("63-afterprayer-land")
-
-@step("بلا لمس: جلسة تعمل ثم تدوير")
-def _():
-    sh("wm size 1080x2400"); launch("pace:-1"); scroll_tap("بدون صوت", 6)
-    for _i in range(6): swipe(False)
+    sh("wm size 1080x2400"); launch("pace:-1"); scroll_tap("بدون صوت", 8)
+    for _i in range(8): swipe(False)
     say("بدأت:", scroll_tap("ابدأ الجلسة", 8)); time.sleep(6)
     g = lambda: json.loads((re.search(r'name="session">(.*?)</string>', sh(f"run-as {PKG} cat shared_prefs/wird_pace.xml"), re.S) or [0, "{}"])[1].replace("&quot;", '"').replace("&amp;", "&"))
-    a = g(); rot(1); shot("64-pace-run-land"); say([(box(n), n.get("text")[:24]) for n in nodes() if n.get("text")]); time.sleep(5); b = g(); say("قبل", a.get("count"), "بعد", b.get("count"), b.get("phase"))
-    rot(0); tap("إنهاء", 3); rot(1); shot("65-pace-done-land"); say("زر الحفظ", where("احفظ")); rot(0); tap("لا تحفظها", 2); tap("اتركها", 2)
+    a = g(); shot("a3-pace-port"); rot(1); shot("a3-pace-land"); say([(box(n), n.get("text")[:24]) for n in nodes() if n.get("text")][-14:]); time.sleep(4); b = g(); say("قبل", a.get("count"), "بعد", b.get("count"), b.get("phase"))
+    tap("إنهاء", 3); shot("a3-done-land"); say("زر الحفظ", where("احفظ")); rot(0); tap("لا تحفظها", 2); tap("اتركها", 2)
 
-@step("ما يضيع عند التدوير: حوار، محرر يوم، قياس سرعة، عدّاد")
+@step("القياس والتدوير")
 def _():
-    sh("wm size 1080x2400"); launch("counter:2"); tap("تصحيح", 2); say("الحوار مفتوح قبل:", has("عدد استغفار اليوم")); rot(1); say("بعد:", has("عدد استغفار اليوم")); rot(0); stop()
-    n0 = len(acts("b0")); launch("counter:2")
-    for _i in range(12): sh("input tap 540 1000"); time.sleep(0.25)
-    time.sleep(1); rot(1)
-    for _i in range(8): sh("input tap 1200 300"); time.sleep(0.25)
-    time.sleep(2); sh("input keyevent 4"); time.sleep(3); say("صفوف جلسة عدّ واحدة:", brief(acts("b1")[n0:])); rot(0); stop()
-    launch("speed"); say(texts()[:20])
-    for t in ("قِس سرعتك", "قس سرعتك", "ابدأ القياس", "قياس"):
-        if has(t): scroll_tap(t, 3); break
-    shot("66-measure"); say(texts()[:12])
-    for _i in range(6): sh("input tap 540 1000"); time.sleep(0.4)
-    say("قبل التدوير:", texts()[:8]); rot(1); shot("67-measure-land"); say("بعد التدوير:", texts()[:8])
+    sh("wm size 1080x2400"); launch("speed"); say(texts()[:14]); tap("قِس", 3) or tap("أعد القياس", 3); shot("a4-measure"); say(texts()[:8])
+    for _i in range(7): sh("input tap 540 1000"); time.sleep(0.5)
+    shot("a4-measure2"); say("قبل:", texts()[:6]); rot(1); shot("a4-measure-land"); say("بعد:", texts()[:6])
 
-@step("موت العملية والمصحف مفتوح")
+@step("المصحف داكن بالعرض")
 def _():
-    sh("wm size 1080x2400"); launch("mushaf:185"); time.sleep(2); sh("input swipe 200 1200 900 1200 200"); time.sleep(3); sh("input tap 540 1200"); time.sleep(1); say("قبل:", [t for t in texts() if "الصفحة" in t])
-    sh("input keyevent 3"); time.sleep(3); sh(f"am kill {PKG}"); time.sleep(2); say("العملية بعد القتل:", sh(f"pidof {PKG}") or "ميتة"); sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(6)
-    shot("70-after-death"); sh("input tap 540 1200"); time.sleep(1); say("بعد:", [t for t in texts() if "الصفحة" in t or "محطتك" in t])
+    sh("wm size 1080x2400"); sh("cmd uimode night yes"); time.sleep(3); launch("mushaf:185"); time.sleep(3); shot("a5-dark-port"); rot(1); shot("full-a5-dark-land")
 
-@step("شبكة مقطوعة ثم تعود")
+@step("فتح من إشعار ثم تدوير فوري")
 def _():
-    sh("wm size 1080x2400"); sh("svc wifi disable"); sh("svc data disable"); time.sleep(3); launch("mushaf:300"); time.sleep(8); shot("71-offline"); say(texts()[:8]); time.sleep(20); say("بعد ٢٨ث:", texts()[:8])
-    sh("svc wifi enable"); sh("svc data enable"); time.sleep(25); shot("72-net-back"); say("عادت الشبكة منذ ٢٥ث، بلا لمس:", texts()[:8], "الملف:", sh(f"run-as {PKG} ls -l files/mushaf/v2/p300.ttf"))
+    sh("wm size 1080x2400"); rot(0)
+    for k in range(3):
+        stop(); sh(f"am start -n {ACT} --es app.wird.OPEN_ISG 'mushaf:185'"); time.sleep(0.5 + k * 0.5); sh(f"settings put system user_rotation {1 - k % 2}"); time.sleep(7); shot(f"a6-{k}"); say(k, texts()[:3]); rot(0)
 
-@step("ملف خط تالف")
+@step("خط 1.15 والورقي والمحرر بالعرض")
 def _():
-    sh("wm size 1080x2400"); b = open("fonts/p187.ttf", "rb").read()
-    for nm, data in (("rand", os.urandom(200000)), ("half", b[:len(b) // 2]), ("html", b"<html>login</html>" * 400), ("bit", b[:60000] + os.urandom(4000) + b[64000:])):
-        open("bad.ttf", "wb").write(data); stop(); put("bad.ttf", "files/mushaf/v2/p187.ttf"); launch("mushaf:187"); time.sleep(5); shot(f"73-bad-{nm}"); say(nm, "الملف بعد الفتح:", sh(f"run-as {PKG} ls -l files/mushaf/v2/p187.ttf"), texts()[:4])
-        if nm == "rand":
-            sh("input tap 540 1200"); time.sleep(1); tap("خطوط المصحف", 2); tap("افحص وأصلح", 4); say("افحص وأصلح:", [t for t in texts() if "سليمة" in t or "تالفة" in t])
-    put("fonts/p187.ttf", "files/mushaf/v2/p187.ttf")
+    sh("wm size 1080x2400"); sh("settings put system font_scale 1.15"); launch("mushaf:185"); time.sleep(3); shot("full-a7-font115"); stop(); sh("settings put system font_scale 1.0")
+    launch(); scroll_tap("ساعة المصحف الورقي", 14); rot(1); shot("a8-paper-land"); rot(0); stop()
+    launch(); scroll_tap("سجّل أيامًا سابقة", 16); time.sleep(1); shot("a9-past")
 
-@step("أزرار النظام الثلاثة وثقب الكاميرا بالعرض")
-def _():
-    sh("wm size 1080x2400"); sh("cmd overlay enable com.android.internal.display.cutout.emulation.hole"); sh("cmd overlay enable com.android.internal.systemui.navbar.threebutton"); time.sleep(4)
-    launch("mushaf:185"); time.sleep(3); rot(1); shot("74-reader-cutout-land"); rot(3); shot("75-reader-cutout-flip"); rot(0); shot("76-reader-3btn"); stop(); launch(); rot(1); shot("77-today-cutout-land"); launch("counter:2"); shot("78-counter-cutout-land")
-    sh("cmd overlay disable com.android.internal.display.cutout.emulation.hole"); sh("cmd overlay enable com.android.internal.systemui.navbar.gestural"); time.sleep(3)
-
-@step("شكل الإطار")
-def _():
-    sh("wm size 1080x2400"); x = sh(f"run-as {PKG} cat shared_prefs/wird_ui.xml"); x = re.sub(r'<string name="page_style">.*?</string>', "", x).replace("</map>", '<string name="page_style">framed</string></map>')
-    open("p.xml", "w").write(x); put("p.xml", "shared_prefs/wird_ui.xml"); launch("mushaf:185"); time.sleep(3); shot("full-80-framed"); rot(1); shot("81-framed-land")
-
-say("\nانتهت الجولة"); open(OUT + "/logcat.txt", "w").write(sh("logcat -d *:E | tail -200"))
+say("\nانتهت الجولة")
