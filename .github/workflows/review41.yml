@@ -27,7 +27,7 @@ jobs:
           key: robolectric-android-all-14-10818077-i7
       - name: Draw
         run: |
-          mkdir -p fonts out
+          set +e; mkdir -p fonts out
           for p in 1 2 3 50 76 185 187 255 604; do curl -sSL -o fonts/p$p.ttf https://github.com/abood2596/baqaraApp/releases/download/mushaf-fonts-v2/p$p.ttf; done
           export MUSHAF_FONTS=$PWD/fonts
           cp new/app/src/test/java/app/wird/PicTest.kt old/app/src/test/java/app/wird/
@@ -44,7 +44,7 @@ jobs:
               o.write(f"{n} {a.shape} same-place {int((np.abs(a - b) > 40).sum())} best {best}\n")
               im = Image.new('RGB', (a.shape[1] * 2, a.shape[0])); im.paste(Image.open(g).convert('RGB'), (0, 0)); im.paste(Image.open(f).convert('RGB'), (a.shape[1], 0)); im.thumbnail((1400, 1400)); im.save('out/cmp-' + n[:-4] + '.jpg', quality=85)
           P
-          tail -5 out/old.log out/new.log >> out/parity.txt; rm out/old.log out/new.log
+          (tail -n 5 out/old.log; tail -n 5 out/new.log) >> out/parity.txt; rm out/old.log out/new.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: r41-parity, path: out, retention-days: 3 }
@@ -63,7 +63,7 @@ jobs:
           key: robolectric-android-all-14-10818077-i7
       - name: Every page
         run: |
-          mkdir -p out fonts; curl -sSL -o all.zip https://github.com/abood2596/baqaraApp/releases/download/mushaf-fonts-v2/mushaf-v2-ttf.zip; unzip -qj all.zip 'p*.ttf' -d fonts || unzip -qj all.zip '*p*.ttf' -d fonts
+          set +e; mkdir -p out fonts; curl -sSL -o all.zip https://github.com/abood2596/baqaraApp/releases/download/mushaf-fonts-v2/mushaf-v2-ttf.zip; unzip -qj all.zip 'p*.ttf' -d fonts || unzip -qj all.zip '*p*.ttf' -d fonts
           ls fonts | wc -l > out/all.txt
           export MUSHAF_FONTS=$PWD/fonts
           ./gradlew --no-daemon testDebugUnitTest --tests 'app.wird.MushafLinesTest' --continue > log.txt 2>&1; echo "exit $?" >> out/all.txt
