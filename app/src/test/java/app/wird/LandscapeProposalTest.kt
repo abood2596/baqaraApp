@@ -191,11 +191,11 @@ abstract class LandBase(private val name: String, private val dark: Boolean) {
     val c = Wird.colors
     Paper(spineLeft = n % 2 == 1) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
-            val w = minOf(maxWidth, (maxHeight - 110.dp) / 2.08f)
+            val w = maxWidth
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Head(n, text, Modifier.width(maxWidth))
-                Lines(n, text, maxWidth, 2.0f)
-                Box(Modifier.width(maxWidth).height(46.dp), contentAlignment = Alignment.Center) {
+                Head(n, text, Modifier.width(w))
+                Lines(n, text, w, 2.0f)
+                Box(Modifier.width(w).height(46.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
                         val y = size.height / 2; val m = size.width / 2; val r = 18.dp.toPx()
                         ornamentBand(c.gold, y, 16.dp.toPx(), m - r - 8.dp.toPx()); ornamentBand(c.gold, y, m + r + 8.dp.toPx(), size.width - 16.dp.toPx())
