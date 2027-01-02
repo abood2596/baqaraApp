@@ -2,11 +2,11 @@
 name: Review 4.1
 on:
   push:
-    branches: ['claude/wird-4-1-review']
+    branches: ['claude/wird-4-1-review', 'claude/wird-4-1-checks']
 permissions:
   contents: write
 concurrency:
-  group: review-41
+  group: review-41-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   parity:
@@ -133,4 +133,4 @@ jobs:
       - run: |
           cd all && git init -q && git checkout -q -b out && git add -A
           git -c user.name=ci -c user.email=ci@example.com commit -q -m "review ${GITHUB_SHA::7}"
-          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out:review-41
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out:${{ contains(github.ref, 'checks') && 'review-41-checks' || 'review-41' }}
