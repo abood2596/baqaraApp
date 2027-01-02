@@ -181,7 +181,7 @@ abstract class LandBase(private val name: String, private val dark: Boolean) {
                 drawLine(c.gold, Offset(x, top), Offset(x, y), 2.4.dp.toPx())
                 gildedRosette(Offset(x, y), 7.dp.toPx(), c.paper, c.ink, jewel = c.accent)
             }
-            Text(arabicDigits(n), style = TextStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.ink), modifier = Modifier.align(Alignment.TopCenter).offset(y = 29.dp))
+            Text(arabicDigits(n), style = TextStyle(fontFamily = Amiri, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.ink), modifier = Modifier.align(Alignment.TopCenter).height(80.dp).wrapContentHeight(Alignment.CenterVertically).offset(y = (-1).dp))
         }
     }
 }
@@ -191,10 +191,10 @@ abstract class LandBase(private val name: String, private val dark: Boolean) {
     val c = Wird.colors
     Paper(spineLeft = n % 2 == 1) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
-            val w = maxWidth
+            val w = minOf(maxWidth, (maxHeight - 104.dp) / 1.86f)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Head(n, text, Modifier.width(w))
-                Lines(n, text, w, 2.0f)
+                Lines(n, text, w, 1.86f)
                 Box(Modifier.width(w).height(46.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
                         val y = size.height / 2; val m = size.width / 2; val r = 18.dp.toPx()
