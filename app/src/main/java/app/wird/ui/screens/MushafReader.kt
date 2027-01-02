@@ -277,7 +277,10 @@ fun MushafReader(startPage: Int, state: WirdState, vm: WirdActions, baqara: Bool
         object : PageSpot {
             override fun line(page: Int) = if (lineAt / 100 == page) lineAt % 100 else 0
             override fun moved(page: Int, line: Int) {
-                if (page == pager.currentPage + 1) lineAt = page * 100 + line
+                if (page != pager.currentPage + 1) return
+                // من يسحب الصفحة حاضر يقرأ
+                meter.touch(SystemClock.elapsedRealtime())
+                lineAt = page * 100 + line
             }
             override fun ended(page: Int) {
                 if (page !in ended) ended += page

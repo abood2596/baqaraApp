@@ -39,6 +39,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.wird.data.MushafFonts
@@ -123,8 +124,10 @@ class MushafLinesTest {
         val c = Canvas(b.asImageBitmap())
         all.forEach {
             c.save()
-            // التخطيط المُعاد هنا بعرض السطر كله، والكلام على يمينه
-            c.translate(it.x + it.layout.size.width - it.layout.multiParagraph.width, it.y)
+            // التخطيط المُعاد هنا بعرض السطر كله: الآيات على يمينه، والبسملة في وسطه
+            val spare = it.layout.size.width - it.layout.multiParagraph.width
+            val middle = it.layout.layoutInput.style.textAlign == TextAlign.Center
+            c.translate(it.x + if (middle) spare / 2 else spare, it.y)
             it.layout.multiParagraph.paint(c)
             c.restore()
         }
