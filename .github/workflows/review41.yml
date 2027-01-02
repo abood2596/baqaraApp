@@ -90,6 +90,7 @@ jobs:
           mkdir -p out fonts
           ./gradlew --no-daemon assembleDebug > out/build.txt 2>&1 || { tail -40 out/build.txt > out/device.txt; exit 1; }
           cp app/build/outputs/apk/debug/app-debug.apk new.apk
+          git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- app && ./gradlew --no-daemon assembleDebug > out/build-old.txt 2>&1; cp app/build/outputs/apk/debug/app-debug.apk old.apk
           for p in 1 2 3 49 50 184 185 186 187 250 604; do curl -sSL -o fonts/p$p.ttf https://github.com/abood2596/baqaraApp/releases/download/mushaf-fonts-v2/p$p.ttf; done
       - name: Emulator
         run: |
@@ -104,7 +105,7 @@ jobs:
           timeout 300 adb wait-for-device
           for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
           sleep 15
-          timeout 3000 python3 .github/review/land41.py new.apk
+          timeout 900 python3 .github/review/flip.py old.apk old; adb uninstall app.wird.debug; timeout 900 python3 .github/review/flip.py new.apk new
       - name: Shrink
         if: always()
         run: |
