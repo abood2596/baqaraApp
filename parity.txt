@@ -1,0 +1,37 @@
+p1-dark-open.png (2268, 1080) same-place 0 best (0, 0)
+p1-light-frame.png (2268, 1080) same-place 0 best (0, 0)
+p1-light-open.png (2268, 1080) same-place 0 best (0, 0)
+p185-dark-open.png (2268, 1080) same-place 0 best (0, 0)
+p185-light-frame.png (2268, 1080) same-place 0 best (0, 0)
+p185-light-open.png (2268, 1080) same-place 0 best (0, 0)
+p187-dark-open.png (2268, 1080) same-place 0 best (0, 0)
+p187-light-frame.png (2268, 1080) same-place 0 best (0, 0)
+p187-light-open.png (2268, 1080) same-place 0 best (0, 0)
+p2-dark-open.png (2268, 1080) same-place 0 best (0, 0)
+p2-light-frame.png (2268, 1080) same-place 0 best (0, 0)
+p2-light-open.png (2268, 1080) same-place 0 best (0, 0)
+p255-dark-open.png (2268, 1080) same-place 0 best (0, 0)
+p255-light-frame.png (2268, 1080) same-place 0 best (0, 0)
+p255-light-open.png (2268, 1080) same-place 0 best (0, 0)
+p3-dark-open.png (2268, 1080) same-place 0 best (0, 0)
+p3-light-frame.png (2268, 1080) same-place 0 best (0, 0)
+p3-light-open.png (2268, 1080) same-place 0 best (0, 0)
+p50-dark-open.png (2268, 1080) same-place 0 best (0, 0)
+p50-light-frame.png (2268, 1080) same-place 0 best (0, 0)
+p50-light-open.png (2268, 1080) same-place 0 best (0, 0)
+p604-dark-open.png (2268, 1080) same-place 0 best (0, 0)
+p604-light-frame.png (2268, 1080) same-place 0 best (0, 0)
+p604-light-open.png (2268, 1080) same-place 0 best (0, 0)
+p76-dark-open.png (2268, 1080) same-place 859 best (859, 0)
+p76-light-frame.png (2268, 1080) same-place 1377 best (1377, 0)
+p76-light-open.png (2268, 1080) same-place 859 best (859, 0)
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798877562890.json
+
+BUILD SUCCESSFUL in 1m 33s
+30 actionable tasks: 27 executed, 3 from cache
+exit 0
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798877654406.json
+
+BUILD SUCCESSFUL in 1m 23s
+30 actionable tasks: 22 executed, 8 from cache
+exit 0
