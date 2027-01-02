@@ -1,0 +1,93 @@
+# مؤقت للمراجعة فقط: يجرّب النسخة الحالية في أوضاع الهاتف ويرسم اقتراح القراءة بالعرض. لا يُدمج ولا ينشر شيئًا.
+name: Landscape review
+on:
+  push:
+    branches: ['claude/wird-landscape-review']
+permissions:
+  contents: write
+concurrency:
+  group: landscape-review
+  cancel-in-progress: true
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-14-10818077-i7
+      - name: Draw
+        run: |
+          mkdir -p fonts app/build/land
+          for p in 185 186; do curl -sSL -o fonts/p$p.ttf https://github.com/abood2596/baqaraApp/releases/download/mushaf-fonts-v2/p$p.ttf; done
+          export MUSHAF_FONTS=$PWD/fonts
+          ./gradlew --no-daemon testDebugUnitTest --tests 'app.wird.Land*' --continue > build.log 2>&1
+          echo "exit $?" >> build.log
+          grep -E "^e: |FAILED|Error|exit |tests completed|Caused by|at app.wird" build.log | head -80 > app/build/land/draw.txt
+          tail -30 build.log >> app/build/land/draw.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: land-draw, path: app/build/land, retention-days: 3 }
+  device:
+    if: ${{ !contains(github.event.head_commit.message, '[draw]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: |
+          mkdir -p out fonts
+          ./gradlew --no-daemon assembleDebug > out/build.txt 2>&1 || { tail -40 out/build.txt > out/device.txt; exit 1; }
+          cp app/build/outputs/apk/debug/app-debug.apk new.apk
+          for p in 1 2 3 49 50 184 185 186 187 250 604; do curl -sSL -o fonts/p$p.ttf https://github.com/abood2596/baqaraApp/releases/download/mushaf-fonts-v2/p$p.ttf; done
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          export ANDROID_AVD_HOME=$HOME/avd PATH=$ANDROID_HOME/platform-tools:$PATH; mkdir -p $ANDROID_AVD_HOME
+          I="system-images;android-34;default;x86_64"
+          (yes || true) | $S/sdkmanager --install "$I" emulator platform-tools > out/sdk.txt 2>&1
+          echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_5 >> out/sdk.txt 2>&1
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu guest -memory 4096 > out/emulator.txt 2>&1 &
+          timeout 300 adb wait-for-device
+          for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 5; done
+          sleep 15
+          timeout 3000 python3 .github/review/land.py new.apk
+      - name: Shrink
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'P'
+          import glob, os
+          from PIL import Image
+          for f in glob.glob('out/*.png'):
+              try:
+                  im = Image.open(f).convert('RGB')
+                  if not os.path.basename(f).startswith('full-'): im.thumbnail((1400, 1400))
+                  im.save(f[:-4] + '.jpg', quality=88)
+              except Exception as e: print(f, e)
+              os.remove(f)
+          P
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: land-device, path: out, retention-days: 3 }
+  collect:
+    needs: [draw, device]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'land-*', merge-multiple: true, path: all }
+      - run: |
+          cd all && git init -q && git checkout -q -b review-landscape && git add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -q -m "review ${GITHUB_SHA::7}"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" review-landscape
