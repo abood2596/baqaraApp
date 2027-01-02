@@ -2,11 +2,11 @@
 name: Landscape review
 on:
   push:
-    branches: ['claude/wird-landscape-review']
+    branches: ['claude/wird-landscape-review', 'claude/wird-landscape-draw']
 permissions:
   contents: write
 concurrency:
-  group: landscape-review
+  group: landscape-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   draw:
@@ -23,13 +23,14 @@ jobs:
           key: robolectric-android-all-14-10818077-i7
       - name: Draw
         run: |
+          set +e
           mkdir -p fonts app/build/land
           for p in 185 186; do curl -sSL -o fonts/p$p.ttf https://github.com/abood2596/baqaraApp/releases/download/mushaf-fonts-v2/p$p.ttf; done
           export MUSHAF_FONTS=$PWD/fonts
           ./gradlew --no-daemon testDebugUnitTest --tests 'app.wird.Land*' --continue > build.log 2>&1
           echo "exit $?" >> build.log
           grep -E "^e: |FAILED|Error|exit |tests completed|Caused by|at app.wird" build.log | head -80 > app/build/land/draw.txt
-          tail -30 build.log >> app/build/land/draw.txt
+          tail -30 build.log >> app/build/land/draw.txt; exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: land-draw, path: app/build/land, retention-days: 3 }
@@ -88,6 +89,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: 'land-*', merge-multiple: true, path: all }
       - run: |
-          cd all && git init -q && git checkout -q -b review-landscape && git add -A
+          cd all && git init -q && git checkout -q -b out && git add -A
           git -c user.name=ci -c user.email=ci@example.com commit -q -m "review ${GITHUB_SHA::7}"
-          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" review-landscape
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" out:${{ contains(github.ref, 'draw') && 'review-landscape-draw' || 'review-landscape' }}
