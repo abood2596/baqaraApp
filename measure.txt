@@ -1,0 +1,8 @@
+density 2.75 fontScale 1.0
+slot/size 1.45: paragraphHeight/size 1.8090909 box 239 x 159 overflowH true overflowW false visual true
+slot/size 1.6: paragraphHeight/size 1.8090909 box 239 x 176 overflowH true overflowW false visual true
+slot/size 1.8: paragraphHeight/size 1.8090909 box 239 x 198 overflowH true overflowW false visual true
+slot/size 1.85: paragraphHeight/size 1.8090909 box 239 x 199 overflowH false overflowW false visual false
+slot/size 2.1: paragraphHeight/size 1.8090909 box 239 x 199 overflowH false overflowW false visual false
+
+scrollMax 2147483647
